@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_DUET --es text "'hi'"
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.SELECT_FAKE
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_SEND --es text "'hi'"
+ *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_FORGET --es contains "'test text'"
+ *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_SHAPE
  */
 class FakeDuetReceiver : BroadcastReceiver() {
 
@@ -44,6 +46,27 @@ class FakeDuetReceiver : BroadcastReceiver() {
                 val pending = goAsync()
                 StateRepository.scope.launch {
                     try { PhoneMessageService.handleSend(context, bytes) } finally { pending.finish() }
+                }
+            }
+            ACTION_FORGET -> {
+                // Removes test messages from the stored thread, so a test on a real phone leaves no trace.
+                val part = intent.getStringExtra("contains")?.takeIf { it.isNotBlank() } ?: return
+                val pending = goAsync()
+                StateRepository.scope.launch {
+                    try {
+                        StateRepository.get(context).update { s -> s.copy(messages = s.messages.filterNot { part in it.text }) }
+                    } finally { pending.finish() }
+                }
+            }
+            ACTION_SHAPE -> {
+                // The stored thread without its text: side, status and length of each message.
+                val pending = goAsync()
+                StateRepository.scope.launch {
+                    try {
+                        val shape = StateRepository.get(context).current().messages
+                            .joinToString(" ") { "${if (it.fromUser) "U" else "C"}:${it.status.name.take(4)}:${it.text.length}" }
+                        android.util.Log.i("FakeDuet", "thread: $shape")
+                    } finally { pending.finish() }
                 }
             }
             ACTION_SELECT -> {
@@ -90,6 +113,8 @@ class FakeDuetReceiver : BroadcastReceiver() {
     private companion object {
         const val ACTION_FAKE = "app.duetwatch.FAKE_DUET"
         const val ACTION_SEND = "app.duetwatch.FAKE_SEND"
+        const val ACTION_FORGET = "app.duetwatch.FAKE_FORGET"
+        const val ACTION_SHAPE = "app.duetwatch.FAKE_SHAPE"
         const val ACTION_SELECT = "app.duetwatch.SELECT_FAKE"
         const val ACTION_REPLY = "app.duetwatch.FAKE_REPLY"
         const val CHANNEL = "fake_duet"

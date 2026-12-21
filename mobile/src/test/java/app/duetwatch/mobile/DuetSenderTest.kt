@@ -37,6 +37,17 @@ class DuetSenderTest {
 
     private fun replies() = shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents.filter { it.action == "reply" }
 
+    @Test fun lockedPhoneKeepsTheMessageAndFiresNothing() = runBlocking {
+        ReplyCache.set(pkg, action(pending()))
+        val keyguard = shadowOf(context.getSystemService(android.app.KeyguardManager::class.java))
+        keyguard.setIsDeviceLocked(true)
+        assertEquals(Status.HELD, sender.send("hello"))
+        assertEquals(0, replies().size)
+        keyguard.setIsDeviceLocked(false)
+        assertEquals(Status.SENT, sender.send("hello"))
+        assertEquals(1, replies().size)
+    }
+
     @Test fun cachedActionFiresAndReturnsSent() = runBlocking {
         ReplyCache.set(pkg, action(pending()))
         assertEquals(Status.SENT, sender.send("hi"))

@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.duetwatch.shared.PhoneState
@@ -73,17 +72,22 @@ private fun Checklist() {
     val repoError by repo.error.collectAsState()
 
     var accessOn by remember { mutableStateOf(false) }
+    val listening by DuetNotificationListener.connected.collectAsState()
+    val readingScreen by DuetScreenReader.connected.collectAsState()
     var chosen by remember { mutableStateOf(settings.duetPackage) }
     var batteryOk by remember { mutableStateOf(false) }
+    var keptWhenUnused by remember { mutableStateOf(false) }
     var watches by remember { mutableIntStateOf(-1) }
     var watchError by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        accessOn = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+        accessOn = ListenerRepair.accessGranted(context)
         batteryOk = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+        keptWhenUnused = context.packageManager.isAutoRevokeWhitelisted
         chosen = settings.duetPackage
         StateRepository.scope.launchRefresh(repo, accessOn, chosen != null) { w, e -> watches = w; watchError = e }
+        StateRepository.scope.launch { ListenerRepair.run(context.applicationContext) }
     }
 
     val apps = remember(picking) { if (picking) launchableApps(context) else emptyList() }
@@ -98,8 +102,8 @@ private fun Checklist() {
         Text("Duet Watch", style = MaterialTheme.typography.headlineSmall)
         Text("Setup checklist. You only need this once.", color = Muted)
 
-        Item("Notification access", if (accessOn) "On" else "Off", accessOn,
-            "Lets this app read the chosen Duet app's notifications. If the switch is greyed out: App info, menu, Allow restricted settings.",
+        Item("Notification access", if (!accessOn) "Off" else if (listening) "On" else "On, not connected", accessOn && listening,
+            "Lets this app read the chosen Duet app's notifications. If the switch is greyed out: App info, menu, Allow restricted settings. If it stays \"not connected\", switch it off and on again.",
             "Open settings") { context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
 
         Item("Duet app", chosenLabel ?: "Not chosen", chosen != null,
@@ -124,12 +128,34 @@ private fun Checklist() {
             }
         }
 
+        // Optional, so "Off" is not shown as a problem.
+        Item("Duet screen sync", if (readingScreen) "On" else "Off", true,
+            "Optional. Duet sends no notification while it is open, so answers you read there never reach the watch. With this on, the messages on Duet's own screen are added to the watch. It reads only the chosen Duet app and never types or taps. In Accessibility, find Duet Watch screen sync under installed or downloaded apps.",
+            "Open Accessibility") { context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
+
         Item("Battery", if (batteryOk) "Unrestricted" else "Restricted", batteryOk,
-            "Redmagic may stop this app in the background. Exempt it, and also allow auto-start in system settings.",
+            "Lets this app keep running with the screen off.",
             "Exempt") {
             context.startActivity(
                 Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
             )
+        }
+
+        Item("Unused app pause", if (keptWhenUnused) "Off" else "On", keptWhenUnused,
+            "You rarely open this app, so Android may pause it after a few months. Turn off \"Pause app activity if unused\".",
+            "Open app settings") {
+            context.startActivity(Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, Uri.parse("package:${context.packageName}")))
+        }
+
+        // The phone maker's own switches cannot be read from here, so this row has no status.
+        Item("Auto-start", "Check by hand", true,
+            "Redmagic does not restart a stopped app unless told to. In Battery, Apps AI-control, By strategy, set Duet Watch to Allowed under Auto-start, Secondary launch and Background running.",
+            "Open Battery") {
+            try {
+                context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
+            } catch (e: RuntimeException) {
+                context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+            }
         }
 
         Status(state, watches, watchError, repoError)

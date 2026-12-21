@@ -1,6 +1,7 @@
 package app.duetwatch.shared
 
-enum class Status { RECEIVED, SENT, NEEDS_PHONE, FAILED }
+/** HELD: the phone is locked and keeps the message until it is unlocked, because Duet refuses replies while locked. */
+enum class Status { RECEIVED, SENT, NEEDS_PHONE, FAILED, HELD }
 
 data class ChatMessage(
     val id: String,

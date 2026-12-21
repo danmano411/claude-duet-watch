@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_reader_label">Duet Watch screen sync</string>
+    <string name="screen_reader_description">Reads the messages shown in your chosen Duet app while it is open and adds them to the conversation on your watch. It reads that one app only and never types, taps or changes anything.</string>
+</resources>

@@ -29,11 +29,26 @@ private const val ECHO_WINDOW_MILLIS = 2 * 60 * 1000L
 /**
  * Incoming Duet messages. The user's own echoed messages are dropped when a SENT message with the
  * same text was sent within 2 minutes of the echo's own timestamp (stable across re-posts of the history).
+ * A message that was first read off Duet's screen is the same message: it keeps its place and takes
+ * the notification's id, so it is not added a second time behind newer ones.
  */
 fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
     var out = messages
     for (m in incoming) {
         if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && it.text == m.text && abs(m.timeMillis - it.timeMillis) <= ECHO_WINDOW_MILLIS }) continue
+        if (out.none { it.id == m.id }) {
+            val key = m.text.letters()
+            val list = out
+            // The newest line may be an answer the screen reader caught half written.
+            val i = list.indices.lastOrNull { j ->
+                list[j].id.startsWith(SCREEN_ID) && list[j].fromUser == m.fromUser &&
+                    sameText(list[j].text.letters(), key, growing = j == list.lastIndex && !m.fromUser)
+            }
+            // A message behind that line which is older than this one rules the line out: this one is new.
+            if (i != null && list.drop(i + 1).none { !it.id.startsWith(SCREEN_ID) && it.timeMillis < m.timeMillis }) {
+                out = list.toMutableList().also { it[i] = it[i].copy(id = m.id) }
+            }
+        }
         out = out.appended(m)
     }
     return copy(messages = out)
@@ -51,6 +66,122 @@ fun PhoneState.withSent(sent: ChatMessage): PhoneState =
                 abs(it.timeMillis - sent.timeMillis) <= ECHO_WINDOW_MILLIS
         }
         .appended(sent))
+
+private const val SCREEN_ID = "s" // ids of lines read off Duet's screen start with this; notification ids are plain hex
+private const val MIN_PREFIX = 80
+
+// Duet's screen shows rendered text and its notification the raw text, so compare letters and digits only.
+private fun String.letters() = filter { it.isLetterOrDigit() }
+
+/**
+ * The same message, worded by two sources: equal, or one a long start of the other (a text cut
+ * for length). [growing]: [known] is the newest message and may be an answer caught while short.
+ * Deliberately strict: a wrong "same" loses a message, a wrong "different" only shows it twice.
+ */
+private fun sameText(known: String, shown: String, growing: Boolean) =
+    known == shown ||
+        (minOf(known.length, shown.length) >= MIN_PREFIX && (known.startsWith(shown) || shown.startsWith(known))) ||
+        (growing && known.isNotEmpty() && shown.startsWith(known))
+
+/**
+ * Merges what Duet's open conversation shows ([lines], top to bottom) into the thread. The lines
+ * are lined up with the thread as the longest run of messages both have, in order; where two
+ * line-ups are as long, the one that uses the later screen lines is taken. A line already here
+ * keeps its place and id. A new line goes in front of the next line that is already here. New
+ * lines below the last known one are added at the end only when the screen is [atEnd]: scrolled
+ * up, Duet shows old messages, and those must never look like the newest ones. A last line that is
+ * cut off at the top never makes a message: it can only continue the newest one, see [stitched].
+ * ponytail: the screen has no times, so a new line takes its neighbour's time, or [now] at the end.
+ */
+fun PhoneState.withScreen(shown: List<ScreenLine>, atEnd: Boolean = true, now: Long = System.currentTimeMillis()): PhoneState {
+    val tail = shown.lastOrNull()?.takeIf { it.cutTop }
+    val lines = shown.filterNot { it.cutTop }
+    val keys = messages.map { it.text.letters() }
+    val shown = lines.map { it.text.letters() }
+    fun same(i: Int, j: Int) = lines[i].fromUser == messages[j].fromUser &&
+        sameText(keys[j], shown[i], growing = j == messages.lastIndex && !lines[i].fromUser)
+
+    val n = lines.size
+    val m = messages.size
+    val best = Array(n + 1) { IntArray(m + 1) } // best[i][j]: longest common run of the first i lines and first j messages
+    for (i in 1..n) for (j in 1..m) {
+        best[i][j] = if (same(i - 1, j - 1)) best[i - 1][j - 1] + 1 else maxOf(best[i - 1][j], best[i][j - 1])
+    }
+    val match = IntArray(n) { -1 }
+    var i = n
+    var j = m
+    while (i > 0 && j > 0) {
+        when {
+            same(i - 1, j - 1) -> { match[i - 1] = j - 1; i--; j-- }
+            best[i - 1][j] >= best[i][j - 1] -> i--
+            else -> j--
+        }
+    }
+
+    val ids = messages.mapTo(HashSet()) { it.id }
+    fun added(line: ScreenLine, time: Long): ChatMessage {
+        var id = SCREEN_ID + NotificationParser.id(line.fromUser, line.text)
+        while (!ids.add(id)) id = SCREEN_ID + NotificationParser.id(id) // the same text twice still needs two ids
+        return ChatMessage(id, line.text, line.fromUser, time, Status.RECEIVED)
+    }
+    val out = ArrayList<ChatMessage>()
+    val waiting = ArrayList<ScreenLine>()
+    var next = 0
+    for ((k, line) in lines.withIndex()) {
+        val at = match[k]
+        if (at < 0) {
+            waiting += line
+            continue
+        }
+        while (next < at) out += messages[next++]
+        waiting.forEach { out += added(it, messages[at].timeMillis) }
+        waiting.clear()
+        val known = messages[next++]
+        // Only a line that itself came from the screen follows the screen's text, as an answer grows.
+        out += if (known.id.startsWith(SCREEN_ID) && line.text.length > known.text.length) known.copy(text = line.text) else known
+    }
+    while (next < messages.size) out += messages[next++]
+    if (atEnd) waiting.forEach { out += added(it, now) }
+    // appended() also cuts long text and keeps the newest MAX_MESSAGES.
+    var result = out.fold(emptyList<ChatMessage>()) { all, msg -> all.appended(msg) }
+    val newest = result.lastOrNull()
+    if (tail != null && atEnd && newest != null && newest.id.startsWith(SCREEN_ID) && newest.fromUser == tail.fromUser) {
+        stitched(newest.text, tail.text)?.let { result = result.appended(newest.copy(text = it)) }
+    }
+    return copy(messages = result)
+}
+
+/**
+ * An answer that has grown taller than the screen: [known] is what was read while its top was
+ * still showing, [shown] its paragraphs that are on screen now. Returns [known] carried on with
+ * [shown] where the end of one is the start of the other (the last shared paragraph may have
+ * grown), or null when they do not overlap.
+ */
+internal fun stitched(known: String, shown: String): String? {
+    val a = known.split("\n")
+    val b = shown.split("\n")
+    for (k in a.indices) {
+        val n = a.size - k
+        if (n <= b.size && (0 until n).all { i -> if (i == n - 1) b[i].startsWith(a[k + i]) else b[i] == a[k + i] }) {
+            return (a.take(k) + b).joinToString("\n")
+        }
+    }
+    return null
+}
+
+private const val NOTICE_WINDOW_MILLIS = 3_000L // Duet's notice followed the reply by 250 ms on a real phone
+
+/**
+ * Duet posted, at [noticeTime], that it could not send a reply: that is the newest message passed
+ * to it in the seconds before. A notice that arrives before the send is recorded marks nothing,
+ * and the message stays SENT.
+ */
+fun PhoneState.withSendFailed(noticeTime: Long): PhoneState {
+    // The newest message of the user's in the window, whatever became of it: Duet repeats its
+    // notices, and a second pass, or a notice about something else, must not reach the message before.
+    val i = messages.indexOfLast { it.fromUser && noticeTime - it.timeMillis in 0..NOTICE_WINDOW_MILLIS }
+    return if (i < 0 || messages[i].status != Status.SENT) this else copy(messages = messages.toMutableList().also { it[i] = it[i].copy(status = Status.FAILED) })
+}
 
 class StateRepository private constructor(private val context: Context) {
     private val mutex = Mutex()
@@ -89,7 +220,11 @@ class StateRepository private constructor(private val context: Context) {
         loaded = true // if reading fails, carry on with what is in memory
         val items = data.getDataItems(PutDataMapRequest.create(Protocol.PATH_STATE).uri).await()
         try {
-            items.firstOrNull()?.let { _state.value = DataMapItem.fromDataItem(it).dataMap.toPhoneState() }
+            // The stored canReply belongs to an earlier process; the reply action only lives in memory.
+            items.firstOrNull()?.let {
+                _state.value = DataMapItem.fromDataItem(it).dataMap.toPhoneState()
+                    .copy(canReply = ReplyCache.has(Settings(context).duetPackage))
+            }
         } finally {
             items.release()
         }

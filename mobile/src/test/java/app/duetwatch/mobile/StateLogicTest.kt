@@ -19,6 +19,137 @@ class StateLogicTest {
         assertEquals(listOf("a", "b", "c"), s.messages.map { it.id })
     }
 
+    @Test fun duetsNotSentNoticeFailsOnlyTheSendJustBeforeIt() {
+        val old = msg("w1", "first", true, time = 1_000L, status = Status.SENT)
+        val recent = msg("w2", "second", true, time = 500_000L, status = Status.SENT)
+        val later = msg("w3", "third", true, time = 600_000L, status = Status.SENT)
+        val s = PhoneState(messages = listOf(old, recent, msg("a", "hi", false, time = 500_100L), later)).withSendFailed(noticeTime = 500_250L)
+        assertEquals(listOf(Status.SENT, Status.FAILED, Status.RECEIVED, Status.SENT), s.messages.map { it.status })
+        // A notice older than every send, or much newer than the last one, marks nothing.
+        assertEquals(Status.SENT, PhoneState(messages = listOf(recent)).withSendFailed(noticeTime = 499_000L).messages.single().status)
+        assertEquals(Status.SENT, PhoneState(messages = listOf(recent)).withSendFailed(noticeTime = 520_000L).messages.single().status)
+    }
+
+    @Test fun screenLinesMergeIntoTheThreadInOrderWithoutDuplicates() {
+        val hello = "Hello there, how can I help you today?"
+        val base = PhoneState(messages = listOf(
+            msg("n1", "**Hello** there, how can I help you today?", false, time = 100L),
+            msg("w1", "what time is it", true, time = 200L, status = Status.SENT),
+        ))
+        // Already known lines keep their ids; the new answer is added at the end.
+        val s1 = base.withScreen(listOf(ScreenLine(hello, false), ScreenLine("what time is it", true), ScreenLine("It is three", false)), now = 900L)
+        assertEquals(listOf("n1", "w1"), s1.messages.take(2).map { it.id })
+        assertEquals(3, s1.messages.size)
+        assertEquals(listOf(false, 900L), s1.messages[2].let { listOf(it.fromUser, it.timeMillis) })
+        // The answer grows while it is written: same id, longer text, nothing added.
+        val s2 = s1.withScreen(listOf(ScreenLine("what time is it", true), ScreenLine("It is three o'clock in the afternoon.", false)), now = 950L)
+        assertEquals(s1.messages.map { it.id }, s2.messages.map { it.id })
+        assertEquals("It is three o'clock in the afternoon.", s2.messages[2].text)
+        // Scrolling up shows an older line: it goes in front of the first known one.
+        val s3 = s2.withScreen(listOf(ScreenLine("an earlier question", true), ScreenLine(hello, false)), now = 999L)
+        assertEquals(listOf("an earlier question", "**Hello** there, how can I help you today?"), s3.messages.take(2).map { it.text })
+        assertEquals(4, s3.messages.size)
+        // The same short text twice gets two ids, and reading the same screen again changes nothing.
+        val twice = PhoneState().withScreen(listOf(ScreenLine("ok", true), ScreenLine("ok", true)), now = 1L)
+        assertEquals(2, twice.messages.map { it.id }.toSet().size)
+        assertEquals(twice, twice.withScreen(listOf(ScreenLine("ok", true), ScreenLine("ok", true)), now = 2L))
+    }
+
+    @Test fun oldMessagesSeenWhileScrolledUpNeverBecomeTheNewest() {
+        val thread = PhoneState(messages = listOf(
+            msg("n1", "Latest answer", false, time = 100L),
+            msg("w1", "newest question", true, time = 200L, status = Status.SENT),
+        ))
+        val old = listOf(ScreenLine("a question from last week", true), ScreenLine("An old answer from last week.", false))
+        assertEquals(thread, thread.withScreen(old, atEnd = false, now = 900L))
+        // Old lines above a known one still go in, in front of it.
+        val s = thread.withScreen(old + ScreenLine("Latest answer", false), atEnd = false, now = 900L)
+        assertEquals(listOf("a question from last week", "An old answer from last week.", "Latest answer", "newest question"), s.messages.map { it.text })
+    }
+
+    @Test fun aNewAnswerWithTheWordsOfAnOlderScreenLineIsStillNew() {
+        val read = PhoneState(messages = listOf(msg("w0", "remind me at 5", true, time = 100L, status = Status.SENT)))
+            .withScreen(listOf(ScreenLine("remind me at 5", true), ScreenLine("Done.", false)), now = 150L)
+        val asked = read.withSent(msg("w1", "and a timer", true, time = 200L, status = Status.SENT))
+        val s = asked.withIncoming(listOf(msg("n2", "Done.", false, time = 300L)))
+        assertEquals(listOf("w0", "w1", "n2"), s.messages.map { it.id }.filterNot { it.startsWith("s") })
+        assertEquals("n2", s.messages.last().id)
+        assertEquals(4, s.messages.size)
+    }
+
+    @Test fun anAnswerCaughtHalfWrittenOnScreenBecomesTheWholeOneFromTheNotification() {
+        val read = PhoneState(messages = listOf(msg("w1", "tell me", true, time = 100L, status = Status.SENT)))
+            .withScreen(listOf(ScreenLine("tell me", true), ScreenLine("Here is", false)), now = 150L)
+        val s = read.withIncoming(listOf(msg("n1", "Here is the whole answer.", false, time = 160L)))
+        assertEquals(listOf("w1" to "tell me", "n1" to "Here is the whole answer."), s.messages.map { it.id to it.text })
+    }
+
+    @Test fun anAnswerThatOutgrowsTheScreenStaysOneMessage() {
+        val asked = PhoneState(messages = listOf(msg("w1", "tell me a lot", true, time = 100L, status = Status.SENT)))
+        // Read whole while it still fits, then only its lower paragraphs as it grows and scrolls.
+        val s1 = asked.withScreen(listOf(ScreenLine("tell me a lot", true), ScreenLine("One.\nTwo.\nThr", false)), now = 200L)
+        val s2 = s1.withScreen(listOf(ScreenLine("Two.\nThree.\nFour.", false, cutTop = true)), now = 300L)
+        val s3 = s2.withScreen(listOf(ScreenLine("Three.\nFour.\nFive.", false, cutTop = true)), now = 400L)
+        assertEquals(listOf("tell me a lot", "One.\nTwo.\nThree.\nFour.\nFive."), s3.messages.map { it.text })
+        assertEquals(s1.messages.last().id, s3.messages.last().id)
+        assertEquals(s3, s3.withScreen(listOf(ScreenLine("Three.\nFour.\nFive.", false, cutTop = true)), now = 500L))
+        // The end of a message that was never read from its start makes no message of its own.
+        assertEquals(asked, asked.withScreen(listOf(ScreenLine("Three.\nFour.", false, cutTop = true)), now = 600L))
+        assertEquals(s3, s3.withScreen(listOf(ScreenLine("Something else entirely.", false, cutTop = true)), now = 700L))
+    }
+
+    @Test fun aNoticeAboutSomethingElseDoesNotReachBackToAnEarlierSend() {
+        val thread = PhoneState(messages = listOf(
+            msg("m1", "sent fine", true, time = 1000L, status = Status.SENT),
+            msg("m2", "kept for the unlock", true, time = 2000L, status = Status.HELD),
+        ))
+        assertEquals(thread, thread.withSendFailed(noticeTime = 2300L))
+    }
+
+    @Test fun aRepeatedNotSentNoticeFailsOneMessageOnly() {
+        val thread = PhoneState(messages = listOf(
+            msg("m1", "first", true, time = 1000L, status = Status.SENT),
+            msg("a1", "answer", false, time = 2000L),
+            msg("m2", "second", true, time = 4000L, status = Status.SENT),
+        ))
+        val once = thread.withSendFailed(noticeTime = 4300L)
+        assertEquals(listOf(Status.SENT, Status.RECEIVED, Status.FAILED), once.messages.map { it.status })
+        assertEquals(once, once.withSendFailed(noticeTime = 4300L))
+    }
+
+    @Test fun aRepeatedShortAnswerOnScreenIsNewNotTheOldOne() {
+        val thread = PhoneState(messages = listOf(
+            msg("n1", "Done.", false, time = 100L),
+            msg("w1", "and the second one", true, time = 200L, status = Status.SENT),
+        ))
+        val s = thread.withScreen(listOf(ScreenLine("Done.", false), ScreenLine("and the second one", true), ScreenLine("Done.", false)), now = 900L)
+        assertEquals(listOf("n1", "w1"), s.messages.take(2).map { it.id })
+        assertEquals(3, s.messages.size)
+        assertEquals(listOf("Done.", false, 900L), s.messages[2].let { listOf(it.text, it.fromUser, it.timeMillis) })
+    }
+
+    @Test fun aNewAnswerThatStartsLikeAnOlderOneDoesNotOverwriteIt() {
+        val start = "Here is what I found when I looked at the files in the project. "
+        val thread = PhoneState(messages = listOf(
+            msg("n1", start + "The first answer.", false, time = 100L),
+            msg("w1", "a question that has scrolled off", true, time = 200L, status = Status.SENT),
+        ))
+        val s = thread.withScreen(listOf(ScreenLine(start + "A different, second answer.", false)), now = 900L)
+        assertEquals(listOf(start + "The first answer.", "a question that has scrolled off", start + "A different, second answer."), s.messages.map { it.text })
+    }
+
+    @Test fun aLineReadOffTheScreenIsNotAddedAgainWhenTheNotificationBringsIt() {
+        val read = PhoneState().withScreen(listOf(ScreenLine("typed on the phone", true), ScreenLine("The **first** answer.".replace("*", ""), false)), now = 100L)
+        val asked = read.withSent(msg("w1", "next question", true, time = 200L, status = Status.SENT))
+        val s = asked.withIncoming(listOf(
+            msg("n0", "typed on the phone", true, time = 90L),
+            msg("n1", "The **first** answer.", false, time = 95L),
+            msg("n2", "The second answer.", false, time = 300L),
+        ))
+        // Same places as before, now under the notification's ids, and only the new answer after the question.
+        assertEquals(listOf("n0", "n1", "w1", "n2"), s.messages.map { it.id })
+    }
+
     @Test fun echoOfWatchMessageAfterSendIsDropped() {
         val s = PhoneState(messages = listOf(msg("w1", "hello", true, status = Status.SENT)))
             .withIncoming(listOf(msg("echo", "hello", true)))

@@ -269,6 +269,41 @@ class DuetViewModelTest {
         assertEquals(UiState.Waiting("hello"), vm.state.value)
     }
 
+    @Test fun lockedPhoneKeepsTheMessageAndTheWatchSaysSoWithoutResending() = runTest {
+        echo = Status.HELD
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.PhoneLocked, vm.state.value)
+        assertFalse(vm.state.value.keepsScreenOn)
+        assertEquals(listOf("id0"), sent.map { it.id })
+        assertTrue(finished.isEmpty())
+    }
+
+    @Test fun messageDuetTurnsDownWhileWaitingShowsSendFailedAndRetryUsesANewId() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+        mine("id0", "hello", Status.FAILED) // the phone heard from Duet that it was not sent
+        runCurrent()
+        assertEquals(UiState.SendFailed, vm.state.value)
+        assertTrue(spoken.isEmpty())
+        vm.onEdgeButton()
+        runCurrent()
+        assertEquals(listOf("id0", "id1"), sent.map { it.id })
+    }
+
+    @Test fun aNewMessageThatSitsBeforeOursInTheThreadIsNotTheAnswer() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        // An older answer turns up late (read off Duet's screen) and is placed in front of our message.
+        phone.update { it.copy(messages = listOf(ChatMessage("older", "an older answer", false, 0, Status.RECEIVED)) + it.messages) }
+        runCurrent()
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+        incoming("a1", "the real answer")
+        runCurrent()
+        assertEquals(UiState.Answer("the real answer"), vm.state.value)
+    }
+
     @Test fun firstNewIncomingMessageIsTheAnswerAndIsSpoken() = runTest {
         incoming("old", "earlier answer")
         val vm = vm()
@@ -396,7 +431,7 @@ class DuetViewModelTest {
         val on = listOf(UiState.Listening(), UiState.Sending("a"), UiState.Waiting("a"))
         val off = listOf(
             UiState.Idle, UiState.Waiting("a", late = true), UiState.Answer("a"), UiState.PhoneNotConnected,
-            UiState.SetupNeeded, UiState.SendFailed, UiState.NotConfirmed, UiState.NeedsPhone, UiState.NoSpeech,
+            UiState.SetupNeeded, UiState.SendFailed, UiState.NotConfirmed, UiState.NeedsPhone, UiState.PhoneLocked, UiState.NoSpeech,
             UiState.NoInput,
         )
         assertTrue(on.all { it.keepsScreenOn })

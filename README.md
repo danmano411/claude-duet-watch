@@ -7,7 +7,7 @@ A Wear OS app for a Galaxy Watch7 plus an Android companion app that lets you ta
 - The watch talks only to the phone, over the Wearable Data Layer.
 - The phone app reads Duet's notifications (only the Duet app you choose) and publishes the last 20 messages to the watch.
 - A message you speak on the watch goes to the phone, which sends it through the reply action of Duet's notification.
-- There is no Duet API, no login and no accessibility service.
+- There is no Duet API and no login. Messages come from Duet's notifications; an optional, read-only accessibility service can also read Duet's open conversation (step 6 of the phone setup). Nothing ever types or taps in Duet.
 
 Modules: `shared` (protocol and model), `mobile` (phone companion), `wear` (watch app, tile and complication).
 
@@ -94,7 +94,10 @@ Open Duet Watch on the phone. The checklist shows:
 
 1. Notification access: tap Open settings and turn on Duet Watch. If the switch is greyed out: App info, menu, Allow restricted settings.
 2. Duet app: tap Choose and pick the Duet app (it suggests one with "duet" in its name).
-3. Battery: tap Exempt to set the app to unrestricted battery use. On the Redmagic also allow auto-start in system settings.
+3. Battery: tap Exempt to set the app to unrestricted battery use.
+4. Unused app pause: should read Off. If not, tap the button and turn off "Pause app activity if unused".
+5. Auto-start (Redmagic): open Settings, Battery, Apps AI-control, By strategy. Under each of Auto-start, Secondary launch and Background running, set both Duet Watch and Claude Duet to Allowed. Without it for Duet Watch, the Redmagic never restarts the companion once its process has been stopped, and notification access stays "On" while nothing is read; with it, a killed companion was back in one second. Without it for Claude Duet, the Redmagic freezes Duet when the screen is off and silently drops the reply the companion passes to it.
+6. Duet screen sync (optional): in Accessibility, turn on "Duet Watch screen sync". Duet posts no notification while its own screen is open, so answers you read there never reach the watch through notifications. With this on, the messages visible in Duet's open conversation are added to the watch thread. It gets events from the chosen Duet app only and is read-only: it never types, taps or performs a gesture. It follows the newest messages only while Duet is scrolled to the bottom; scrolled up, older messages are put in their place or left out, never shown as the newest. A message cut off by the top of the screen is skipped until it is fully visible. An answer that grows taller than the screen while you watch is followed as it scrolls; one that is already taller than the screen when first seen is left to Duet's next notification.
 
 Below that, a status block shows whether the watch is connected, when the last Duet message arrived, and whether a reply action is available.
 
@@ -138,19 +141,36 @@ adb -s WATCH_SERIAL shell am start -n app.duetwatch/app.duetwatch.wear.DemoActiv
 ## Troubleshooting
 
 - Duet messages arrive on the phone but their text is empty or missing. Android 15 hides the text of notifications it thinks are sensitive (anything that looks like a login code) from notification listeners. Fix, verified on an Android 15 emulator: `adb -s PHONE_SERIAL shell appops set app.duetwatch RECEIVE_SENSITIVE_NOTIFICATIONS allow`, then turn notification access for Duet Watch off and on again.
-- Nothing arrives after a while. The Redmagic battery manager can kill the companion. Set the app to unrestricted battery use (the Battery row in the checklist) and lock it in the recents screen.
+- Nothing arrives after a while, or Notification access reads "On, not connected". The companion's process was stopped and the phone did not restart it. Do step 5 of the phone setup. Opening the companion repairs the connection by itself, and a watchdog job does the same about every 15 minutes (less often while the phone is in deep sleep).
+- The watch says "Phone is locked, Sends when you unlock it". Claude Duet does not take a reply from its notification while the phone is locked: it answers "Couldn't send while your device was locked. Unlock, then send again." So the companion does not try. It keeps the message, shows "Sends when phone unlocks" under it in the conversation, and sends it at the next unlock. To send with the screen off, the phone has to count as unlocked: set up Android's Extend Unlock with the watch as a trusted device (on the Redmagic: Settings, Security & privacy, More security & privacy, Extend Unlock). Android then keeps the phone unlocked while the watch is connected, and Duet takes the reply. This trades away some of the lock's protection, and Android still asks for the PIN after a restart and after some hours without use; then the message is held as above.
+- The watch shows "Not sent, Phone couldn't deliver it" a moment after "Waiting for Duet". Duet took the reply and then posted its own "Couldn't send your response" notice, which the companion reads as a failed send. Seen with the phone locked when Duet's notification was no longer shown. Send again.
+- An answer never reaches the watch although Duet shows it. Duet posts no notification while its own screen is open, and notifications are otherwise the only way the companion sees answers. Either leave Duet in the background or turn on step 6 of the phone setup.
+- The first send after a phone restart ends as "Finish on phone". The reply action comes from a Duet notification and does not survive a restart. It works again as soon as Duet posts its next notification.
 - "Open on phone" and "Finish on phone" go through Wear OS's remote activity API to a small relay screen in the companion app, so the watch and phone must be connected.
 - Sends end as "Finish on phone". Duet's notifications have no reply action, so the phone cannot send for you. The watch opens the hand-off on the phone by itself, and tapping the status in the conversation opens it again; it needs one tap in Duet.
 - "Phone not connected" on the watch. Check the watch shows as connected in the Galaxy Wearable app, and that both apps are installed from the same signing key.
 
+## Verified on the real devices
+
+Run on a Galaxy Watch7 (Wear OS 6) and a Redmagic 10 Pro (Android 15):
+
+- The watch and phone link, a spoken message reaching Duet through the reply action, and the answer coming back and being read aloud.
+- Double press bound to Duet Watch.
+- After a phone restart the companion and its listener come back without the app being opened.
+- After the companion's process is killed it is restarted in about a second (with step 5 of the phone setup done).
+- The screen sync on Duet's open conversation: of the 7 messages on screen, the 3 that had never come through a notification were added to the thread in screen order and nothing was duplicated.
+- With Extend Unlock set up and the watch trusted: screen off, lock screen showing, a message passed to the companion was accepted by Duet and answered 3 seconds later.
+- After the companion is updated it starts again by itself with its listener connected.
+- With the phone locked and the screen off, a watch message reaches the companion and is held. Before the hold existed, the reply was delivered to Duet's receiver (with step 5 done for both apps; without it the Redmagic skipped the delivery) and Duet refused it because of the lock.
+- After Bluetooth is turned off and on, the link is back within about 10 seconds.
+
 ## Not verified yet
 
-Everything below needs the real watch and phone. Only the pieces that run on an emulator have been run.
-
-- The Data Layer link between the Watch7 and the Redmagic.
-- Speech recognition and spoken answers on the watch.
+- The screen sync following an answer while it is being written, and on Duet screens other than a conversation (it only reads a screen that has a message box and a scrolling list).
+- A held message going out at the moment of the unlock. Holding it was checked on the phone, and so was sending it when the companion next started unlocked; the unlock broadcast itself reaching the fixed receiver has not been seen yet.
+- Whether Duet still takes a reply through an action whose notification has gone, with the phone unlocked.
+- The listener repair freeing a listener that the Redmagic has stopped binding, in its current form (it changes the component setting between enabled and default and never disables it). On the phone it was only run against a healthy listener: the notification service reacted each time and access was kept.
+- A send when the Duet app itself is not running.
+- Press and hold as the digital assistant.
 - Open on phone and Finish on phone over the real link.
-- Binding the button (double press and press and hold), and the exact Watch7 and Redmagic menu paths in this README.
-- Duet's real notification format and whether it has a reply action.
-- The tile refreshing from a real phone's state. A populated tile and a refresh from a locally written state item were seen on an emulator.
 - The complication on a real watch face.

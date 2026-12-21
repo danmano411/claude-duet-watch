@@ -307,6 +307,7 @@ private fun UiState.words(): Pair<String, String> = when (this) {
     UiState.SendFailed -> "Not sent" to "Phone couldn't deliver it"
     UiState.NotConfirmed -> "Not confirmed" to "Check Messages, then retry"
     UiState.NeedsPhone -> "Finish on phone" to "Tap send in Duet"
+    UiState.PhoneLocked -> "Phone is locked" to "Sends when you unlock it"
     UiState.NoSpeech -> "Didn't catch that" to "Try again"
     UiState.NoInput -> "Can't take input" to "No voice or keyboard found"
 }

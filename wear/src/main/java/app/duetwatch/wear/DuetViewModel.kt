@@ -30,6 +30,8 @@ const val ANSWER_TIMEOUT_MS = 60_000L
 /** Duet updates a streaming answer in place; it is read aloud once its text stops changing this long. */
 const val SPEAK_SETTLE_MS = 1_500L
 
+private const val REJECTED = "" // never a message id
+
 sealed interface UiState {
     data object Idle : UiState
     data class Listening(val partial: String = "", val level: Float = 0f) : UiState
@@ -46,6 +48,9 @@ sealed interface UiState {
     /** The message went out, or may have, but the phone never confirmed it. Retry reuses its id. */
     data object NotConfirmed : UiState
     data object NeedsPhone : UiState
+
+    /** The phone is locked and Duet takes nothing then; the phone sends the message when it is unlocked. */
+    data object PhoneLocked : UiState
     data object NoSpeech : UiState
 
     /** Neither the recognizer nor the system input is available. */
@@ -184,14 +189,21 @@ class DuetViewModel(
         when (mine.status) {
             Status.FAILED -> return fail(UiState.SendFailed, again)
             Status.NEEDS_PHONE -> return handOff(req.id)
+            Status.HELD -> { _state.value = UiState.PhoneLocked; return }
             Status.SENT, Status.RECEIVED -> _state.value = UiState.Waiting(ask.text)
         }
 
-        // Duet re-posts its whole history, so "new" means an id we had not seen before sending.
+        // The answer is the first message from Duet that comes after ours in the thread. Duet re-posts
+        // its whole history, so it must also be an id we had not seen before sending.
+        // Duet can also turn the message down after the phone passed it on; the phone then marks it FAILED.
         val seen = ask.seen
         val answerId = withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
-            phone.mapNotNull { s -> s?.messages?.firstOrNull { !it.fromUser && it.id !in seen }?.id }.first()
+            phone.mapNotNull { s ->
+                if (s?.messages?.any { it.id == req.id && it.status == Status.FAILED } == true) REJECTED
+                else s?.messages?.dropWhile { it.id != req.id }?.firstOrNull { !it.fromUser && it.id !in seen }?.id
+            }.first()
         }
+        if (answerId == REJECTED) return fail(UiState.SendFailed, again)
         if (answerId == null) {
             _state.value = UiState.Waiting(ask.text, late = true)
             return
