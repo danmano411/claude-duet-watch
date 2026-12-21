@@ -1,0 +1,56 @@
+package app.duetwatch.mobile
+
+import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.Status
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class StateLogicTest {
+    private fun msg(id: String, text: String, fromUser: Boolean, time: Long = 1L, status: Status = Status.RECEIVED) =
+        ChatMessage(id, text, fromUser, time, status)
+
+    @Test fun repostedHistoryDoesNotDuplicate() {
+        val history = listOf(msg("a", "hi", false), msg("b", "yo", false))
+        val s = PhoneState().withIncoming(history).withIncoming(history + msg("c", "new", false))
+        assertEquals(listOf("a", "b", "c"), s.messages.map { it.id })
+    }
+
+    @Test fun echoOfWatchMessageAfterSendIsDropped() {
+        val s = PhoneState(messages = listOf(msg("w1", "hello", true, status = Status.SENT)))
+            .withIncoming(listOf(msg("echo", "hello", true)))
+        assertEquals(listOf("w1"), s.messages.map { it.id })
+    }
+
+    @Test fun echoThatArrivesBeforeSendResultIsReplaced() {
+        val s = PhoneState().withIncoming(listOf(msg("echo", "hello", true, time = 100L)))
+            .withSent(msg("w1", "hello", true, time = 90L, status = Status.SENT), sinceMillis = 90L)
+        assertEquals(listOf("w1"), s.messages.map { it.id })
+    }
+
+    @Test fun olderSameTextUserMessageIsKept() {
+        val s = PhoneState(messages = listOf(msg("old", "hello", true, time = 10L)))
+            .withSent(msg("w1", "hello", true, time = 90L, status = Status.SENT), sinceMillis = 90L)
+        assertEquals(listOf("old", "w1"), s.messages.map { it.id })
+    }
+
+    @Test fun duetMessageWithSameTextAsSentIsNotAnEcho() {
+        val s = PhoneState(messages = listOf(msg("w1", "ok", true, status = Status.SENT)))
+            .withIncoming(listOf(msg("d1", "ok", false)))
+        assertEquals(2, s.messages.size)
+    }
+
+    @Test fun sameTextFromUserLongAfterSendIsNotAnEcho() {
+        val s = PhoneState(messages = listOf(msg("w1", "yes", true, time = 0L, status = Status.SENT)))
+            .withIncoming(listOf(msg("typed", "yes", true, time = 3_000_000L)))
+        assertEquals(listOf("w1", "typed"), s.messages.map { it.id })
+    }
+
+    @Test fun replayedHistoryLongAfterSendStillDedupsTheEcho() {
+        // The echo keeps its own timestamp across re-posts, so a later replay must still match the SENT message.
+        val echo = msg("echo", "hello", true, time = 1_050L)
+        var s = PhoneState(messages = listOf(msg("w1", "hello", true, time = 1_000L, status = Status.SENT)))
+        repeat(3) { s = s.withIncoming(listOf(echo, msg("d1", "answer", false, time = 5_000_000L))) }
+        assertEquals(listOf("w1", "d1"), s.messages.map { it.id })
+    }
+}
