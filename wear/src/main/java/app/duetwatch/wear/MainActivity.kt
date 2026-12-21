@@ -231,21 +231,21 @@ private fun DuetApp(
             onDismissRequest = { opened = null },
             curvedText = { openOnPhoneDialogCurvedText(openText, openStyle) },
         )
-        val failStyle = ConfirmationDialogDefaults.curvedTextStyle
+        val dialogStyle = ConfirmationDialogDefaults.curvedTextStyle
         FailureConfirmationDialog(
             visible = opened == false,
             onDismissRequest = { opened = null },
-            curvedText = { confirmationDialogCurvedText("Phone not connected", failStyle) },
+            curvedText = { confirmationDialogCurvedText("Phone not connected", dialogStyle) },
         )
         SuccessConfirmationDialog(
             visible = locked == true,
             onDismissRequest = { locked = null },
-            curvedText = { confirmationDialogCurvedText("Phone locked", failStyle) },
+            curvedText = { confirmationDialogCurvedText("Phone locked", dialogStyle) },
         )
         FailureConfirmationDialog(
             visible = locked == false,
             onDismissRequest = { locked = null },
-            curvedText = { confirmationDialogCurvedText("Phone not locked", failStyle) },
+            curvedText = { confirmationDialogCurvedText("Phone not locked", dialogStyle) },
         )
     }
 }

@@ -13,7 +13,8 @@ import kotlinx.coroutines.launch
 /** Device admin with the lock right only (res/xml/lock_admin.xml). It exists so the watch can lock the phone. */
 class LockAdmin : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) = PhoneLock.publish(context)
-    override fun onDisabled(context: Context, intent: Intent) = PhoneLock.publish(context)
+    // Android still counts the admin as active until this call returns, so do not ask it.
+    override fun onDisabled(context: Context, intent: Intent) = PhoneLock.publish(context, canLock = false)
 }
 
 /**
@@ -29,15 +30,19 @@ object PhoneLock {
     fun ready(context: Context) = context.getSystemService(DevicePolicyManager::class.java).isAdminActive(admin(context))
 
     /** Tells the watch whether the lock button can work. */
-    fun publish(context: Context) {
+    fun publish(context: Context, canLock: Boolean = ready(context)) {
         val app = context.applicationContext
-        StateRepository.scope.launch { StateRepository.get(app).update { it.copy(canLock = ready(app)) } }
+        StateRepository.scope.launch { StateRepository.get(app).update { it.copy(canLock = canLock) } }
     }
 
     /** Locks if this app is allowed to, and answers the watch [nodeId] either way. */
     fun onWatchAsked(context: Context, nodeId: String) {
-        val locked = ready(context)
-        if (locked) context.getSystemService(DevicePolicyManager::class.java).lockNow()
+        val locked = ready(context) && try {
+            context.getSystemService(DevicePolicyManager::class.java).lockNow()
+            true
+        } catch (e: SecurityException) {
+            false // the admin was turned off in this very moment
+        }
         Log.i(TAG, "lock asked by the watch: locked=$locked")
         Wearable.getMessageClient(context).sendMessage(nodeId, Protocol.PATH_LOCKED, byteArrayOf(if (locked) 1 else 0))
             .addOnFailureListener { Log.w(TAG, "lock answer not sent: ${it.javaClass.simpleName}") }

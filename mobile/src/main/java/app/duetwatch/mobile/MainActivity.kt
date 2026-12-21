@@ -143,6 +143,7 @@ private fun Checklist() {
             if (canLock) {
                 context.getSystemService(DevicePolicyManager::class.java).removeActiveAdmin(PhoneLock.admin(context))
                 canLock = false
+                PhoneLock.publish(context, canLock = false)
             } else {
                 context.startActivity(
                     Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, PhoneLock.admin(context))
