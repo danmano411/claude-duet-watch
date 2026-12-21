@@ -158,13 +158,14 @@ Run on a Galaxy Watch7 (Wear OS 6) and a Redmagic 10 Pro (Android 15):
 - Double press bound to Duet Watch.
 - After a phone restart the companion and its listener come back without the app being opened.
 - After the companion's process is killed it is restarted in about a second (with step 5 of the phone setup done).
+- The screen sync on Duet's open conversation: of the 7 messages on screen, the 3 that had never come through a notification were added to the thread in screen order and nothing was duplicated.
 - After the companion is updated it starts again by itself with its listener connected.
 - With the phone locked and the screen off, a watch message reaches the companion and is held. Before the hold existed, the reply was delivered to Duet's receiver (with step 5 done for both apps; without it the Redmagic skipped the delivery) and Duet refused it because of the lock.
 - After Bluetooth is turned off and on, the link is back within about 10 seconds.
 
 ## Not verified yet
 
-- The screen sync against the real Claude Duet screen. How lines are merged into the thread is unit tested; the rules that find the messages on the screen were written before Duet's layout had been looked at.
+- The screen sync following an answer while it is being written, and on Duet screens other than a conversation (it only reads a screen that has a message box and a scrolling list).
 - A held message going out at the unlock, on the real phone. Holding it was checked there (status HELD, nothing passed to Duet); the unlock half only in unit tests.
 - Whether Duet still takes a reply through an action whose notification has gone, with the phone unlocked.
 - The listener repair freeing a listener that the Redmagic has stopped binding, in its current form (it changes the component setting between enabled and default and never disables it). On the phone it was only run against a healthy listener: the notification service reacted each time and access was kept.

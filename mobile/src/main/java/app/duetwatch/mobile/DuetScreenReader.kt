@@ -35,6 +35,7 @@ class DuetScreenReader : AccessibilityService() {
         instance = this
         connected.value = true
         restrict()
+        read() // Duet may already be open
     }
 
     /** The system then only delivers events from the chosen app. With none chosen: from this app, which is nothing useful. */
@@ -43,13 +44,15 @@ class DuetScreenReader : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        val pkg = Settings(this).duetPackage
         // Package check first: nothing on screen is read before it passes.
-        if (pkg == null || event.packageName != pkg) return
+        if (event.packageName == Settings(this).duetPackage) read()
+    }
+
+    private fun read() {
+        val pkg = Settings(this).duetPackage ?: return
         val root = rootInActiveWindow ?: return
         if (root.packageName != pkg) return
-        val bounds = Rect().also(root::getBoundsInScreen)
-        val lines = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)), bounds.width())
+        val lines = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)))
         if (lines.isEmpty() || lines == last) return
         last = lines
         Log.i(TAG, "duet screen: ${lines.size} messages")
