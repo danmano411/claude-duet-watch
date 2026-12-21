@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,12 +65,23 @@ fun ConversationScreen(
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    val controlsIndex = maxOf(messages.size, 1)
-    LaunchedEffect(messages.lastOrNull()?.id) { listState.scrollToItem(controlsIndex) }
+    val newestId = messages.lastOrNull()?.id
+    LaunchedEffect(newestId) {
+        listState.scrollToItem(maxOf(messages.size, 1)) // the controls, after the newest message
+        // A newest message taller than the screen opens at its first line, not its last.
+        val info = listState.layoutInfo
+        val newest = info.visibleItems.firstOrNull { it.key == newestId } ?: return@LaunchedEffect
+        if (newest.offset < info.beforeContentPadding) {
+            listState.scrollToItem(newest.index, info.viewportSize.height / 2 - info.beforeContentPadding - newest.measuredHeight / 2)
+        }
+    }
+    // Opening on the newest message is not a scroll, so the clock would stay over the rows above it.
+    val atTop by remember { derivedStateOf { !listState.canScrollBackward } }
 
     ScreenScaffold(
         scrollState = listState,
         contentPadding = screenPadding(),
+        timeText = if (atTop) null else ({}),
         edgeButton = {
             EdgeButton(onClick = onMic, buttonSize = EDGE_BUTTON_SIZE) {
                 Icon(painterResource(R.drawable.ic_mic), contentDescription = "Speak")
