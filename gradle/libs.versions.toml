@@ -9,6 +9,7 @@ coroutines = "1.11.0"
 junit = "4.13.2"
 robolectric = "4.18.1"
 wearInput = "1.2.0"
+wearRemoteInteractions = "1.2.0"
 lifecycle = "2.11.1"
 
 [libraries]
@@ -24,6 +25,7 @@ coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 wear-input = { module = "androidx.wear:wear-input", version.ref = "wearInput" }
+wear-remote-interactions = { module = "androidx.wear:wear-remote-interactions", version.ref = "wearRemoteInteractions" }
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 
