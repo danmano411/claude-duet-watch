@@ -1,0 +1,405 @@
+package app.duetwatch.wear
+
+import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.SendRequest
+import app.duetwatch.shared.Status
+import app.duetwatch.shared.appended
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DuetViewModelTest {
+    private val phone = MutableStateFlow(PhoneState(listenerEnabled = true, duetPackageSet = true))
+    private var reachable = true
+    private var lookupHangs = false
+    private var delivered = true
+    private var sendHangs = false
+    private var echo: Status? = Status.SENT // what the phone reports for our message; null = never confirms
+    private val sent = mutableListOf<SendRequest>()
+    private var finishOk = true
+    private val finished = mutableListOf<String>()
+    private var voiceAvailable = true
+    private var keyboardAvailable = true
+    private var keyboardOpened = 0
+    private val spoken = mutableListOf<String>()
+    private val calls = mutableListOf<String>()
+    private var ids = 0
+
+    private fun TestScope.vm(phoneState: Flow<PhoneState> = phone) = DuetViewModel(
+        phoneState = phoneState,
+        phoneReachable = { if (lookupHangs) awaitCancellation(); reachable },
+        sendToPhone = { req ->
+            sent += req
+            if (sendHangs) awaitCancellation()
+            // Like the real phone: an id it already has is not sent to Duet or recorded again.
+            echo?.let { s -> if (!has(req.id)) mine(req.id, req.text, s) }
+            delivered
+        },
+        finishOnPhone = { id -> finished += id; finishOk },
+        startVoice = { calls += "startVoice"; voiceAvailable },
+        stopVoice = { calls += "stopVoice" },
+        openKeyboard = { keyboardOpened++; keyboardAvailable },
+        speak = { spoken += it },
+        stopSpeaking = { calls += "stopSpeaking" },
+        scope = backgroundScope,
+        newId = { "id${ids++}" },
+    ).also { it.voiceScreenShowing = true; runCurrent() }
+
+    private fun has(id: String) = phone.value.messages.any { it.id == id }
+
+    /** The phone records our message, as it does once Duet took it (or could not). */
+    private fun mine(id: String, text: String, status: Status) = phone.update {
+        it.copy(messages = it.messages.appended(ChatMessage(id, text, true, 0, status)))
+    }
+
+    private fun incoming(id: String, text: String) = phone.update {
+        it.copy(messages = it.messages.appended(ChatMessage(id, text, false, 0, Status.RECEIVED)))
+    }
+
+    private fun TestScope.say(vm: DuetViewModel, text: String) {
+        vm.listen()
+        vm.onSpeech(text)
+        runCurrent()
+    }
+
+    @Test fun blankSpeechIsNotSent() = runTest {
+        val vm = vm()
+        say(vm, "  \n ")
+        assertEquals(UiState.NoSpeech, vm.state.value)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun blankTypedTextIsNotSent() = runTest {
+        val vm = vm()
+        vm.submit("   ", spoken = false)
+        runCurrent()
+        assertEquals(UiState.Idle, vm.state.value)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun partialResultsAndLevelUpdateListening() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("what is")
+        vm.onLevel(0.5f)
+        assertEquals(UiState.Listening("what is", 0.5f), vm.state.value)
+    }
+
+    @Test fun listeningStopsSpeechFirst() = runTest {
+        val vm = vm()
+        vm.listen()
+        assertEquals(listOf("stopSpeaking", "startVoice"), calls)
+    }
+
+    @Test fun voiceUnavailableFallsBackToKeyboard() = runTest {
+        voiceAvailable = false
+        val vm = vm()
+        vm.listen()
+        assertEquals(1, keyboardOpened)
+        assertEquals(UiState.Idle, vm.state.value)
+    }
+
+    @Test fun recognizerErrorFallsBackToKeyboardButNoMatchShowsNoSpeech() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onVoiceError(noSpeech = true)
+        assertEquals(UiState.NoSpeech, vm.state.value)
+        vm.listen()
+        vm.onVoiceError(noSpeech = false)
+        assertEquals(UiState.Idle, vm.state.value)
+        assertEquals(1, keyboardOpened)
+    }
+
+    @Test fun noPhoneNodeShowsPhoneNotConnected() = runTest {
+        reachable = false
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.PhoneNotConnected, vm.state.value)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun phoneLookupThatNeverAnswersGivesUpAfterTenSeconds() = runTest {
+        lookupHangs = true
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.Sending("hello"), vm.state.value)
+        advanceTimeBy(CONFIRM_TIMEOUT_MS + 1)
+        assertEquals(UiState.PhoneNotConnected, vm.state.value)
+    }
+
+    @Test fun firstPhoneStateReadThatNeverCompletesGivesUpAfterTenSeconds() = runTest {
+        val vm = vm(phoneState = emptyFlow())
+        say(vm, "hello")
+        advanceTimeBy(CONFIRM_TIMEOUT_MS + 1)
+        assertEquals(UiState.PhoneNotConnected, vm.state.value)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun failedMessageSendShowsPhoneNotConnected() = runTest {
+        delivered = false
+        echo = null
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.PhoneNotConnected, vm.state.value)
+    }
+
+    @Test fun missingSetupShowsSetupNeeded() = runTest {
+        phone.value = PhoneState(listenerEnabled = false, duetPackageSet = true)
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.SetupNeeded, vm.state.value)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun unconfirmedSendSaysSoAfterTenSeconds() = runTest {
+        echo = null
+        val vm = vm()
+        say(vm, "hello")
+        advanceTimeBy(CONFIRM_TIMEOUT_MS - 1)
+        assertEquals(UiState.Sending("hello"), vm.state.value)
+        advanceTimeBy(2)
+        assertEquals(UiState.NotConfirmed, vm.state.value)
+    }
+
+    @Test fun sendCallThatNeverReturnsIsNotConfirmedNotFailed() = runTest {
+        sendHangs = true
+        val vm = vm()
+        say(vm, "hello")
+        advanceTimeBy(CONFIRM_TIMEOUT_MS + 1)
+        assertEquals(UiState.NotConfirmed, vm.state.value)
+        sendHangs = false
+        vm.onEdgeButton()
+        runCurrent()
+        assertEquals(listOf("id0", "id0"), sent.map { it.id }) // the phone may have it: same id, so it can drop the repeat
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+    }
+
+    @Test fun retryAfterConfirmTimeoutReusesTheRequest() = runTest {
+        echo = null
+        val vm = vm()
+        say(vm, "send the contract to Sam")
+        advanceTimeBy(CONFIRM_TIMEOUT_MS + 1)
+        echo = Status.SENT
+        vm.onEdgeButton()
+        runCurrent()
+        assertEquals(listOf("id0", "id0"), sent.map { it.id })
+        assertEquals(1, phone.value.messages.count { it.text == "send the contract to Sam" })
+        assertEquals(UiState.Waiting("send the contract to Sam"), vm.state.value)
+    }
+
+    @Test fun retryWhenThePhoneAlreadyHasTheRequestDoesNotResend() = runTest {
+        echo = null
+        val vm = vm()
+        say(vm, "send the contract to Sam")
+        advanceTimeBy(CONFIRM_TIMEOUT_MS + 1)
+        mine("id0", "send the contract to Sam", Status.SENT) // the state update was just late
+        vm.onEdgeButton()
+        runCurrent()
+        assertEquals(1, sent.size)
+        assertEquals(UiState.Waiting("send the contract to Sam"), vm.state.value)
+    }
+
+    @Test fun retryFindsALateNeedsPhoneAndHandsOffWithoutResending() = runTest {
+        echo = null
+        val vm = vm()
+        say(vm, "hello")
+        advanceTimeBy(CONFIRM_TIMEOUT_MS + 1)
+        mine("id0", "hello", Status.NEEDS_PHONE)
+        vm.onEdgeButton()
+        runCurrent()
+        assertEquals(1, sent.size)
+        assertEquals(listOf("id0"), finished)
+        assertEquals(UiState.NeedsPhone, vm.state.value)
+    }
+
+    @Test fun statusSentWaitsForTheAnswer() = runTest {
+        val vm = vm()
+        say(vm, "  hello ")
+        assertEquals(listOf(SendRequest("id0", "hello")), sent)
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+        assertTrue(vm.state.value.keepsScreenOn)
+    }
+
+    @Test fun needsPhoneOpensTheShareOnThePhoneOnce() = runTest {
+        echo = Status.NEEDS_PHONE
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.NeedsPhone, vm.state.value)
+        incoming("x", "unrelated") // the phone republishes; the message is still NEEDS_PHONE
+        runCurrent()
+        assertEquals(listOf("id0"), finished)
+    }
+
+    @Test fun failedFinishOnPhoneIsShownAndRetryOnlyReopens() = runTest {
+        echo = Status.NEEDS_PHONE
+        finishOk = false
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.PhoneNotConnected, vm.state.value)
+        finishOk = true
+        vm.onEdgeButton()
+        runCurrent()
+        assertEquals(UiState.NeedsPhone, vm.state.value)
+        assertEquals(listOf("id0", "id0"), finished)
+        assertEquals(1, sent.size) // the text is not sent twice
+    }
+
+    @Test fun statusFailedShowsSendFailedAndRetrySendsAFreshRequest() = runTest {
+        echo = Status.FAILED
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.SendFailed, vm.state.value)
+        echo = Status.SENT
+        vm.onEdgeButton() // FAILED means Duet never got it, and the phone keeps that id: a new id is safe
+        runCurrent()
+        assertEquals(listOf("id0", "id1"), sent.map { it.id })
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+    }
+
+    @Test fun firstNewIncomingMessageIsTheAnswerAndIsSpoken() = runTest {
+        incoming("old", "earlier answer")
+        val vm = vm()
+        say(vm, "hello")
+        incoming("old", "earlier answer") // Duet re-posts its history: not a new answer
+        runCurrent()
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+        incoming("new", "hi there")
+        runCurrent()
+        assertEquals(UiState.Answer("hi there"), vm.state.value)
+        assertFalse(vm.state.value.keepsScreenOn)
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("hi there"), spoken)
+    }
+
+    @Test fun streamingAnswerFollowsUpdatesAndIsSpokenOnceSettled() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("a", "Hel")
+        runCurrent()
+        assertEquals(UiState.Answer("Hel"), vm.state.value)
+        advanceTimeBy(SPEAK_SETTLE_MS / 2)
+        incoming("a", "Hello there") // same id, text updated in place
+        runCurrent()
+        assertEquals(UiState.Answer("Hello there"), vm.state.value)
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("Hello there"), spoken)
+        incoming("a", "Hello there, and more")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(UiState.Answer("Hello there, and more"), vm.state.value)
+        assertEquals(1, spoken.size)
+    }
+
+    @Test fun typedSendIsNotSpoken() = runTest {
+        val vm = vm()
+        vm.submit("hello", spoken = false)
+        runCurrent()
+        incoming("new", "hi there")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(UiState.Answer("hi there"), vm.state.value)
+        assertTrue(spoken.isEmpty())
+    }
+
+    @Test fun answerIsNotSpokenWhenVoiceScreenIsHidden() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        vm.voiceScreenShowing = false
+        incoming("new", "hi there")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertTrue(spoken.isEmpty())
+    }
+
+    @Test fun noAnswerWithinSixtySecondsHandsOverToMessages() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        advanceTimeBy(ANSWER_TIMEOUT_MS + 1)
+        assertEquals(UiState.Waiting("hello", late = true), vm.state.value)
+        assertFalse(vm.state.value.keepsScreenOn)
+    }
+
+    @Test fun retryBeforeAnythingWasSentSendsOnceAndNewTextGetsANewId() = runTest {
+        reachable = false
+        val vm = vm()
+        say(vm, "hello")
+        reachable = true
+        vm.onEdgeButton()
+        runCurrent()
+        assertEquals(listOf(SendRequest("id0", "hello")), sent)
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+        vm.submit("again", spoken = false)
+        runCurrent()
+        assertEquals(listOf("id0", "id1"), sent.map { it.id })
+    }
+
+    @Test fun micAndNewLaunchesAreIgnoredWhileSending() = runTest {
+        echo = null
+        val vm = vm()
+        say(vm, "hello")
+        vm.listen() // ASSIST or launcher intent
+        vm.onEdgeButton()
+        vm.type()
+        runCurrent()
+        assertEquals(UiState.Sending("hello"), vm.state.value)
+        assertEquals(1, calls.count { it == "startVoice" })
+        assertEquals(0, keyboardOpened)
+        mine("id0", "hello", Status.NEEDS_PHONE)
+        runCurrent()
+        assertEquals(listOf("id0"), finished) // the hand-off still happens
+        vm.listen() // Waiting, NeedsPhone and the rest may be interrupted
+        assertEquals(UiState.Listening(), vm.state.value)
+    }
+
+    @Test fun noSystemInputShowsAnError() = runTest {
+        voiceAvailable = false
+        keyboardAvailable = false
+        val vm = vm()
+        vm.listen()
+        assertEquals(UiState.NoInput, vm.state.value)
+        voiceAvailable = true
+        vm.onEdgeButton()
+        assertEquals(UiState.Listening(), vm.state.value)
+        vm.cancelListening()
+        vm.type()
+        assertEquals(UiState.NoInput, vm.state.value)
+    }
+
+    @Test fun edgeButtonWhileListeningFinishesListening() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onEdgeButton()
+        assertEquals("stopVoice", calls.last())
+    }
+
+    @Test fun leavingTheVoiceScreenEndsListeningWithoutSending() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.cancelListening()
+        assertEquals(UiState.Idle, vm.state.value)
+        vm.onSpeech("late result") // from a recognizer that is already gone
+        runCurrent()
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun screenStaysOnOnlyWhileSomethingIsLive() {
+        val on = listOf(UiState.Listening(), UiState.Sending("a"), UiState.Waiting("a"))
+        val off = listOf(
+            UiState.Idle, UiState.Waiting("a", late = true), UiState.Answer("a"), UiState.PhoneNotConnected,
+            UiState.SetupNeeded, UiState.SendFailed, UiState.NotConfirmed, UiState.NeedsPhone, UiState.NoSpeech,
+            UiState.NoInput,
+        )
+        assertTrue(on.all { it.keepsScreenOn })
+        assertTrue(off.none { it.keepsScreenOn })
+    }
+}

@@ -1,0 +1,96 @@
+package app.duetwatch.wear
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.wear.compose.material3.AppScaffold
+import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.Status
+import app.duetwatch.wear.ui.ConversationScreen
+import app.duetwatch.wear.ui.DuetTheme
+import app.duetwatch.wear.ui.VoiceScreen
+
+/**
+ * Debug builds only: shows one screen with fixed sample data, no phone needed.
+ *
+ *     adb shell am start -n app.duetwatch/app.duetwatch.wear.DemoActivity --es demo answer
+ *
+ * demo = prompt | listening | sending | waiting | late | answer | long | phone | setup | failed |
+ *        notconfirmed | finish | nospeech | noinput | conversation | tall | empty
+ *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
+ */
+class DemoActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val demo = intent.getStringExtra("demo") ?: "conversation"
+        setContent {
+            DuetTheme {
+                AppScaffold {
+                    when (demo) {
+                        "conversation" -> ConversationScreen(sampleMessages(), {}, {}, {}, {})
+                        "tall" -> ConversationScreen(sampleMessages().dropLast(2) + tallNewest(), {}, {}, {}, {})
+                        "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {})
+                        else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val ASKED = "What's on my calendar this afternoon?"
+private const val Q12 = "Remind me to call Sam about the contract renewal tomorrow at noon"
+private const val Q40 = "Can you look at my calendar for tomorrow and move the design review to the afternoon, " +
+    "then tell Priya and Sam about the change, and ask Sam whether the contract draft is ready " +
+    "before the call on Friday morning please"
+
+private fun sampleState(demo: String): UiState = when (demo) {
+    "listening" -> UiState.Listening("What's on my calendar this", 0.7f)
+    "sending" -> UiState.Sending(ASKED)
+    "waiting" -> UiState.Waiting(ASKED)
+    "late" -> UiState.Waiting(ASKED, late = true)
+    "q12" -> UiState.Sending(Q12)
+    "q40" -> UiState.Listening(Q40, 0.6f)
+    "q40late" -> UiState.Waiting(Q40, late = true)
+    "a2" -> UiState.Answer("Your next meeting is at 2:30.")
+    "answer" -> UiState.Answer("You have two things: a design review at 2:30 and a call with Sam at 4.")
+    "a6" -> UiState.Answer("You have two things this afternoon: a design review at 2:30 in room 4B, and a call with Sam at 4 about the renewal.")
+    "long" -> UiState.Answer(LONG_ANSWER)
+    "phone" -> UiState.PhoneNotConnected
+    "setup" -> UiState.SetupNeeded
+    "failed" -> UiState.SendFailed
+    "notconfirmed" -> UiState.NotConfirmed
+    "noinput" -> UiState.NoInput
+    "finish" -> UiState.NeedsPhone
+    "nospeech" -> UiState.NoSpeech
+    else -> UiState.Idle
+}
+
+private val LONG_ANSWER = """
+    Here's the short version of your afternoon.
+
+    2:30 to 3:15, design review with the platform team in room 4B. Bring the updated onboarding flow; Priya asked for the before and after screenshots.
+
+    4:00 to 4:30, call with Sam about the contract renewal. The draft is in your email from this morning.
+
+    Nothing after 5, so the evening is free. Want me to block time for the gym?
+""".trimIndent()
+
+private fun tallNewest() = listOf(
+    ChatMessage("8", "Plan my afternoon", true, System.currentTimeMillis() - 60_000L, Status.SENT),
+    ChatMessage("9", LONG_ANSWER, false, System.currentTimeMillis(), Status.RECEIVED),
+)
+
+private fun sampleMessages(): List<ChatMessage> {
+    val now = System.currentTimeMillis()
+    val min = 60_000L
+    return listOf(
+        ChatMessage("1", "Remind me what I promised Sam yesterday", true, now - 95 * min, Status.SENT),
+        ChatMessage("2", "You said you'd send the revised contract by Friday and loop in legal.", false, now - 94 * min, Status.RECEIVED),
+        ChatMessage("3", "Draft the email to Sam", true, now - 40 * min, Status.NEEDS_PHONE),
+        ChatMessage("4", LONG_ANSWER, false, now - 38 * min, Status.RECEIVED),
+        ChatMessage("5", "Thanks", true, now - 37 * min, Status.FAILED),
+        ChatMessage("6", "Anything else today?", true, now - 2 * min, Status.SENT),
+        ChatMessage("7", "Just the gym at 6 if you want it.", false, now - min, Status.RECEIVED),
+    )
+}

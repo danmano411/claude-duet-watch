@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug only: fixed sample screens for screenshots. See DemoActivity. -->
+        <activity
+            android:name=".DemoActivity"
+            android:exported="true"
+            android:taskAffinity="" />
+    </application>
+</manifest>
