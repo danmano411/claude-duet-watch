@@ -48,6 +48,12 @@ The APKs end up in:
 - `mobile/build/outputs/apk/debug/mobile-debug.apk`
 - `wear/build/outputs/apk/debug/wear-debug.apk`
 
+`./gradlew assembleRelease` builds the same two apps without the test-only parts (the fake Duet and the demo screens), as `mobile-release.apk` and `wear-release.apk` under `build/outputs/apk/release`. They are signed with the same debug key as the debug builds, which is fine for your own devices and not meant for handing out. That key is `debug.keystore` in the `.android` folder of your user profile, and three things follow from it:
+
+- A build from another computer, or from CI, has a different key. It will not install over these, and a phone app and a watch app from different computers will not see each other.
+- If the keystore is lost, both apps must be uninstalled before the next build can be installed, and the phone setup redone (turn off Lock from watch first). Keep a copy of it.
+- Its password is the well-known `android`. Anyone who copies the file can build an app that the watch and phone treat as this one.
+
 Both apps use `applicationId` `app.duetwatch` and must be signed with the same key, or the Data Layer will not connect them. Debug builds on one machine share `~/.android/debug.keystore`, so this holds as long as you build both there.
 
 ## Two devices, one computer
