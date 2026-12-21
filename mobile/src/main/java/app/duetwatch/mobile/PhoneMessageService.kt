@@ -1,6 +1,7 @@
 package app.duetwatch.mobile
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.util.Log
 import app.duetwatch.shared.ChatMessage
@@ -35,23 +36,25 @@ class PhoneMessageService : WearableListenerService() {
         }
     }
 
-    // Runs on a WearableListenerService worker thread, so blocking here is fine and keeps the service alive.
-    private fun send(data: ByteArray) = runBlocking {
-        val req = data.toSendRequest()
-        if (req == null) {
-            Log.w(TAG, "send: ignored malformed request")
-            return@runBlocking
-        }
-        val started = System.currentTimeMillis()
-        val status = DuetSender(this@PhoneMessageService).send(req.text)
-        Log.i(TAG, "send: result $status")
-        val sent = ChatMessage(req.id, req.text, fromUser = true, timeMillis = started, status = status)
-        StateRepository.get(this@PhoneMessageService).update {
-            it.withSent(sent, started).copy(canReply = ReplyCache.action != null)
-        }
-    }
+    private fun send(data: ByteArray) = runBlocking { handleSend(this@PhoneMessageService, data) }
 
-    private companion object {
-        const val TAG = "DuetService"
+    companion object {
+        private const val TAG = "DuetService"
+
+        /** Handles a /duet/send payload; the debug fake calls this directly too. */
+        suspend fun handleSend(context: Context, data: ByteArray) {
+            val req = data.toSendRequest()
+            if (req == null) {
+                Log.w(TAG, "send: ignored malformed request")
+                return
+            }
+            val started = System.currentTimeMillis()
+            val status = DuetSender(context).send(req.text)
+            Log.i(TAG, "send: result $status")
+            val sent = ChatMessage(req.id, req.text, fromUser = true, timeMillis = started, status = status)
+            StateRepository.get(context).update {
+                it.withSent(sent, started).copy(canReply = ReplyCache.action != null)
+            }
+        }
     }
 }

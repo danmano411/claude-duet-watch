@@ -77,6 +77,7 @@ class StateRepository private constructor(private val context: Context) {
             _error.value = "Watch link unavailable: ${e.message ?: e.javaClass.simpleName}"
             if (!applied) _state.value = transform(_state.value)
         }
+        Log.i(TAG, "state: ${_state.value.messages.size} messages, canReply=${_state.value.canReply}")
         _state.value
     }
 

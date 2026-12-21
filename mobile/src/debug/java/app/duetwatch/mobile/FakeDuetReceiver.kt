@@ -13,6 +13,10 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Handler
 import android.os.Looper
+import app.duetwatch.shared.SendRequest
+import app.duetwatch.shared.toBytes
+import java.util.UUID
+import kotlinx.coroutines.launch
 
 /**
  * Debug-only stand-in for Duet. Posts a MessagingStyle notification that keeps its history across posts
@@ -20,6 +24,7 @@ import android.os.Looper
  *
  *   am broadcast -n app.duetwatch/.FakeDuetReceiver -a app.duetwatch.FAKE_DUET --es text "hi"
  *   am broadcast -n app.duetwatch/.FakeDuetReceiver -a app.duetwatch.SELECT_FAKE
+ *   am broadcast -n app.duetwatch/.FakeDuetReceiver -a app.duetwatch.FAKE_SEND --es text "hi"
  */
 class FakeDuetReceiver : BroadcastReceiver() {
 
@@ -30,6 +35,14 @@ class FakeDuetReceiver : BroadcastReceiver() {
             ACTION_FAKE -> {
                 history += Line(intent.getStringExtra("text") ?: "Hello from the fake Duet", System.currentTimeMillis(), false)
                 post(context)
+            }
+            ACTION_SEND -> {
+                // Same entry point as a /duet/send message from the watch.
+                val bytes = SendRequest(UUID.randomUUID().toString(), intent.getStringExtra("text") ?: "").toBytes()
+                val pending = goAsync()
+                StateRepository.scope.launch {
+                    try { PhoneMessageService.handleSend(context, bytes) } finally { pending.finish() }
+                }
             }
             ACTION_SELECT -> Settings(context).duetPackage = context.packageName
             ACTION_REPLY -> {
@@ -71,6 +84,7 @@ class FakeDuetReceiver : BroadcastReceiver() {
 
     private companion object {
         const val ACTION_FAKE = "app.duetwatch.FAKE_DUET"
+        const val ACTION_SEND = "app.duetwatch.FAKE_SEND"
         const val ACTION_SELECT = "app.duetwatch.SELECT_FAKE"
         const val ACTION_REPLY = "app.duetwatch.FAKE_REPLY"
         const val CHANNEL = "fake_duet"
