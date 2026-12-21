@@ -1,0 +1,18 @@
+# Local planning files (kept out of the repo)
+/galaxy-watch-claude-duet-plan.md
+/docs/plans/
+.claude/
+
+# Gradle / Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+captures/
+.kotlin/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
