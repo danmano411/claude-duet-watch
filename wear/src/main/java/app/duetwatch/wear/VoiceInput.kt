@@ -1,0 +1,94 @@
+package app.duetwatch.wear
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.util.Log
+
+/** Recognizer RMS (dB) mapped to a 0..1 level: quieter than MIN is 0, louder than MAX is 1. */
+private const val RMS_MIN_DB = -2f
+private const val RMS_MAX_DB = 10f
+
+/**
+ * [SpeechRecognizer] with partial results. Create, start, stop and release on the main thread.
+ * A fresh recognizer per [start] keeps a restart from hitting "recognizer busy".
+ */
+class VoiceInput(
+    private val context: Context,
+    private val onPartial: (String) -> Unit,
+    private val onLevel: (Float) -> Unit,
+    private val onResult: (String) -> Unit,
+    private val onError: (noSpeech: Boolean) -> Unit,
+) {
+    private var recognizer: SpeechRecognizer? = null
+
+    /** False when the mic permission is missing or the watch has no recognizer. */
+    fun start(): Boolean {
+        val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (!granted || !SpeechRecognizer.isRecognitionAvailable(context)) {
+            Log.i(TAG, "voice unavailable (permission=$granted)")
+            return false
+        }
+        release()
+        val r = SpeechRecognizer.createSpeechRecognizer(context)
+        recognizer = r
+        r.setRecognitionListener(Listener(r))
+        r.startListening(
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName),
+        )
+        return true
+    }
+
+    /** Stop capturing; the recognizer still delivers what it heard. */
+    fun stop() {
+        recognizer?.stopListening()
+    }
+
+    fun release() {
+        recognizer?.destroy()
+        recognizer = null
+    }
+
+    private inner class Listener(private val owner: SpeechRecognizer) : RecognitionListener {
+        // Callbacks from a recognizer we already replaced or released are dropped.
+        private val current get() = recognizer === owner
+
+        override fun onPartialResults(results: Bundle) {
+            if (current) results.firstText()?.let(onPartial)
+        }
+
+        override fun onResults(results: Bundle) {
+            if (current) onResult(results.firstText().orEmpty())
+        }
+
+        override fun onRmsChanged(rmsdB: Float) {
+            if (current) onLevel(((rmsdB - RMS_MIN_DB) / (RMS_MAX_DB - RMS_MIN_DB)).coerceIn(0f, 1f))
+        }
+
+        override fun onError(error: Int) {
+            if (!current) return
+            Log.i(TAG, "recognizer error $error")
+            onError(error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+        }
+
+        override fun onReadyForSpeech(params: Bundle?) = Unit
+        override fun onBeginningOfSpeech() = Unit
+        override fun onBufferReceived(buffer: ByteArray?) = Unit
+        override fun onEndOfSpeech() = Unit
+        override fun onEvent(eventType: Int, params: Bundle?) = Unit
+    }
+
+    private fun Bundle.firstText() = getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+
+    private companion object {
+        const val TAG = "DuetVoice"
+    }
+}
