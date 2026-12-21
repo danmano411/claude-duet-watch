@@ -4,9 +4,12 @@ import com.google.android.gms.wearable.DataMap
 
 object Protocol {
     const val CAPABILITY_PHONE = "duet_phone" // advertised by mobile in res/values/wear.xml
-    const val PATH_OPEN = "/duet/open"        // watch -> phone message, empty payload
     const val PATH_SEND = "/duet/send"        // watch -> phone message, payload = SendRequest.toBytes()
     const val PATH_STATE = "/duet/state"      // phone -> watch DataItem holding PhoneState
+    // The watch opens these on the phone with RemoteActivityHelper (Android blocks activity
+    // starts from a background service). Handled by mobile's TrampolineActivity.
+    const val URI_OPEN = "duetwatch://open"
+    const val URI_SHARE = "duetwatch://share" // + "?id=<id of a NEEDS_PHONE message>"
     const val MAX_MESSAGES = 20
     const val MAX_TEXT_BYTES = 4000           // UTF-8, so 20 messages stay under the 100 KB DataItem limit
 }
