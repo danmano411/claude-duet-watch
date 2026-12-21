@@ -1,13 +1,195 @@
 package app.duetwatch.mobile
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings as AndroidSettings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.duetwatch.shared.PhoneState
+import java.text.DateFormat
+import java.util.Date
+
+private val Accent = Color(0xFFD97757)
+private val Panel = Color(0xFF1A1A1A)
+private val Muted = Color(0xFFA0A0A0)
+private val Shape = RoundedCornerShape(8.dp)
+private val Colors = darkColorScheme(
+    primary = Accent, onPrimary = Color.Black,
+    background = Color.Black, onBackground = Color.White,
+    surface = Color.Black, onSurface = Color.White,
+)
+
+private data class App(val label: String, val pkg: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { Text("Duet Watch") }
+        setContent { MaterialTheme(colorScheme = Colors) { Surface(Modifier.fillMaxSize()) { Checklist() } } }
+    }
+}
+
+@Composable
+private fun Checklist() {
+    val context = LocalContext.current
+    val settings = remember { Settings(context) }
+    val repo = remember { StateRepository.get(context) }
+    val state by repo.state.collectAsState()
+    val repoError by repo.error.collectAsState()
+
+    var accessOn by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf(settings.duetPackage) }
+    var batteryOk by remember { mutableStateOf(false) }
+    var watches by remember { mutableIntStateOf(-1) }
+    var watchError by remember { mutableStateOf<String?>(null) }
+    var picking by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        accessOn = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+        batteryOk = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+        chosen = settings.duetPackage
+        StateRepository.scope.launchRefresh(repo, accessOn, chosen != null) { w, e -> watches = w; watchError = e }
+    }
+
+    val apps = remember(picking) { if (picking) launchableApps(context) else emptyList() }
+    val suggested = apps.firstOrNull { it.label.contains("duet", ignoreCase = true) }?.pkg
+    val chosenLabel = remember(chosen) { chosen?.let { p -> launchableApps(context).firstOrNull { it.pkg == p }?.label ?: p } }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Duet Watch", style = MaterialTheme.typography.headlineSmall)
+        Text("Setup checklist. You only need this once.", color = Muted)
+
+        Item("Notification access", if (accessOn) "On" else "Off", accessOn,
+            "Lets this app read the chosen Duet app's notifications. If the switch is greyed out: App info, menu, Allow restricted settings.",
+            "Open settings") { context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+
+        Item("Duet app", chosenLabel ?: "Not chosen", chosen != null,
+            "Only this app's notifications are ever read.",
+            if (picking) "Cancel" else "Choose") { picking = !picking }
+        if (picking) {
+            Column(Modifier.background(Panel, Shape).padding(8.dp)) {
+                apps.forEach { app ->
+                    Text(
+                        app.label + if (app.pkg == suggested) "  (suggested)" else "",
+                        color = if (app.pkg == suggested) Accent else Color.White,
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            val changed = settings.duetPackage != app.pkg
+                            settings.duetPackage = app.pkg
+                            if (changed) DuetNotificationListener.packageChanged(context)
+                            chosen = app.pkg
+                            picking = false
+                            StateRepository.scope.launchRefresh(repo, accessOn, true) { w, e -> watches = w; watchError = e }
+                        }.padding(12.dp),
+                    )
+                }
+            }
+        }
+
+        Item("Battery", if (batteryOk) "Unrestricted" else "Restricted", batteryOk,
+            "Redmagic may stop this app in the background. Exempt it, and also allow auto-start in system settings.",
+            "Exempt") {
+            context.startActivity(
+                Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+            )
+        }
+
+        Status(state, watches, watchError, repoError)
+    }
+}
+
+@Composable
+private fun Item(title: String, value: String, ok: Boolean, hint: String, button: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Panel, Shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(value, color = if (ok) Color.White else Accent)
+        }
+        Text(hint, color = Muted, style = MaterialTheme.typography.bodySmall)
+        Button(onClick, shape = Shape, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) { Text(button) }
+    }
+}
+
+@Composable
+private fun Status(state: PhoneState, watches: Int, watchError: String?, repoError: String?) {
+    val last = state.messages.lastOrNull { !it.fromUser }?.timeMillis
+    Column(Modifier.fillMaxWidth().background(Panel, Shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Status", style = MaterialTheme.typography.titleMedium)
+        Line("Watch", when {
+            watchError != null -> "Unavailable"
+            watches < 0 -> "Checking"
+            watches == 0 -> "Not connected"
+            else -> "Connected"
+        })
+        Line("Last Duet message", last?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) } ?: "None yet")
+        Line("Reply action", if (state.canReply) "Yes" else "No")
+        (watchError ?: repoError)?.let { Text(it, color = Accent, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+@Composable
+private fun Line(name: String, value: String) =
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(name, color = Muted)
+        Text(value)
+    }
+
+private fun launchableApps(context: android.content.Context): List<App> {
+    val pm = context.packageManager
+    val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val list = pm.queryIntentActivities(main, 0)
+        .map { App(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
+        .filter { it.pkg != context.packageName }
+        .distinctBy { it.pkg }
+        .sortedBy { it.label.lowercase() }
+    return if (context.resources.getBoolean(R.bool.fake_duet)) listOf(App("Fake Duet (this app)", context.packageName)) + list else list
+}
+
+private fun kotlinx.coroutines.CoroutineScope.launchRefresh(
+    repo: StateRepository, accessOn: Boolean, packageSet: Boolean, onWatches: (Int, String?) -> Unit,
+) {
+    launch {
+        repo.update { it.copy(listenerEnabled = accessOn, duetPackageSet = packageSet) }
+        try {
+            onWatches(repo.connectedWatches(), null)
+        } catch (e: Exception) {
+            onWatches(-1, "Wearable API unavailable: ${e.message ?: e.javaClass.simpleName}")
+        }
     }
 }
