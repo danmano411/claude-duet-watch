@@ -1,0 +1,80 @@
+package app.duetwatch.mobile
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Person
+import android.app.RemoteInput
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.Handler
+import android.os.Looper
+
+/**
+ * Debug-only stand-in for Duet. Posts a MessagingStyle notification that keeps its history across posts
+ * (like a real chat app) and has a reply action that answers 1.5 s later.
+ *
+ *   am broadcast -n app.duetwatch/.FakeDuetReceiver -a app.duetwatch.FAKE_DUET --es text "hi"
+ *   am broadcast -n app.duetwatch/.FakeDuetReceiver -a app.duetwatch.SELECT_FAKE
+ */
+class FakeDuetReceiver : BroadcastReceiver() {
+
+    private class Line(val text: String, val time: Long, val fromUser: Boolean)
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_FAKE -> {
+                history += Line(intent.getStringExtra("text") ?: "Hello from the fake Duet", System.currentTimeMillis(), false)
+                post(context)
+            }
+            ACTION_SELECT -> Settings(context).duetPackage = context.packageName
+            ACTION_REPLY -> {
+                val said = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString() ?: return
+                history += Line(said, System.currentTimeMillis(), true)
+                post(context)
+                val pending = goAsync()
+                Handler(Looper.getMainLooper()).postDelayed({
+                    history += Line("Canned answer from the fake Duet.", System.currentTimeMillis(), false)
+                    post(context)
+                    pending.finish()
+                }, 1500)
+            }
+        }
+    }
+
+    private fun post(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Fake Duet", NotificationManager.IMPORTANCE_DEFAULT))
+        val me = Person.Builder().setName("You").setKey("me").build()
+        val duet = Person.Builder().setName("Duet").setKey("duet").build()
+        val style = Notification.MessagingStyle(me)
+        history.forEach { style.addMessage(it.text, it.time, if (it.fromUser) me else duet) }
+        val reply = PendingIntent.getBroadcast(
+            context, 0,
+            Intent(ACTION_REPLY).setComponent(ComponentName(context, FakeDuetReceiver::class.java)),
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val action = Notification.Action.Builder(Icon.createWithResource(context, android.R.drawable.ic_menu_send), "Reply", reply)
+            .addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel("Reply").build())
+            .build()
+        nm.notify(1, Notification.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setStyle(style)
+            .addAction(action)
+            .setOnlyAlertOnce(true)
+            .build())
+    }
+
+    private companion object {
+        const val ACTION_FAKE = "app.duetwatch.FAKE_DUET"
+        const val ACTION_SELECT = "app.duetwatch.SELECT_FAKE"
+        const val ACTION_REPLY = "app.duetwatch.FAKE_REPLY"
+        const val CHANNEL = "fake_duet"
+        const val KEY_REPLY = "reply"
+        val history = mutableListOf<Line>()
+    }
+}
