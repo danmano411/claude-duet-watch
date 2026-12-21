@@ -27,9 +27,9 @@ class DemoActivity : ComponentActivity() {
             DuetTheme {
                 AppScaffold {
                     when (demo) {
-                        "conversation" -> ConversationScreen(sampleMessages(), {}, {}, {}, {})
-                        "tall" -> ConversationScreen(sampleMessages().dropLast(2) + tallNewest(), {}, {}, {}, {})
-                        "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {})
+                        "conversation" -> ConversationScreen(sampleMessages(), {}, {}, {}, {}, onLockPhone = {})
+                        "tall" -> ConversationScreen(sampleMessages().dropLast(2) + tallNewest(), {}, {}, {}, {}, onLockPhone = null)
+                        "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
                 }

@@ -93,9 +93,9 @@ private fun sameText(known: String, shown: String, growing: Boolean) =
  * cut off at the top never makes a message: it can only continue the newest one, see [stitched].
  * ponytail: the screen has no times, so a new line takes its neighbour's time, or [now] at the end.
  */
-fun PhoneState.withScreen(shown: List<ScreenLine>, atEnd: Boolean = true, now: Long = System.currentTimeMillis()): PhoneState {
-    val tail = shown.lastOrNull()?.takeIf { it.cutTop }
-    val lines = shown.filterNot { it.cutTop }
+fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: Long = System.currentTimeMillis()): PhoneState {
+    val tail = screen.lastOrNull()?.takeIf { it.cutTop }
+    val lines = screen.filterNot { it.cutTop }
     val keys = messages.map { it.text.letters() }
     val shown = lines.map { it.text.letters() }
     fun same(i: Int, j: Int) = lines[i].fromUser == messages[j].fromUser &&
@@ -169,7 +169,7 @@ internal fun stitched(known: String, shown: String): String? {
     return null
 }
 
-private const val NOTICE_WINDOW_MILLIS = 3_000L // Duet's notice followed the reply by 250 ms on a real phone
+private const val NOTICE_WINDOW_MILLIS = 5_000L // Duet's notice followed the reply by 250 ms on a real phone; room for a cold start
 
 /**
  * Duet posted, at [noticeTime], that it could not send a reply: that is the newest message passed

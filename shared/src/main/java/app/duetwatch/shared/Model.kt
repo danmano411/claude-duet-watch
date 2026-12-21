@@ -16,6 +16,7 @@ data class PhoneState(
     val listenerEnabled: Boolean = false,          // notification access granted
     val duetPackageSet: Boolean = false,
     val canReply: Boolean = false,                 // a reply action is cached right now
+    val canLock: Boolean = false,                  // the phone app may lock the phone (its device admin is on)
 )
 
 /** id = UUID made on the watch. */

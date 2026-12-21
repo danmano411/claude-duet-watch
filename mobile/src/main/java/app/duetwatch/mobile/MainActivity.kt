@@ -1,5 +1,6 @@
 package app.duetwatch.mobile
 
+import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -77,6 +78,7 @@ private fun Checklist() {
     var chosen by remember { mutableStateOf(settings.duetPackage) }
     var batteryOk by remember { mutableStateOf(false) }
     var keptWhenUnused by remember { mutableStateOf(false) }
+    var canLock by remember { mutableStateOf(false) }
     var watches by remember { mutableIntStateOf(-1) }
     var watchError by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
@@ -86,6 +88,8 @@ private fun Checklist() {
         batteryOk = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         keptWhenUnused = context.packageManager.isAutoRevokeWhitelisted
         chosen = settings.duetPackage
+        canLock = PhoneLock.ready(context)
+        PhoneLock.publish(context)
         StateRepository.scope.launchRefresh(repo, accessOn, chosen != null) { w, e -> watches = w; watchError = e }
         StateRepository.scope.launch { ListenerRepair.run(context.applicationContext) }
     }
@@ -132,6 +136,20 @@ private fun Checklist() {
         Item("Duet screen sync", if (readingScreen) "On" else "Off", true,
             "Optional. Duet sends no notification while it is open, so answers you read there never reach the watch. With this on, the messages on Duet's own screen are added to the watch. It reads only the chosen Duet app and never types or taps. In Accessibility, find Duet Watch screen sync under installed or downloaded apps.",
             "Open Accessibility") { context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
+
+        Item("Lock from watch", if (canLock) "On" else "Off", true,
+            "Optional. Adds a Lock phone button to the watch. It locks this phone so that it wants your PIN: fingerprint and Extend Unlock stay off until you enter it. Needs this app as a device admin app, with the right to lock the screen only. Turn it off here before uninstalling.",
+            if (canLock) "Turn off" else "Turn on") {
+            if (canLock) {
+                context.getSystemService(DevicePolicyManager::class.java).removeActiveAdmin(PhoneLock.admin(context))
+                canLock = false
+                PhoneLock.publish(context, canLock = false)
+            } else {
+                context.startActivity(
+                    Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, PhoneLock.admin(context))
+                )
+            }
+        }
 
         Item("Battery", if (batteryOk) "Unrestricted" else "Restricted", batteryOk,
             "Lets this app keep running with the screen off.",

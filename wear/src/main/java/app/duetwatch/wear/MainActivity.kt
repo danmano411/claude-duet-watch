@@ -28,6 +28,7 @@ import androidx.wear.compose.material3.ConfirmationDialogDefaults
 import androidx.wear.compose.material3.FailureConfirmationDialog
 import androidx.wear.compose.material3.OpenOnPhoneDialog
 import androidx.wear.compose.material3.OpenOnPhoneDialogDefaults
+import androidx.wear.compose.material3.SuccessConfirmationDialog
 import androidx.wear.compose.material3.confirmationDialogCurvedText
 import androidx.wear.compose.material3.openOnPhoneDialogCurvedText
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
@@ -184,6 +185,7 @@ private fun DuetApp(
     val scope = rememberCoroutineScope()
     var opened by remember { mutableStateOf<Boolean?>(null) } // result of the last open-on-phone
     val onPhone: (suspend () -> Boolean) -> Unit = { start -> scope.launch { opened = start() } }
+    var locked by remember { mutableStateOf<Boolean?>(null) } // whether the phone confirmed the last lock
 
     LaunchedEffect(launch) { nav.show(launch.route) }
 
@@ -218,6 +220,7 @@ private fun DuetApp(
                     onKeyboard = vm::type,
                     onOpenPhone = { onPhone(link::open) },
                     onFinishOnPhone = { id -> onPhone { link.finishOnPhone(id) } },
+                    onLockPhone = if (phone?.canLock == true) ({ scope.launch { locked = link.lock() } }) else null,
                 )
             }
         }
@@ -228,11 +231,21 @@ private fun DuetApp(
             onDismissRequest = { opened = null },
             curvedText = { openOnPhoneDialogCurvedText(openText, openStyle) },
         )
-        val failStyle = ConfirmationDialogDefaults.curvedTextStyle
+        val dialogStyle = ConfirmationDialogDefaults.curvedTextStyle
         FailureConfirmationDialog(
             visible = opened == false,
             onDismissRequest = { opened = null },
-            curvedText = { confirmationDialogCurvedText("Phone not connected", failStyle) },
+            curvedText = { confirmationDialogCurvedText("Phone not connected", dialogStyle) },
+        )
+        SuccessConfirmationDialog(
+            visible = locked == true,
+            onDismissRequest = { locked = null },
+            curvedText = { confirmationDialogCurvedText("Phone locked", dialogStyle) },
+        )
+        FailureConfirmationDialog(
+            visible = locked == false,
+            onDismissRequest = { locked = null },
+            curvedText = { confirmationDialogCurvedText("Phone not locked", dialogStyle) },
         )
     }
 }
