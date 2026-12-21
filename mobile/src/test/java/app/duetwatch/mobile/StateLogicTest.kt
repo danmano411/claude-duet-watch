@@ -18,7 +18,7 @@ class StateLogicTest {
 
     @Test fun echoOfWatchMessageAfterSendIsDropped() {
         val s = PhoneState(messages = listOf(msg("w1", "hello", true, status = Status.SENT)))
-            .withIncoming(listOf(msg("echo", "hello", true)))
+            .withIncoming(listOf(msg("echo", "hello", true)), now = 2L)
         assertEquals(listOf("w1"), s.messages.map { it.id })
     }
 
@@ -36,7 +36,13 @@ class StateLogicTest {
 
     @Test fun duetMessageWithSameTextAsSentIsNotAnEcho() {
         val s = PhoneState(messages = listOf(msg("w1", "ok", true, status = Status.SENT)))
-            .withIncoming(listOf(msg("d1", "ok", false)))
+            .withIncoming(listOf(msg("d1", "ok", false)), now = 2L)
         assertEquals(2, s.messages.size)
+    }
+
+    @Test fun sameTextFromUserLongAfterSendIsNotAnEcho() {
+        val s = PhoneState(messages = listOf(msg("w1", "yes", true, time = 0L, status = Status.SENT)))
+            .withIncoming(listOf(msg("typed", "yes", true, time = 3_000_000L)), now = 3 * 60 * 1000L)
+        assertEquals(listOf("w1", "typed"), s.messages.map { it.id })
     }
 }

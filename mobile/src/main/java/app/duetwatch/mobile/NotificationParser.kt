@@ -19,7 +19,8 @@ object NotificationParser {
     fun parse(sbn: StatusBarNotification): Parsed = parse(sbn.key, sbn.notification)
 
     internal fun parse(key: String, n: Notification): Parsed {
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return EMPTY
+        val skip = Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE
+        if (n.flags and skip != 0) return EMPTY
         val extras = n.extras
         val styled = BundleCompat.getParcelableArray(extras, Notification.EXTRA_MESSAGES, Bundle::class.java)
         val messages = if (styled != null) {
@@ -27,25 +28,35 @@ object NotificationParser {
             Notification.MessagingStyle.Message.getMessagesFromBundleArray(styled).mapNotNull { m ->
                 val text = m.text?.toString()
                 if (text.isNullOrBlank()) null
-                else chat(key, m.timestamp, text, fromUser = m.senderPerson.let { it == null || it == self })
+                else {
+                    val sender = m.senderPerson
+                    val fromUser = sender == null || same(sender, self)
+                    // No text in the id: a message updated in place keeps its id and replaces its bubble.
+                    chat(id(key, m.timestamp, sender?.key ?: sender?.name), m.timestamp, text, fromUser)
+                }
             }
         } else {
             val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
                 ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
-            if (text.isNullOrBlank()) emptyList() else listOf(chat(key, n.`when`, text, fromUser = false))
+            if (text.isNullOrBlank()) emptyList() else listOf(chat(id(key, text), n.`when`, text, fromUser = false))
         }
         return Parsed(messages, replyAction(n))
     }
 
-    // Stable across re-posts: the same message in a re-sent history gets the same id.
-    private fun chat(key: String, time: Long, text: String, fromUser: Boolean) = ChatMessage(
-        id = MessageDigest.getInstance("SHA-256").digest("$key|$time|$text".toByteArray())
-            .take(8).joinToString("") { "%02x".format(it) }, // 16 hex chars: ids must stay short
-        text = text,
-        fromUser = fromUser,
-        timeMillis = time,
-        status = Status.RECEIVED,
-    )
+    // Person.equals compares icon bitmaps by reference, which breaks after parcelling: use key, else name.
+    internal fun same(a: Person, b: Person?): Boolean = when {
+        b == null -> false
+        a.key != null && b.key != null -> a.key == b.key
+        else -> a.name?.toString() == b.name?.toString()
+    }
+
+    // Fixed length (16 hex chars) so ids stay small in the DataItem; stable across re-posts.
+    internal fun id(vararg parts: Any?): String =
+        MessageDigest.getInstance("SHA-256").digest(parts.joinToString("|").toByteArray())
+            .take(8).joinToString("") { "%02x".format(it) }
+
+    private fun chat(id: String, time: Long, text: String, fromUser: Boolean) =
+        ChatMessage(id = id, text = text, fromUser = fromUser, timeMillis = time, status = Status.RECEIVED)
 
     @Suppress("DEPRECATION")
     private fun replyAction(n: Notification): Notification.Action? =

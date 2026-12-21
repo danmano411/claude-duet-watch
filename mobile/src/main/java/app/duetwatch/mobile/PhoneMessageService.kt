@@ -1,8 +1,6 @@
 package app.duetwatch.mobile
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.util.Log
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Protocol
@@ -15,24 +13,7 @@ class PhoneMessageService : WearableListenerService() {
 
     override fun onMessageReceived(event: MessageEvent) {
         when (event.path) {
-            Protocol.PATH_OPEN -> open()
             Protocol.PATH_SEND -> send(event.data)
-        }
-    }
-
-    private fun open() {
-        val pkg = Settings(this).duetPackage
-        val intent = pkg?.let { packageManager.getLaunchIntentForPackage(it) }
-        if (intent == null) {
-            Log.w(TAG, "open: no launchable Duet app chosen")
-            return
-        }
-        try {
-            // Relies on the app holding a system-bound NotificationListenerService; see README.
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            Log.i(TAG, "open: started Duet")
-        } catch (e: ActivityNotFoundException) {
-            Log.w(TAG, "open: Duet not launchable")
         }
     }
 
@@ -53,7 +34,7 @@ class PhoneMessageService : WearableListenerService() {
             Log.i(TAG, "send: result $status")
             val sent = ChatMessage(req.id, req.text, fromUser = true, timeMillis = started, status = status)
             StateRepository.get(context).update {
-                it.withSent(sent, started).copy(canReply = ReplyCache.action != null)
+                it.withSent(sent, started).copy(canReply = ReplyCache.has(Settings(context).duetPackage))
             }
         }
     }

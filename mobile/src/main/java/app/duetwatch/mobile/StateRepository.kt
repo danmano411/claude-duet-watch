@@ -9,6 +9,7 @@ import app.duetwatch.shared.Status
 import app.duetwatch.shared.appended
 import app.duetwatch.shared.toDataMap
 import app.duetwatch.shared.toPhoneState
+import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
@@ -22,11 +23,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 
-/** Incoming Duet messages. The user's own echoed messages are dropped when a stored SENT message has the same text. */
-fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
+private const val ECHO_WINDOW_MILLIS = 2 * 60 * 1000L
+
+/**
+ * Incoming Duet messages. The user's own echoed messages are dropped when a SENT message with the
+ * same text was stored at most 2 minutes ago.
+ */
+fun PhoneState.withIncoming(incoming: List<ChatMessage>, now: Long = System.currentTimeMillis()): PhoneState {
     var out = messages
     for (m in incoming) {
-        if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && it.text == m.text }) continue
+        if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && it.text == m.text && now - it.timeMillis <= ECHO_WINDOW_MILLIS }) continue
         out = out.appended(m)
     }
     return copy(messages = out)
@@ -55,15 +61,7 @@ class StateRepository private constructor(private val context: Context) {
         var applied = false
         try {
             val data = Wearable.getDataClient(context)
-            if (!loaded) {
-                loaded = true // if reading fails below, carry on with what is in memory
-                val items = data.getDataItems(PutDataMapRequest.create(Protocol.PATH_STATE).uri).await()
-                try {
-                    items.firstOrNull()?.let { _state.value = DataMapItem.fromDataItem(it).dataMap.toPhoneState() }
-                } finally {
-                    items.release()
-                }
-            }
+            load(data)
             _state.value = transform(_state.value)
             applied = true
             val req = PutDataMapRequest.create(Protocol.PATH_STATE).apply { dataMap.putAll(_state.value.toDataMap()) }
@@ -78,6 +76,29 @@ class StateRepository private constructor(private val context: Context) {
             if (!applied) _state.value = transform(_state.value)
         }
         Log.i(TAG, "state: ${_state.value.messages.size} messages, canReply=${_state.value.canReply}")
+        _state.value
+    }
+
+    private suspend fun load(data: DataClient) {
+        if (loaded) return
+        loaded = true // if reading fails, carry on with what is in memory
+        val items = data.getDataItems(PutDataMapRequest.create(Protocol.PATH_STATE).uri).await()
+        try {
+            items.firstOrNull()?.let { _state.value = DataMapItem.fromDataItem(it).dataMap.toPhoneState() }
+        } finally {
+            items.release()
+        }
+    }
+
+    /** The stored state, read from the DataItem first if this process has not yet. */
+    suspend fun current(): PhoneState = mutex.withLock {
+        try {
+            load(Wearable.getDataClient(context))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "could not read stored state: ${e.javaClass.simpleName}")
+        }
         _state.value
     }
 

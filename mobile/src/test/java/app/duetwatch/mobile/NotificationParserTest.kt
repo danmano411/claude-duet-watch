@@ -6,6 +6,7 @@ import android.app.Person
 import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
+import android.os.Parcel
 import android.graphics.drawable.Icon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,5 +79,39 @@ class NotificationParserTest {
         val big = "x".repeat(4000)
         val id = NotificationParser.parse("a-long-key|".repeat(20), chat(Triple(big, 1L, duet)).build()).messages.single().id
         assertEquals(16, id.length)
+    }
+
+    @Test fun messageUpdatedInPlaceKeepsItsId() {
+        val a = NotificationParser.parse("k", chat(Triple("Thinking", 5L, duet)).build()).messages.single()
+        val b = NotificationParser.parse("k", chat(Triple("The full answer", 5L, duet)).build()).messages.single()
+        assertEquals(a.id, b.id)
+    }
+
+    @Test fun plainNotificationIdFollowsText() {
+        val a = NotificationParser.parse("k", builder().setContentText("one").build()).messages.single()
+        val again = NotificationParser.parse("k", builder().setContentText("one").build()).messages.single()
+        val b = NotificationParser.parse("k", builder().setContentText("two").build()).messages.single()
+        assertEquals(a.id, again.id)
+        assertFalse(a.id == b.id)
+    }
+
+    @Test fun ongoingAndForegroundServiceNotificationsAreSkipped() {
+        val ongoing = chat(Triple("a", 1L, duet)).setOngoing(true).build()
+        assertTrue(NotificationParser.parse("k", ongoing).messages.isEmpty())
+        val fgs = chat(Triple("a", 1L, duet)).setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE).build()
+            .also { it.flags = it.flags or Notification.FLAG_FOREGROUND_SERVICE }
+        assertTrue(NotificationParser.parse("k", fgs).messages.isEmpty())
+    }
+
+    @Test fun ownMessagesStillRecognisedAfterParcellingWithBitmapAvatar() {
+        val bitmap = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
+        val self = Person.Builder().setName("Me").setKey("me").setIcon(Icon.createWithBitmap(bitmap)).build()
+        val style = Notification.MessagingStyle(self).addMessage("mine", 1L, self).addMessage("hello", 2L, duet)
+        val built = builder().setStyle(style).build()
+        val parcel = Parcel.obtain()
+        built.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val copy = Notification.CREATOR.createFromParcel(parcel)
+        assertEquals(listOf(true, false), NotificationParser.parse("k", copy).messages.map { it.fromUser })
     }
 }

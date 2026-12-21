@@ -110,7 +110,9 @@ private fun Checklist() {
                         app.label + if (app.pkg == suggested) "  (suggested)" else "",
                         color = if (app.pkg == suggested) Accent else Color.White,
                         modifier = Modifier.fillMaxWidth().clickable {
+                            val changed = settings.duetPackage != app.pkg
                             settings.duetPackage = app.pkg
+                            if (changed) DuetNotificationListener.packageChanged(context)
                             chosen = app.pkg
                             picking = false
                             StateRepository.scope.launchRefresh(repo, accessOn, true) { w, e -> watches = w; watchError = e }

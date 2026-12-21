@@ -44,7 +44,10 @@ class FakeDuetReceiver : BroadcastReceiver() {
                     try { PhoneMessageService.handleSend(context, bytes) } finally { pending.finish() }
                 }
             }
-            ACTION_SELECT -> Settings(context).duetPackage = context.packageName
+            ACTION_SELECT -> {
+                Settings(context).duetPackage = context.packageName
+                DuetNotificationListener.packageChanged(context)
+            }
             ACTION_REPLY -> {
                 val said = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString() ?: return
                 history += Line(said, System.currentTimeMillis(), true)

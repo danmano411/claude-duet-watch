@@ -1,48 +1,75 @@
 package app.duetwatch.mobile
 
+import android.content.ComponentName
+import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import app.duetwatch.shared.PhoneState
 import kotlinx.coroutines.launch
 
 class DuetNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         Log.i(TAG, "listener connected")
-        val pkg = Settings(this).duetPackage
-        // Catch up on what is already in the shade, then record that access works.
-        val active = if (pkg == null) emptyList() else activeNotifications.filter { it.packageName == pkg }
-        launchUpdate { state ->
-            state.copy(listenerEnabled = true, duetPackageSet = pkg != null)
-        }
-        active.forEach(::handle)
+        instance = this
+        catchUp()
     }
 
     override fun onListenerDisconnected() {
         Log.i(TAG, "listener disconnected")
-        launchUpdate { it.copy(listenerEnabled = false) }
+        instance = null
+        ReplyCache.clear()
+        launchUpdate { it.copy(listenerEnabled = false, canReply = false) }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
 
+    /** Rebuilds the reply cache and messages from what is in the shade for the chosen package. */
+    private fun catchUp() {
+        val pkg = Settings(this).duetPackage
+        ReplyCache.clear()
+        val active = if (pkg == null) emptyList() else activeNotifications.filter { it.packageName == pkg }
+        active.forEach(::handle)
+        launchUpdate { it.copy(listenerEnabled = true, duetPackageSet = pkg != null, canReply = ReplyCache.has(pkg)) }
+    }
+
     private fun handle(sbn: StatusBarNotification) {
+        val pkg = Settings(this).duetPackage
         // Package check first: nothing else about the notification is read before it passes.
-        if (sbn.packageName != Settings(this).duetPackage) {
+        if (pkg == null || sbn.packageName != pkg) {
             Log.d(TAG, "ignored a notification from another package")
             return
         }
         val parsed = NotificationParser.parse(sbn)
-        parsed.replyAction?.let { ReplyCache.action = it }
-        Log.i(TAG, "duet notification: ${parsed.messages.size} messages, reply=${ReplyCache.action != null}")
-        launchUpdate { it.withIncoming(parsed.messages).copy(canReply = ReplyCache.action != null) }
+        parsed.replyAction?.let { ReplyCache.set(pkg, it) }
+        Log.i(TAG, "duet notification: ${parsed.messages.size} messages, reply=${ReplyCache.has(pkg)}")
+        launchUpdate { it.withIncoming(parsed.messages).copy(canReply = ReplyCache.has(pkg)) }
     }
 
-    private fun launchUpdate(transform: (app.duetwatch.shared.PhoneState) -> app.duetwatch.shared.PhoneState) {
+    private fun launchUpdate(transform: (PhoneState) -> PhoneState) {
         val repo = StateRepository.get(this)
         StateRepository.scope.launch { repo.update(transform) }
     }
 
-    private companion object {
-        const val TAG = "DuetListener"
+    companion object {
+        private const val TAG = "DuetListener"
+        @Volatile private var instance: DuetNotificationListener? = null
+
+        /** The chosen Duet app changed: forget the old app's reply action and messages, then re-read the shade. */
+        fun packageChanged(context: Context) {
+            ReplyCache.clear()
+            val repo = StateRepository.get(context)
+            val pkgSet = Settings(context).duetPackage != null
+            StateRepository.scope.launch {
+                repo.update { PhoneState(listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet) }
+                instance?.catchUp()
+            }
+            try {
+                requestRebind(ComponentName(context, DuetNotificationListener::class.java))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "rebind request failed: ${e.javaClass.simpleName}")
+            }
+        }
     }
 }
