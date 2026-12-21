@@ -8,8 +8,11 @@ import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-/** One message as Duet's conversation screen shows it. */
-data class ScreenLine(val text: String, val fromUser: Boolean)
+/**
+ * One message as Duet's conversation screen shows it. [cutTop]: the row runs off the top of the
+ * screen, so [text] is only the end of the message.
+ */
+data class ScreenLine(val text: String, val fromUser: Boolean, val cutTop: Boolean = false)
 
 /** The messages Duet's conversation shows, top to bottom. [atEnd]: the list is scrolled to its newest message. */
 data class Screen(val lines: List<ScreenLine>, val atEnd: Boolean)
@@ -20,11 +23,12 @@ class ScreenNode(
     val left: Int,
     val right: Int,
     val editable: Boolean,
-    val scrollable: Boolean,
+    val scrollable: Boolean, // scrolls, or is a list too short to scroll
     val children: List<ScreenNode>,
     val moreBelow: Boolean = false, // a scrolling node says it can still be scrolled down
     val top: Int = 0,
     val bottom: Int = 0,
+    val moreAbove: Boolean = false, // and that it can be scrolled up
 )
 
 /**
@@ -88,7 +92,10 @@ class DuetScreenReader : AccessibilityService() {
         }
         // Reading which scroll actions a node offers is not performing one.
         val moreBelow = AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN in actionList
-        return ScreenNode(text?.toString(), r.left, r.right, isEditable, isScrollable, kids, moreBelow, r.top, r.bottom)
+        val moreAbove = AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP in actionList
+        // A list whose rows all fit does not count as scrollable, but it still says it is a list.
+        val list = isScrollable || collectionInfo != null
+        return ScreenNode(text?.toString(), r.left, r.right, isEditable, list, kids, moreBelow, r.top, r.bottom, moreAbove)
     }
 
     companion object {

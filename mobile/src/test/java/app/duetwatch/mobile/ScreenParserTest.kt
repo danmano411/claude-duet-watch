@@ -7,8 +7,8 @@ class ScreenParserTest {
     // Lists start at the top of the screen (0); everything else sits below that unless a test says otherwise.
     private fun node(
         text: String? = null, left: Int = 0, right: Int = 1216, editable: Boolean = false, scrollable: Boolean = false,
-        vararg kids: ScreenNode, moreBelow: Boolean = false, top: Int = if (scrollable) 0 else 100,
-    ) = ScreenNode(text, left, right, editable, scrollable, kids.toList(), moreBelow, top, bottom = 2200)
+        vararg kids: ScreenNode, moreBelow: Boolean = false, top: Int = if (scrollable) 0 else 100, moreAbove: Boolean = false,
+    ) = ScreenNode(text, left, right, editable, scrollable, kids.toList(), moreBelow, top, bottom = 2200, moreAbove)
 
     private fun bubble(left: Int, right: Int, vararg texts: ScreenNode, top: Int = 100) =
         node(top = top, kids = arrayOf(node(kids = arrayOf(node(left = left, right = right, kids = texts)))))
@@ -37,12 +37,23 @@ class ScreenParserTest {
         assertEquals(Screen(listOf(ScreenLine("An old answer", false)), atEnd = false), ScreenParser.parse(node(kids = arrayOf(list, box))))
     }
 
-    @Test fun aRowCutOffByTheTopEdgeIsSkippedUnlessItIsTheNewest() {
+    private fun linesOf(vararg rows: ScreenNode, moreAbove: Boolean = true) =
+        ScreenParser.parse(node(kids = arrayOf(node(scrollable = true, moreAbove = moreAbove, kids = rows), box))).lines
+
+    @Test fun aRowCutOffByTheTopEdgeIsSkippedMidListAndMarkedWhenItIsTheNewest() {
         val cut = bubble(52, 600, node("the end of a long answer", left = 98, right = 400), top = 0)
         val whole = bubble(700, 1184, node("thanks", left = 746, right = 1119))
-        assertEquals(listOf(ScreenLine("thanks", true)), ScreenParser.parse(node(kids = arrayOf(node(scrollable = true, kids = arrayOf(cut, whole)), box))).lines)
-        // Alone, it is the newest message: an answer taller than the screen.
-        assertEquals(listOf(ScreenLine("the end of a long answer", false)), ScreenParser.parse(node(kids = arrayOf(node(scrollable = true, kids = arrayOf(cut)), box))).lines)
+        val footer = node(top = 2100) // a row without text after the newest message
+        assertEquals(listOf(ScreenLine("thanks", true)), linesOf(cut, whole))
+        assertEquals(listOf(ScreenLine("the end of a long answer", false, cutTop = true)), linesOf(cut, footer))
+        // A list that cannot be scrolled up has nothing above: the row at its top edge is whole.
+        assertEquals(listOf(ScreenLine("the end of a long answer", false), ScreenLine("thanks", true)), linesOf(cut, whole, moreAbove = false))
+    }
+
+    @Test fun rowsAreReadTopToBottomWhateverOrderTheListGivesThem() {
+        val first = bubble(700, 1184, node("first", left = 746, right = 1119), top = 300)
+        val second = bubble(52, 600, node("second", left = 98, right = 400), top = 900)
+        assertEquals(listOf(ScreenLine("first", true), ScreenLine("second", false)), linesOf(second, first))
     }
 
     @Test fun aScreenWithoutAMessageBoxIsNotAConversation() {

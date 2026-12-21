@@ -4,7 +4,7 @@ package app.duetwatch.mobile
  * Finds the messages in a tree of Duet's conversation screen. These are layout rules read off
  * Claude Duet in December 2026, not an API: if Duet changes its screen they can stop matching.
  *
- * The conversation is the scrolling list on a screen that has a message box. Each message is a
+ * The conversation is the list on a screen that has a message box. Each message is a
  * row with its text nested inside a bubble; date lines are bare text directly in the list. The
  * user's bubbles hug the right edge and Claude's the left.
  */
@@ -19,20 +19,24 @@ object ScreenParser {
         return Screen(lines(list), atEnd = !list.moreBelow)
     }
 
-    private fun lines(list: ScreenNode): List<ScreenLine> =
-        list.children.mapIndexedNotNull { i, row ->
-            if (row.text != null) return@mapIndexedNotNull null // a date line
-            // A row cut off by the top edge can be missing its first paragraphs, so it waits until
-            // it is seen whole. The last row is kept: an answer taller than the screen never is.
-            if (row.top <= list.top && i < list.children.lastIndex) return@mapIndexedNotNull null
+    private fun lines(list: ScreenNode): List<ScreenLine> {
+        // Top to bottom, whichever way round the list hands over its rows. Bare text directly in
+        // the list is a date line, and a row without text is a spacer.
+        val rows = list.children.sortedBy { it.top }.filter { it.text == null && it.texts().isNotEmpty() }
+        return rows.mapIndexedNotNull { i, row ->
+            // With more to see above, the row at the top edge is cut off and its first paragraphs
+            // are not in the tree. Mid-list it waits until it is seen whole. As the newest row it
+            // is an answer taller than the screen: passed on marked, to continue a line already read.
+            val cut = list.moreAbove && row.top <= list.top
+            if (cut && i < rows.lastIndex) return@mapIndexedNotNull null
             val texts = row.texts()
-            if (texts.isEmpty()) return@mapIndexedNotNull null
             val leftGap = texts.minOf { it.left } - list.left
             val rightGap = list.right - texts.maxOf { it.right }
             // A lone character next to other text is a marker on the bubble, not part of the message.
             val words = texts.filter { it.text!!.trim().length > 1 }.ifEmpty { texts }
-            ScreenLine(words.joinToString("\n") { it.text!!.trim() }, fromUser = leftGap > rightGap)
+            ScreenLine(words.joinToString("\n") { it.text!!.trim() }, fromUser = leftGap > rightGap, cutTop = cut)
         }
+    }
 
     private fun ScreenNode.flatten(): List<ScreenNode> = listOf(this) + children.flatMap { it.flatten() }
 

@@ -89,10 +89,13 @@ private fun sameText(known: String, shown: String, growing: Boolean) =
  * line-ups are as long, the one that uses the later screen lines is taken. A line already here
  * keeps its place and id. A new line goes in front of the next line that is already here. New
  * lines below the last known one are added at the end only when the screen is [atEnd]: scrolled
- * up, Duet shows old messages, and those must never look like the newest ones.
+ * up, Duet shows old messages, and those must never look like the newest ones. A last line that is
+ * cut off at the top never makes a message: it can only continue the newest one, see [stitched].
  * ponytail: the screen has no times, so a new line takes its neighbour's time, or [now] at the end.
  */
-fun PhoneState.withScreen(lines: List<ScreenLine>, atEnd: Boolean = true, now: Long = System.currentTimeMillis()): PhoneState {
+fun PhoneState.withScreen(shown: List<ScreenLine>, atEnd: Boolean = true, now: Long = System.currentTimeMillis()): PhoneState {
+    val tail = shown.lastOrNull()?.takeIf { it.cutTop }
+    val lines = shown.filterNot { it.cutTop }
     val keys = messages.map { it.text.letters() }
     val shown = lines.map { it.text.letters() }
     fun same(i: Int, j: Int) = lines[i].fromUser == messages[j].fromUser &&
@@ -140,10 +143,33 @@ fun PhoneState.withScreen(lines: List<ScreenLine>, atEnd: Boolean = true, now: L
     while (next < messages.size) out += messages[next++]
     if (atEnd) waiting.forEach { out += added(it, now) }
     // appended() also cuts long text and keeps the newest MAX_MESSAGES.
-    return copy(messages = out.fold(emptyList()) { all, msg -> all.appended(msg) })
+    var result = out.fold(emptyList<ChatMessage>()) { all, msg -> all.appended(msg) }
+    val newest = result.lastOrNull()
+    if (tail != null && atEnd && newest != null && newest.id.startsWith(SCREEN_ID) && newest.fromUser == tail.fromUser) {
+        stitched(newest.text, tail.text)?.let { result = result.appended(newest.copy(text = it)) }
+    }
+    return copy(messages = result)
 }
 
-private const val NOTICE_WINDOW_MILLIS = 10_000L // Duet's notice followed the reply by 250 ms on a real phone
+/**
+ * An answer that has grown taller than the screen: [known] is what was read while its top was
+ * still showing, [shown] its paragraphs that are on screen now. Returns [known] carried on with
+ * [shown] where the end of one is the start of the other (the last shared paragraph may have
+ * grown), or null when they do not overlap.
+ */
+internal fun stitched(known: String, shown: String): String? {
+    val a = known.split("\n")
+    val b = shown.split("\n")
+    for (k in a.indices) {
+        val n = a.size - k
+        if (n <= b.size && (0 until n).all { i -> if (i == n - 1) b[i].startsWith(a[k + i]) else b[i] == a[k + i] }) {
+            return (a.take(k) + b).joinToString("\n")
+        }
+    }
+    return null
+}
+
+private const val NOTICE_WINDOW_MILLIS = 3_000L // Duet's notice followed the reply by 250 ms on a real phone
 
 /**
  * Duet posted, at [noticeTime], that it could not send a reply: that is the newest message passed
@@ -151,12 +177,10 @@ private const val NOTICE_WINDOW_MILLIS = 10_000L // Duet's notice followed the r
  * and the message stays SENT.
  */
 fun PhoneState.withSendFailed(noticeTime: Long): PhoneState {
-    // The newest watch message in the window, failed already or not: Duet repeats its notices, and
-    // a second pass must not move on to the message before.
-    val i = messages.indexOfLast {
-        it.fromUser && (it.status == Status.SENT || it.status == Status.FAILED) && noticeTime - it.timeMillis in 0..NOTICE_WINDOW_MILLIS
-    }
-    return if (i < 0 || messages[i].status == Status.FAILED) this else copy(messages = messages.toMutableList().also { it[i] = it[i].copy(status = Status.FAILED) })
+    // The newest message of the user's in the window, whatever became of it: Duet repeats its
+    // notices, and a second pass, or a notice about something else, must not reach the message before.
+    val i = messages.indexOfLast { it.fromUser && noticeTime - it.timeMillis in 0..NOTICE_WINDOW_MILLIS }
+    return if (i < 0 || messages[i].status != Status.SENT) this else copy(messages = messages.toMutableList().also { it[i] = it[i].copy(status = Status.FAILED) })
 }
 
 class StateRepository private constructor(private val context: Context) {

@@ -84,6 +84,28 @@ class StateLogicTest {
         assertEquals(listOf("w1" to "tell me", "n1" to "Here is the whole answer."), s.messages.map { it.id to it.text })
     }
 
+    @Test fun anAnswerThatOutgrowsTheScreenStaysOneMessage() {
+        val asked = PhoneState(messages = listOf(msg("w1", "tell me a lot", true, time = 100L, status = Status.SENT)))
+        // Read whole while it still fits, then only its lower paragraphs as it grows and scrolls.
+        val s1 = asked.withScreen(listOf(ScreenLine("tell me a lot", true), ScreenLine("One.\nTwo.\nThr", false)), now = 200L)
+        val s2 = s1.withScreen(listOf(ScreenLine("Two.\nThree.\nFour.", false, cutTop = true)), now = 300L)
+        val s3 = s2.withScreen(listOf(ScreenLine("Three.\nFour.\nFive.", false, cutTop = true)), now = 400L)
+        assertEquals(listOf("tell me a lot", "One.\nTwo.\nThree.\nFour.\nFive."), s3.messages.map { it.text })
+        assertEquals(s1.messages.last().id, s3.messages.last().id)
+        assertEquals(s3, s3.withScreen(listOf(ScreenLine("Three.\nFour.\nFive.", false, cutTop = true)), now = 500L))
+        // The end of a message that was never read from its start makes no message of its own.
+        assertEquals(asked, asked.withScreen(listOf(ScreenLine("Three.\nFour.", false, cutTop = true)), now = 600L))
+        assertEquals(s3, s3.withScreen(listOf(ScreenLine("Something else entirely.", false, cutTop = true)), now = 700L))
+    }
+
+    @Test fun aNoticeAboutSomethingElseDoesNotReachBackToAnEarlierSend() {
+        val thread = PhoneState(messages = listOf(
+            msg("m1", "sent fine", true, time = 1000L, status = Status.SENT),
+            msg("m2", "kept for the unlock", true, time = 2000L, status = Status.HELD),
+        ))
+        assertEquals(thread, thread.withSendFailed(noticeTime = 2300L))
+    }
+
     @Test fun aRepeatedNotSentNoticeFailsOneMessageOnly() {
         val thread = PhoneState(messages = listOf(
             msg("m1", "first", true, time = 1000L, status = Status.SENT),
