@@ -25,6 +25,10 @@ dependencies {
     implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.navigation)
+    implementation(libs.wear.input)
     implementation(libs.activity.compose)
+    implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coroutines.play.services)
+    testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
 }
