@@ -1,7 +1,156 @@
 # Duet Watch
 
-Sideloaded Wear OS app plus an Android companion that lets you talk to and read Claude Duet from a watch. The watch talks only to the phone over the Wearable Data Layer; the phone reads Duet's notifications and replies through them. Unofficial, not affiliated with Anthropic, Google or Samsung.
+A Wear OS app for a Galaxy Watch7 plus an Android companion app that lets you talk to Claude Duet from your wrist: press a button, speak, and read (or hear) the answer. Unofficial, and not affiliated with Anthropic, Google or Samsung.
 
-Modules: `shared` (protocol and model), `mobile` (phone companion), `wear` (watch app).
+## How it works
 
-Build: `./gradlew assembleDebug testDebugUnitTest` (JDK 17).
+- The watch talks only to the phone, over the Wearable Data Layer.
+- The phone app reads Duet's notifications (only the Duet app you choose) and publishes the last 20 messages to the watch.
+- A message you speak on the watch goes to the phone, which sends it through the reply action of Duet's notification.
+- There is no Duet API, no login and no accessibility service.
+
+Modules: `shared` (protocol and model), `mobile` (phone companion), `wear` (watch app, tile and complication).
+
+## Build
+
+Three prerequisites. The commands below work in Git Bash; the PowerShell form is given where it differs.
+
+1. JDK 17. JDK 26 was seen to fail, so point Gradle at a 17.
+
+   ```bash
+   export JAVA_HOME="C:/path/to/jdk-17"
+   ```
+   ```powershell
+   $env:JAVA_HOME = "C:\path\to\jdk-17"
+   ```
+
+2. The Android SDK location. Either create `local.properties` in the repo root (it is gitignored):
+
+   ```
+   sdk.dir=C\:/Users/YOU/AppData/Local/Android/Sdk
+   ```
+
+   or set `ANDROID_HOME` to the same folder.
+
+3. `adb`, which lives in `<sdk>\platform-tools`. Add that folder to PATH, or call it by full path. The `adb` commands below are identical in both shells.
+
+Then build:
+
+```bash
+./gradlew assembleDebug
+```
+```powershell
+.\gradlew assembleDebug
+```
+
+The APKs end up in:
+
+- `mobile/build/outputs/apk/debug/mobile-debug.apk`
+- `wear/build/outputs/apk/debug/wear-debug.apk`
+
+Both apps use `applicationId` `app.duetwatch` and must be signed with the same key, or the Data Layer will not connect them. Debug builds on one machine share `~/.android/debug.keystore`, so this holds as long as you build both there.
+
+## Two devices, one computer
+
+With the phone and the watch both connected, plain `adb install` fails ("more than one device"). Run `adb devices` and note both serials (the watch is `IP:PORT` once connected over Wi-Fi):
+
+```bash
+adb devices
+```
+
+Every command below uses `-s PHONE_SERIAL` or `-s WATCH_SERIAL`; replace those words with the real serials.
+
+Warning: both APKs have the same id. Installing `wear-debug.apk` on the phone succeeds and silently replaces the companion app. Mobile APK on the phone, wear APK on the watch.
+
+## Install on the phone
+
+Enable USB debugging on the phone and plug it in. `-g` also grants the notification permission the fake Duet needs.
+
+```bash
+adb -s PHONE_SERIAL install -r -g mobile/build/outputs/apk/debug/mobile-debug.apk
+```
+
+Installing with adb (not from a file manager or browser) avoids Android's "restricted settings" block on notification access for sideloaded apps.
+
+## Install on the watch
+
+1. Put the watch on the same Wi-Fi network as the computer and keep its Wi-Fi on while debugging (Wireless debugging does not work over the Bluetooth link to the phone).
+2. On the watch: Settings > About watch > Software information, tap Software version 7 times. Then Settings > Developer options > turn on ADB debugging and Wireless debugging.
+3. In Wireless debugging, tap Pair new device. It shows an IP, a pairing port and a code.
+4. On the computer:
+
+```bash
+adb pair WATCH_IP:PAIR_PORT      # enter the pairing code
+adb connect WATCH_IP:PORT        # PORT is on the main Wireless debugging screen, not the pairing port
+adb devices
+adb -s WATCH_SERIAL install -r wear/build/outputs/apk/debug/wear-debug.apk
+```
+
+Campus Wi-Fi often blocks device to device traffic. If `adb pair` or `adb connect` hangs, put the computer and the watch on a phone hotspot.
+
+## Phone setup
+
+Open Duet Watch on the phone. The checklist shows:
+
+1. Notification access: tap Open settings and turn on Duet Watch. If the switch is greyed out: App info, menu, Allow restricted settings.
+2. Duet app: tap Choose and pick the Duet app (it suggests one with "duet" in its name).
+3. Battery: tap Exempt to set the app to unrestricted battery use. On the Redmagic also allow auto-start in system settings.
+
+Below that, a status block shows whether the watch is connected, when the last Duet message arrived, and whether a reply action is available.
+
+## Bind the button
+
+Double press (should work):
+
+Watch Settings > Advanced features > Customize keys > Double press, then pick Duet Watch.
+
+Press and hold (untested on the Watch7):
+
+Watch Settings > Apps > Choose default apps > Digital assistant app, then pick Duet Watch. The app registers for the assist and voice command actions, but Samsung may not offer it in that list.
+
+## Tile and complication
+
+- Tile: on the watch face, swipe to the tiles, scroll to the end, tap Add tile, choose Duet Watch. It shows the latest Duet message (up to 3 lines) and a mic button. Tap the text to open the conversation, tap the mic to open the voice screen. It updates when the phone publishes new messages, never on a timer. It says "No messages yet" when there is nothing, "Finish setup on phone" when notification access or the Duet app is not set up, and "Can't reach phone" when the watch cannot read the phone's data.
+- Complication: long press the watch face, tap Customize, pick a complication slot, choose Duet Watch. It supports small image and monochrome image slots: a small image slot shows the app icon, a monochrome slot shows a mic. Tapping it opens the voice screen. If a slot does not list Duet Watch, try another slot.
+
+## Test without Duet
+
+The debug phone build includes a fake Duet that posts a chat notification with a reply action and answers 1.5 s after you reply. Use the debug APK installed above (with `-g`; otherwise run `adb -s PHONE_SERIAL shell pm grant app.duetwatch android.permission.POST_NOTIFICATIONS`). Turn notification access on first (Phone setup, step 1).
+
+```bash
+adb -s PHONE_SERIAL shell am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.SELECT_FAKE
+adb -s PHONE_SERIAL shell am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_DUET --es text "'Hello from the fake Duet'"
+adb -s PHONE_SERIAL shell am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_SEND --es text "'hi'"
+```
+
+The first makes the fake the chosen Duet app. The second posts a message. The third acts like a message sent from the watch. Keep the quotes exactly as shown: the device shell splits text on spaces otherwise. A wrong `-n` class makes `am` print `result=0` and do nothing.
+
+When done, open Duet Watch on the phone, tap Choose on the Duet app row and pick the real Duet app (the picker no longer suggests the fake).
+
+The debug watch build can show its screens with sample data and no phone:
+
+```bash
+adb -s WATCH_SERIAL shell am start -n app.duetwatch/app.duetwatch.wear.DemoActivity --es demo answer
+```
+
+`demo` is one of `prompt`, `listening`, `sending`, `waiting`, `late`, `answer`, `long`, `phone`, `setup`, `failed`, `notconfirmed`, `finish`, `nospeech`, `noinput`, `conversation`, `tall`, `empty`.
+
+## Troubleshooting
+
+- Duet messages arrive on the phone but their text is empty or missing. Android 15 hides the text of notifications it thinks are sensitive (anything that looks like a login code) from notification listeners. Fix, verified on an Android 15 emulator: `adb -s PHONE_SERIAL shell appops set app.duetwatch RECEIVE_SENSITIVE_NOTIFICATIONS allow`, then turn notification access for Duet Watch off and on again.
+- Nothing arrives after a while. The Redmagic battery manager can kill the companion. Set the app to unrestricted battery use (the Battery row in the checklist) and lock it in the recents screen.
+- "Open on phone" and "Finish on phone" go through Wear OS's remote activity API to a small relay screen in the companion app, so the watch and phone must be connected.
+- Sends end as "Finish on phone". Duet's notifications have no reply action, so the phone cannot send for you. The watch opens the hand-off on the phone by itself, and tapping the status in the conversation opens it again; it needs one tap in Duet.
+- "Phone not connected" on the watch. Check the watch shows as connected in the Galaxy Wearable app, and that both apps are installed from the same signing key.
+
+## Not verified yet
+
+Everything below needs the real watch and phone. Only the pieces that run on an emulator have been run.
+
+- The Data Layer link between the Watch7 and the Redmagic.
+- Speech recognition and spoken answers on the watch.
+- Open on phone and Finish on phone over the real link.
+- Binding the button (double press and press and hold), and the exact Watch7 and Redmagic menu paths in this README.
+- Duet's real notification format and whether it has a reply action.
+- The tile refreshing from a real phone's state. A populated tile and a refresh from a locally written state item were seen on an emulator.
+- The complication on a real watch face.

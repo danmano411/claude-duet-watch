@@ -36,6 +36,8 @@ class PhoneMessageService : WearableListenerService() {
             val status = sendOnce(req, repo::current, DuetSender(context)::send) { sent ->
                 repo.update { it.withSent(sent).copy(canReply = ReplyCache.has(Settings(context).duetPackage)) }
             }
+            // A repeat means the watch never saw the record; write it again in case that write failed.
+            if (status == null) repo.update { it }
             Log.i(TAG, if (status == null) "send: repeated id, not sent again" else "send: result $status")
         }
 

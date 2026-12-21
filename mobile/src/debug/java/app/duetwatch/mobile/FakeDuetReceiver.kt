@@ -22,9 +22,9 @@ import kotlinx.coroutines.launch
  * Debug-only stand-in for Duet. Posts a MessagingStyle notification that keeps its history across posts
  * (like a real chat app) and has a reply action that answers 1.5 s later.
  *
- *   am broadcast -n app.duetwatch/.FakeDuetReceiver -a app.duetwatch.FAKE_DUET --es text "hi"
- *   am broadcast -n app.duetwatch/.FakeDuetReceiver -a app.duetwatch.SELECT_FAKE
- *   am broadcast -n app.duetwatch/.FakeDuetReceiver -a app.duetwatch.FAKE_SEND --es text "hi"
+ *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_DUET --es text "'hi'"
+ *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.SELECT_FAKE
+ *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_SEND --es text "'hi'"
  */
 class FakeDuetReceiver : BroadcastReceiver() {
 
