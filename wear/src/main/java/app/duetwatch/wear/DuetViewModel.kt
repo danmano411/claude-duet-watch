@@ -8,8 +8,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -17,11 +20,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** How long the phone has to show our message in its state before the send counts as failed. */
+/** How long the phone has to show our message in its state before the send counts as failed. Also caps each Data Layer call. */
 const val CONFIRM_TIMEOUT_MS = 10_000L
 
 /** How long the voice screen waits for Duet's answer before handing over to Messages. */
 const val ANSWER_TIMEOUT_MS = 60_000L
+
+/** Duet updates a streaming answer in place; it is read aloud once its text stops changing this long. */
+const val SPEAK_SETTLE_MS = 1_500L
 
 sealed interface UiState {
     data object Idle : UiState
@@ -51,6 +57,7 @@ class DuetViewModel(
     phoneState: Flow<PhoneState>,
     private val phoneReachable: suspend () -> Boolean,
     private val sendToPhone: suspend (SendRequest) -> Boolean,
+    private val finishOnPhone: suspend (messageId: String) -> Boolean, // opens the hand-off to Duet on the phone
     private val startVoice: () -> Boolean, // false: no mic permission or no recognizer
     private val stopVoice: () -> Unit, // stop capturing, the recognizer still delivers a result
     private val openKeyboard: () -> Unit,
@@ -106,8 +113,7 @@ class DuetViewModel(
     fun submit(text: String, spoken: Boolean) {
         val t = text.trim()
         if (t.isEmpty()) return
-        job?.cancel()
-        job = scope.launch { deliver(t, spoken) }
+        launchJob { deliver(t, spoken) }
     }
 
     fun onEdgeButton() = when (_state.value) {
@@ -124,32 +130,59 @@ class DuetViewModel(
     private suspend fun deliver(text: String, spoken: Boolean) {
         _state.value = UiState.Sending(text)
         val again = { submit(text, spoken) }
-        if (!phoneReachable()) return fail(UiState.PhoneNotConnected, again)
+        if (!withinTimeout(phoneReachable)) return fail(UiState.PhoneNotConnected, again)
         val before = phone.filterNotNull().first()
         if (!before.listenerEnabled || !before.duetPackageSet) return fail(UiState.SetupNeeded, again)
 
         val req = SendRequest(newId(), text)
-        if (!sendToPhone(req)) return fail(UiState.PhoneNotConnected, again)
+        if (!withinTimeout { sendToPhone(req) }) return fail(UiState.PhoneNotConnected, again)
         val mine = withTimeoutOrNull(CONFIRM_TIMEOUT_MS) {
             phone.mapNotNull { s -> s?.messages?.firstOrNull { it.id == req.id } }.first()
         }
         when (mine?.status) {
             null, Status.FAILED -> return fail(UiState.SendFailed, again)
-            Status.NEEDS_PHONE -> return run { _state.value = UiState.NeedsPhone }
+            Status.NEEDS_PHONE -> return handOff(req.id)
             Status.SENT, Status.RECEIVED -> _state.value = UiState.Waiting(text)
         }
 
         // Duet re-posts its whole history, so "new" means an id we had not seen before sending.
         val seen = before.messages.mapTo(HashSet()) { it.id }
-        val answer = withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
-            phone.mapNotNull { s -> s?.messages?.firstOrNull { !it.fromUser && it.id !in seen } }.first()
+        val answerId = withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
+            phone.mapNotNull { s -> s?.messages?.firstOrNull { !it.fromUser && it.id !in seen }?.id }.first()
         }
-        if (answer == null) {
+        if (answerId == null) {
             _state.value = UiState.Waiting(text, late = true)
             return
         }
-        _state.value = UiState.Answer(answer.text)
-        if (spoken && voiceScreenShowing) speak(answer.text)
+        // Follow the answer while Duet streams it in place; read it aloud once, when it settles.
+        var said = false
+        phone.mapNotNull { s -> s?.messages?.firstOrNull { it.id == answerId }?.text }
+            .distinctUntilChanged()
+            .collectLatest { answer ->
+                _state.value = UiState.Answer(answer)
+                delay(SPEAK_SETTLE_MS)
+                if (spoken && !said && voiceScreenShowing) {
+                    said = true
+                    speak(answer)
+                }
+            }
+    }
+
+    /** The phone could not deliver it by itself: have it open the hand-off to Duet. */
+    private suspend fun handOff(id: String) {
+        if (withinTimeout { finishOnPhone(id) }) {
+            _state.value = UiState.NeedsPhone
+        } else {
+            fail(UiState.PhoneNotConnected) { launchJob { handOff(id) } }
+        }
+    }
+
+    /** A Data Layer call that hangs counts as a failure, so no state waits forever. */
+    private suspend fun withinTimeout(call: suspend () -> Boolean) = withTimeoutOrNull(CONFIRM_TIMEOUT_MS) { call() } == true
+
+    private fun launchJob(block: suspend () -> Unit) {
+        job?.cancel()
+        job = scope.launch { block() }
     }
 
     private fun fail(state: UiState, retryWith: () -> Unit) {

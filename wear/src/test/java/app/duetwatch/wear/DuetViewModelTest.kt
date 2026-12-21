@@ -6,6 +6,7 @@ import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
 import app.duetwatch.shared.appended
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
@@ -21,9 +22,12 @@ import org.junit.Test
 class DuetViewModelTest {
     private val phone = MutableStateFlow(PhoneState(listenerEnabled = true, duetPackageSet = true))
     private var reachable = true
+    private var lookupHangs = false
     private var delivered = true
     private var echo: Status? = Status.SENT // what the phone reports for our message; null = never confirms
     private val sent = mutableListOf<SendRequest>()
+    private var finishOk = true
+    private val finished = mutableListOf<String>()
     private var voiceAvailable = true
     private var keyboardOpened = 0
     private val spoken = mutableListOf<String>()
@@ -32,12 +36,13 @@ class DuetViewModelTest {
 
     private fun TestScope.vm() = DuetViewModel(
         phoneState = phone,
-        phoneReachable = { reachable },
+        phoneReachable = { if (lookupHangs) awaitCancellation(); reachable },
         sendToPhone = { req ->
             sent += req
             echo?.let { s -> phone.update { it.copy(messages = it.messages.appended(ChatMessage(req.id, req.text, true, 0, s))) } }
             delivered
         },
+        finishOnPhone = { id -> finished += id; finishOk },
         startVoice = { calls += "startVoice"; voiceAvailable },
         stopVoice = { calls += "stopVoice" },
         openKeyboard = { keyboardOpened++ },
@@ -113,6 +118,15 @@ class DuetViewModelTest {
         assertTrue(sent.isEmpty())
     }
 
+    @Test fun phoneLookupThatNeverAnswersGivesUpAfterTenSeconds() = runTest {
+        lookupHangs = true
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.Sending("hello"), vm.state.value)
+        advanceTimeBy(CONFIRM_TIMEOUT_MS + 1)
+        assertEquals(UiState.PhoneNotConnected, vm.state.value)
+    }
+
     @Test fun failedMessageSendShowsPhoneNotConnected() = runTest {
         delivered = false
         echo = null
@@ -147,11 +161,28 @@ class DuetViewModelTest {
         assertTrue(vm.state.value.keepsScreenOn)
     }
 
-    @Test fun statusNeedsPhoneShowsFinishOnPhone() = runTest {
+    @Test fun needsPhoneOpensTheShareOnThePhoneOnce() = runTest {
         echo = Status.NEEDS_PHONE
         val vm = vm()
         say(vm, "hello")
         assertEquals(UiState.NeedsPhone, vm.state.value)
+        incoming("x", "unrelated") // the phone republishes; the message is still NEEDS_PHONE
+        runCurrent()
+        assertEquals(listOf("id0"), finished)
+    }
+
+    @Test fun failedFinishOnPhoneIsShownAndRetryOnlyReopens() = runTest {
+        echo = Status.NEEDS_PHONE
+        finishOk = false
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.PhoneNotConnected, vm.state.value)
+        finishOk = true
+        vm.onEdgeButton()
+        runCurrent()
+        assertEquals(UiState.NeedsPhone, vm.state.value)
+        assertEquals(listOf("id0", "id0"), finished)
+        assertEquals(1, sent.size) // the text is not sent twice
     }
 
     @Test fun statusFailedShowsSendFailed() = runTest {
@@ -171,8 +202,27 @@ class DuetViewModelTest {
         incoming("new", "hi there")
         runCurrent()
         assertEquals(UiState.Answer("hi there"), vm.state.value)
-        assertEquals(listOf("hi there"), spoken)
         assertFalse(vm.state.value.keepsScreenOn)
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("hi there"), spoken)
+    }
+
+    @Test fun streamingAnswerFollowsUpdatesAndIsSpokenOnceSettled() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("a", "Hel")
+        runCurrent()
+        assertEquals(UiState.Answer("Hel"), vm.state.value)
+        advanceTimeBy(SPEAK_SETTLE_MS / 2)
+        incoming("a", "Hello there") // same id, text updated in place
+        runCurrent()
+        assertEquals(UiState.Answer("Hello there"), vm.state.value)
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("Hello there"), spoken)
+        incoming("a", "Hello there, and more")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(UiState.Answer("Hello there, and more"), vm.state.value)
+        assertEquals(1, spoken.size)
     }
 
     @Test fun typedSendIsNotSpoken() = runTest {
@@ -180,7 +230,7 @@ class DuetViewModelTest {
         vm.submit("hello", spoken = false)
         runCurrent()
         incoming("new", "hi there")
-        runCurrent()
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
         assertEquals(UiState.Answer("hi there"), vm.state.value)
         assertTrue(spoken.isEmpty())
     }
@@ -190,7 +240,7 @@ class DuetViewModelTest {
         say(vm, "hello")
         vm.voiceScreenShowing = false
         incoming("new", "hi there")
-        runCurrent()
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
         assertTrue(spoken.isEmpty())
     }
 
