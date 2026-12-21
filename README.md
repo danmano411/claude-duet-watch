@@ -48,6 +48,8 @@ The APKs end up in:
 - `mobile/build/outputs/apk/debug/mobile-debug.apk`
 - `wear/build/outputs/apk/debug/wear-debug.apk`
 
+`./gradlew assembleRelease` builds the same two apps without the test-only parts (the fake Duet and the demo screens), as `mobile-release.apk` and `wear-release.apk` under `build/outputs/apk/release`. They are signed with the same debug key as the debug builds, which is fine for your own devices and not meant for handing out.
+
 Both apps use `applicationId` `app.duetwatch` and must be signed with the same key, or the Data Layer will not connect them. Debug builds on one machine share `~/.android/debug.keystore`, so this holds as long as you build both there.
 
 ## Two devices, one computer

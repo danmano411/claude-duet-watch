@@ -13,6 +13,12 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    // ponytail: a sideloaded project, so the release build is signed with this machine's debug key
+    // (both apps must share a key anyway). Use a real keystore before handing APKs to anyone else.
+    buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }
+    // An old androidx.fragment comes in through a library. The check is about FragmentActivity,
+    // which this app does not use (MainActivity is a ComponentActivity), so it must not stop the release build.
+    lint.disable += "InvalidFragmentVersionForActivityResult"
     buildFeatures.compose = true
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

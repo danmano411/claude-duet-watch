@@ -13,6 +13,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    // ponytail: a sideloaded project, so the release build is signed with this machine's debug key
+    // (both apps must share a key anyway). Use a real keystore before handing APKs to anyone else.
+    buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }
     buildFeatures.compose = true
     testOptions.unitTests.isIncludeAndroidResources = true
     compileOptions {
