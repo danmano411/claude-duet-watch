@@ -1,0 +1,166 @@
+package app.duetwatch.wear.ui
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.itemsIndexed
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.Status
+import app.duetwatch.wear.R
+
+// Tune on the watch.
+private const val BUBBLE_MAX_WIDTH_FRACTION = 0.82f
+private val BUBBLE_RADIUS = 16.dp
+private val BUBBLE_SENDER_CORNER = 4.dp // the top corner on the sender's side
+private val BUBBLE_PADDING_H = 12.dp
+private val BUBBLE_PADDING_V = 8.dp
+private val ITEM_GAP = 4.dp
+private val META_GAP = 2.dp // timestamp/status to bubble
+private val STATUS_TOUCH_PADDING = 10.dp // makes the small "Finish on phone" label a usable target
+private const val TIME_GAP_MS = 10 * 60 * 1000L // show a timestamp when messages are further apart
+private val IncomingColor = DuetColors.Surface
+private val OutgoingColor = DuetColors.Accent
+
+/** Samsung Messages style thread, oldest at the top, opening on the newest message. */
+@Composable
+fun ConversationScreen(
+    messages: List<ChatMessage>,
+    onMic: () -> Unit,
+    onKeyboard: () -> Unit,
+    onOpenPhone: () -> Unit,
+    onFinishOnPhone: (messageId: String) -> Unit,
+) {
+    val listState = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
+    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+    val controlsIndex = maxOf(messages.size, 1)
+    LaunchedEffect(messages.lastOrNull()?.id) { listState.scrollToItem(controlsIndex) }
+
+    ScreenScaffold(
+        scrollState = listState,
+        contentPadding = screenPadding(),
+        edgeButton = {
+            EdgeButton(onClick = onMic, buttonSize = EDGE_BUTTON_SIZE) {
+                Icon(painterResource(R.drawable.ic_mic), contentDescription = "Speak")
+            }
+        },
+    ) { padding ->
+        TransformingLazyColumn(
+            state = listState,
+            contentPadding = padding,
+            verticalArrangement = Arrangement.spacedBy(ITEM_GAP, Alignment.Bottom),
+        ) {
+            if (messages.isEmpty()) {
+                item(key = "empty") {
+                    Text("No messages yet", color = DuetColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            itemsIndexed(messages, key = { _, m -> m.id }) { i, m ->
+                val previous = messages.getOrNull(i - 1)
+                MessageItem(
+                    m,
+                    showTime = previous == null || m.timeMillis - previous.timeMillis > TIME_GAP_MS,
+                    maxBubbleWidth = screenWidth * BUBBLE_MAX_WIDTH_FRACTION,
+                    onFinishOnPhone = { onFinishOnPhone(m.id) },
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .graphicsLayer { with(spec) { applyContainerTransformation(scrollProgress) } },
+                )
+            }
+            item(key = "controls") {
+                Row(Modifier.padding(top = ITEM_GAP), horizontalArrangement = Arrangement.spacedBy(ITEM_GAP * 2)) {
+                    Control(R.drawable.ic_keyboard, "Type", onKeyboard)
+                    Control(R.drawable.ic_phone, "Open on phone", onOpenPhone)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, onFinishOnPhone: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val side = if (m.fromUser) Alignment.End else Alignment.Start
+    Column(modifier.fillMaxWidth(), horizontalAlignment = side) {
+        if (showTime) {
+            Text(
+                DateUtils.formatDateTime(context, m.timeMillis, timeFlags(m.timeMillis)),
+                color = DuetColors.TextSecondary,
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = META_GAP),
+            )
+        }
+        Box(
+            Modifier
+                .widthIn(max = maxBubbleWidth)
+                .background(if (m.fromUser) OutgoingColor else IncomingColor, bubbleShape(m.fromUser))
+                .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
+        ) {
+            Text(
+                m.text,
+                color = if (m.fromUser) Color.Black else DuetColors.Text,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (m.fromUser && m.status == Status.NEEDS_PHONE) {
+            // Tappable: opens the hand-off to Duet on the phone again.
+            Text(
+                "Finish on phone",
+                color = DuetColors.Accent,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .clickable(onClickLabel = "Open on phone", onClick = onFinishOnPhone)
+                    .padding(horizontal = STATUS_TOUCH_PADDING, vertical = STATUS_TOUCH_PADDING),
+            )
+        } else if (m.fromUser && m.status == Status.FAILED) {
+            Text(
+                "Not sent",
+                color = DuetColors.TextSecondary,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(top = META_GAP),
+            )
+        }
+    }
+}
+
+private fun bubbleShape(fromUser: Boolean) = if (fromUser) {
+    RoundedCornerShape(topStart = BUBBLE_RADIUS, topEnd = BUBBLE_SENDER_CORNER, bottomEnd = BUBBLE_RADIUS, bottomStart = BUBBLE_RADIUS)
+} else {
+    RoundedCornerShape(topStart = BUBBLE_SENDER_CORNER, topEnd = BUBBLE_RADIUS, bottomEnd = BUBBLE_RADIUS, bottomStart = BUBBLE_RADIUS)
+}
+
+private fun timeFlags(time: Long) = if (DateUtils.isToday(time)) {
+    DateUtils.FORMAT_SHOW_TIME
+} else {
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME
+}
