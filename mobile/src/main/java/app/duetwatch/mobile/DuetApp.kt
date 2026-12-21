@@ -1,6 +1,7 @@
 package app.duetwatch.mobile
 
 import android.app.Application
+import android.app.NotificationManager
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -12,11 +13,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.util.Log
-import androidx.core.app.NotificationManagerCompat
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "DuetApp"
 
@@ -37,8 +38,11 @@ class DuetApp : Application() {
 class Watchdog : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Log.i(TAG, "watchdog ran")
-        StateRepository.scope.launch { ListenerRepair.run(applicationContext) }
-        return false
+        // Stays a running job until the repair is done, so the process is not frozen halfway.
+        StateRepository.scope.launch {
+            try { ListenerRepair.run(applicationContext) } finally { jobFinished(params, false) }
+        }
+        return true
     }
 
     override fun onStopJob(params: JobParameters) = false
@@ -63,36 +67,55 @@ class Watchdog : JobService() {
  * Redmagic 10 Pro after the process died, where even opening the app did not bring it back.
  */
 object ListenerRepair {
-    private const val GRACE_MILLIS = 2000L
+    private const val BIND_WAIT_MILLIS = 3000L // a cold start binds the listener by itself within this
+    private const val REPAIR_WAIT_MILLIS = 1500L
     private val lock = Mutex()
 
+    private fun component(context: Context) = ComponentName(context, DuetNotificationListener::class.java)
+
+    /** Asks the notification service itself: the secure setting can still list a listener it has dropped. */
     fun accessGranted(context: Context) =
-        context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+        context.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(component(context))
+
+    private suspend fun connectedWithin(millis: Long) =
+        withTimeoutOrNull(millis) { DuetNotificationListener.connected.first { it } } != null
 
     suspend fun run(context: Context) = lock.withLock {
-        if (!accessGranted(context) || DuetNotificationListener.connected.value) return@withLock
-        val listener = ComponentName(context, DuetNotificationListener::class.java)
+        val listener = component(context)
+        val pm = context.packageManager
+        // A disabled listener loses its access and cannot be granted it again, so never leave it so.
+        if (pm.getComponentEnabledSetting(listener) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+            Log.w(TAG, "listener component was disabled, enabling it")
+            pm.setComponentEnabledSetting(listener, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
+        }
+        if (!accessGranted(context) || connectedWithin(BIND_WAIT_MILLIS)) return@withLock
         try {
             NotificationListenerService.requestRebind(listener)
         } catch (e: RuntimeException) {
             Log.w(TAG, "rebind request failed: ${e.javaClass.simpleName}")
         }
-        delay(GRACE_MILLIS)
-        if (DuetNotificationListener.connected.value) return@withLock
-        // The system only binds a listener when something about it changes; switching the
-        // component off and on is that change.
-        Log.w(TAG, "listener not bound, switching the component off and on")
-        val pm = context.packageManager
-        pm.setComponentEnabledSetting(listener, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-        pm.setComponentEnabledSetting(listener, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-        delay(GRACE_MILLIS)
-        Log.i(TAG, "after repair: connected=${DuetNotificationListener.connected.value}, access=${accessGranted(context)}")
+        if (connectedWithin(REPAIR_WAIT_MILLIS)) return@withLock
+        // The system only binds a listener when something about it changes. Switching between
+        // "enabled" and "default" (which is enabled too) is that change, and at no point is the
+        // component disabled, which would cost the access.
+        val next = if (pm.getComponentEnabledSetting(listener) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        }
+        Log.w(TAG, "listener not bound, changing the component setting to make the system bind it")
+        pm.setComponentEnabledSetting(listener, next, PackageManager.DONT_KILL_APP)
+        Log.i(TAG, "after repair: connected=${connectedWithin(REPAIR_WAIT_MILLIS)}, access=${accessGranted(context)}")
     }
 }
 
-/** Empty on purpose: receiving the broadcast starts the process, and [DuetApp] does the rest. */
+/** Receiving the broadcast starts the process; it is held until the listener has been checked. */
 class StartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Log.i(TAG, "started by ${intent.action?.substringAfterLast('.')}")
+        val pending = goAsync()
+        StateRepository.scope.launch {
+            try { ListenerRepair.run(context.applicationContext) } finally { pending.finish() }
+        }
     }
 }

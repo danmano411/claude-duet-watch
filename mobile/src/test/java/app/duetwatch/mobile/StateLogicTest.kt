@@ -19,6 +19,15 @@ class StateLogicTest {
         assertEquals(listOf("a", "b", "c"), s.messages.map { it.id })
     }
 
+    @Test fun duetsNotSentNoticeFailsOnlyTheNewestRecentSend() {
+        val old = msg("w1", "first", true, time = 1_000L, status = Status.SENT)
+        val recent = msg("w2", "second", true, time = 500_000L, status = Status.SENT)
+        val s = PhoneState(messages = listOf(old, recent, msg("a", "hi", false, time = 500_500L))).withLastSendFailed(now = 501_000L)
+        assertEquals(listOf(Status.SENT, Status.FAILED, Status.RECEIVED), s.messages.map { it.status })
+        val stale = PhoneState(messages = listOf(old)).withLastSendFailed(now = 501_000L)
+        assertEquals(Status.SENT, stale.messages.single().status)
+    }
+
     @Test fun echoOfWatchMessageAfterSendIsDropped() {
         val s = PhoneState(messages = listOf(msg("w1", "hello", true, status = Status.SENT)))
             .withIncoming(listOf(msg("echo", "hello", true)))

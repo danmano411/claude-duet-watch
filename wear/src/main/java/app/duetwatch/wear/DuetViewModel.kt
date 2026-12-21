@@ -30,6 +30,8 @@ const val ANSWER_TIMEOUT_MS = 60_000L
 /** Duet updates a streaming answer in place; it is read aloud once its text stops changing this long. */
 const val SPEAK_SETTLE_MS = 1_500L
 
+private const val REJECTED = "" // never a message id
+
 sealed interface UiState {
     data object Idle : UiState
     data class Listening(val partial: String = "", val level: Float = 0f) : UiState
@@ -188,10 +190,15 @@ class DuetViewModel(
         }
 
         // Duet re-posts its whole history, so "new" means an id we had not seen before sending.
+        // Duet can also turn the message down after the phone passed it on; the phone then marks it FAILED.
         val seen = ask.seen
         val answerId = withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
-            phone.mapNotNull { s -> s?.messages?.firstOrNull { !it.fromUser && it.id !in seen }?.id }.first()
+            phone.mapNotNull { s ->
+                if (s?.messages?.any { it.id == req.id && it.status == Status.FAILED } == true) REJECTED
+                else s?.messages?.firstOrNull { !it.fromUser && it.id !in seen }?.id
+            }.first()
         }
+        if (answerId == REJECTED) return fail(UiState.SendFailed, again)
         if (answerId == null) {
             _state.value = UiState.Waiting(ask.text, late = true)
             return

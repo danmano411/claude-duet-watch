@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +50,7 @@ private val META_GAP = 2.dp // timestamp/status to bubble
 private val STATUS_TOUCH_PADDING = 10.dp // makes the small "Finish on phone" label a usable target
 private const val TIME_GAP_MS = 10 * 60 * 1000L // show a timestamp when messages are further apart
 private val IncomingColor = DuetColors.Surface
-private val OutgoingColor = DuetColors.Accent
+private val OutgoingColor = DuetColors.AccentMuted
 
 /** Samsung Messages style thread, oldest at the top, opening on the newest message. */
 @Composable
@@ -142,7 +141,7 @@ private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, o
         ) {
             Text(
                 m.text,
-                color = if (m.fromUser) Color.Black else DuetColors.Text,
+                color = DuetColors.Text,
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

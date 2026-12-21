@@ -13,6 +13,7 @@ import androidx.wear.compose.material3.MaterialTheme
 object DuetColors {
     val Accent = Color(0xFFD97757)
     val AccentLight = Color(0xFFF0A98F) // glow core
+    val AccentMuted = Color(0xFF562412) // the user's own bubbles
     val Background = Color.Black
     val Text = Color.White
     val TextSecondary = Color(0xFFA0A0A0)

@@ -3,6 +3,7 @@ package app.duetwatch.mobile
 import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
+import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import app.duetwatch.shared.PhoneState
@@ -35,6 +36,18 @@ class DuetNotificationListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         Log.i(TAG, "listener disconnected")
+        drop()
+    }
+
+    // The system can also destroy the service without the disconnect callback (seen when the
+    // component is stopped), so both ends clear the same things.
+    override fun onDestroy() {
+        drop()
+        super.onDestroy()
+    }
+
+    private fun drop() {
+        if (instance !== this) return
         instance = null
         connected.value = false
         Wearable.getMessageClient(this).removeListener(onWatchMessage)
@@ -43,6 +56,10 @@ class DuetNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
+        if (sbn.packageName == Settings(this).duetPackage) Log.i(TAG, "duet notification removed, reason=$reason")
+    }
 
     /** Rebuilds the reply cache and messages from what is in the shade for the chosen package. */
     private fun catchUp() {
@@ -60,6 +77,12 @@ class DuetNotificationListener : NotificationListenerService() {
             Log.d(TAG, "ignored a notification from another package")
             return
         }
+        // Duet's own notice that it could not send a reply we passed to it. Not a message from Claude.
+        if (sbn.tag?.startsWith(SEND_FAILED_TAG) == true) {
+            Log.w(TAG, "duet reported a reply as not sent")
+            launchUpdate { it.withLastSendFailed() }
+            return
+        }
         val parsed = NotificationParser.parse(sbn)
         parsed.replyAction?.let { ReplyCache.set(pkg, it) }
         Log.i(TAG, "duet notification: ${parsed.messages.size} messages, reply=${ReplyCache.has(pkg)}")
@@ -73,6 +96,9 @@ class DuetNotificationListener : NotificationListenerService() {
 
     companion object {
         private const val TAG = "DuetListener"
+        // ponytail: tag prefix read off Claude Duet's "Couldn't send your response" notification
+        // (December 2026). If Duet renames it, the notice shows up as a message again.
+        private const val SEND_FAILED_TAG = "answer_not_sent"
         @Volatile private var instance: DuetNotificationListener? = null
 
         /** True once the shade has been read into [ReplyCache] in this process. */

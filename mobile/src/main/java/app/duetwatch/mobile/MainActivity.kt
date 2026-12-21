@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.duetwatch.shared.PhoneState
@@ -82,7 +81,7 @@ private fun Checklist() {
     var picking by remember { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        accessOn = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+        accessOn = ListenerRepair.accessGranted(context)
         batteryOk = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         keptWhenUnused = context.packageManager.isAutoRevokeWhitelisted
         chosen = settings.duetPackage

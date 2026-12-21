@@ -52,6 +52,16 @@ fun PhoneState.withSent(sent: ChatMessage): PhoneState =
         }
         .appended(sent))
 
+/**
+ * Duet said it could not send a reply: that is the newest message passed to it, if it is recent.
+ * ponytail: if Duet's notice arrives before the send is recorded (it took 250 ms on a real phone,
+ * recording takes about 30), nothing is marked and the message stays SENT.
+ */
+fun PhoneState.withLastSendFailed(now: Long = System.currentTimeMillis()): PhoneState {
+    val i = messages.indexOfLast { it.fromUser && it.status == Status.SENT && now - it.timeMillis <= ECHO_WINDOW_MILLIS }
+    return if (i < 0) this else copy(messages = messages.toMutableList().also { it[i] = it[i].copy(status = Status.FAILED) })
+}
+
 class StateRepository private constructor(private val context: Context) {
     private val mutex = Mutex()
     private var loaded = false

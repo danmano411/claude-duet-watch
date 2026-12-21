@@ -269,6 +269,19 @@ class DuetViewModelTest {
         assertEquals(UiState.Waiting("hello"), vm.state.value)
     }
 
+    @Test fun messageDuetTurnsDownWhileWaitingShowsSendFailedAndRetryUsesANewId() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+        mine("id0", "hello", Status.FAILED) // the phone heard from Duet that it was not sent
+        runCurrent()
+        assertEquals(UiState.SendFailed, vm.state.value)
+        assertTrue(spoken.isEmpty())
+        vm.onEdgeButton()
+        runCurrent()
+        assertEquals(listOf("id0", "id1"), sent.map { it.id })
+    }
+
     @Test fun firstNewIncomingMessageIsTheAnswerAndIsSpoken() = runTest {
         incoming("old", "earlier answer")
         val vm = vm()

@@ -28,7 +28,7 @@ class PhoneMessageService : WearableListenerService() {
 
     companion object {
         private const val TAG = "DuetService"
-        private const val LISTENER_WAIT_MILLIS = 6000L // longer than ListenerRepair needs
+        private const val LISTENER_WAIT_MILLIS = 7000L // longer than ListenerRepair needs, shorter than the watch waits
 
         // One request at a time: the same message arrives here and through the notification
         // listener's live listener, and sendOnce must see the first copy recorded before the second.
