@@ -9,6 +9,7 @@ import app.duetwatch.shared.Status
 import app.duetwatch.shared.appended
 import app.duetwatch.shared.toDataMap
 import app.duetwatch.shared.toPhoneState
+import kotlin.math.abs
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
@@ -27,12 +28,12 @@ private const val ECHO_WINDOW_MILLIS = 2 * 60 * 1000L
 
 /**
  * Incoming Duet messages. The user's own echoed messages are dropped when a SENT message with the
- * same text was stored at most 2 minutes ago.
+ * same text was sent within 2 minutes of the echo's own timestamp (stable across re-posts of the history).
  */
-fun PhoneState.withIncoming(incoming: List<ChatMessage>, now: Long = System.currentTimeMillis()): PhoneState {
+fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
     var out = messages
     for (m in incoming) {
-        if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && it.text == m.text && now - it.timeMillis <= ECHO_WINDOW_MILLIS }) continue
+        if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && it.text == m.text && abs(m.timeMillis - it.timeMillis) <= ECHO_WINDOW_MILLIS }) continue
         out = out.appended(m)
     }
     return copy(messages = out)

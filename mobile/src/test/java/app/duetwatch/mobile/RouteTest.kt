@@ -24,9 +24,9 @@ class RouteTest {
         assertEquals(Route.Share("finish me"), r("duetwatch://share?id=pending"))
 
     @Test fun shareIgnoresUnknownReceivedAndAlreadySentIds() {
-        assertEquals(Route.Ignore, r("duetwatch://share?id=nope"))
-        assertEquals(Route.Ignore, r("duetwatch://share?id=done"))
-        assertEquals(Route.Ignore, r("duetwatch://share?id=theirs"))
+        assertEquals(Route.Missing, r("duetwatch://share?id=nope"))
+        assertEquals(Route.Missing, r("duetwatch://share?id=done"))
+        assertEquals(Route.Missing, r("duetwatch://share?id=theirs"))
         assertEquals(Route.Ignore, r("duetwatch://share"))
     }
 

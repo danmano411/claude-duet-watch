@@ -26,6 +26,7 @@
             android:name=".TrampolineActivity"
             android:exported="true"
             android:excludeFromRecents="true"
+            android:taskAffinity=""
             android:theme="@style/Theme.Trampoline">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

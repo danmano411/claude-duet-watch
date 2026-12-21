@@ -18,7 +18,7 @@ class StateLogicTest {
 
     @Test fun echoOfWatchMessageAfterSendIsDropped() {
         val s = PhoneState(messages = listOf(msg("w1", "hello", true, status = Status.SENT)))
-            .withIncoming(listOf(msg("echo", "hello", true)), now = 2L)
+            .withIncoming(listOf(msg("echo", "hello", true)))
         assertEquals(listOf("w1"), s.messages.map { it.id })
     }
 
@@ -36,13 +36,21 @@ class StateLogicTest {
 
     @Test fun duetMessageWithSameTextAsSentIsNotAnEcho() {
         val s = PhoneState(messages = listOf(msg("w1", "ok", true, status = Status.SENT)))
-            .withIncoming(listOf(msg("d1", "ok", false)), now = 2L)
+            .withIncoming(listOf(msg("d1", "ok", false)))
         assertEquals(2, s.messages.size)
     }
 
     @Test fun sameTextFromUserLongAfterSendIsNotAnEcho() {
         val s = PhoneState(messages = listOf(msg("w1", "yes", true, time = 0L, status = Status.SENT)))
-            .withIncoming(listOf(msg("typed", "yes", true, time = 3_000_000L)), now = 3 * 60 * 1000L)
+            .withIncoming(listOf(msg("typed", "yes", true, time = 3_000_000L)))
         assertEquals(listOf("w1", "typed"), s.messages.map { it.id })
+    }
+
+    @Test fun replayedHistoryLongAfterSendStillDedupsTheEcho() {
+        // The echo keeps its own timestamp across re-posts, so a later replay must still match the SENT message.
+        val echo = msg("echo", "hello", true, time = 1_050L)
+        var s = PhoneState(messages = listOf(msg("w1", "hello", true, time = 1_000L, status = Status.SENT)))
+        repeat(3) { s = s.withIncoming(listOf(echo, msg("d1", "answer", false, time = 5_000_000L))) }
+        assertEquals(listOf("w1", "d1"), s.messages.map { it.id })
     }
 }
