@@ -86,7 +86,7 @@ private fun Checklist() {
     }
 
     val apps = remember(picking) { if (picking) launchableApps(context) else emptyList() }
-    val suggested = apps.firstOrNull { it.label.contains("duet", ignoreCase = true) }?.pkg
+    val suggested = apps.firstOrNull { it.pkg != context.packageName && it.label.contains("duet", ignoreCase = true) }?.pkg
     val chosenLabel = remember(chosen) { chosen?.let { p -> launchableApps(context).firstOrNull { it.pkg == p }?.label ?: p } }
 
     Column(

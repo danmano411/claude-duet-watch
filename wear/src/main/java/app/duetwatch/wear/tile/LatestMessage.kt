@@ -14,3 +14,14 @@ fun PhoneState.latestDuetText(): String? {
     val end = if (Character.isHighSurrogate(text[TILE_MAX_CHARS - 1])) TILE_MAX_CHARS - 1 else TILE_MAX_CHARS
     return text.substring(0, end) + "…"
 }
+
+/** What the tile shows. [notice] lines are not messages and are drawn dimmer. */
+data class TileLine(val text: String, val notice: Boolean)
+
+/** [state] is null when the phone never wrote one; [readFailed] when the Data Layer could not be read. */
+fun tileLine(state: PhoneState?, readFailed: Boolean): TileLine = when {
+    readFailed -> TileLine("Can't reach phone", true)
+    state == null -> TileLine("No messages yet", true)
+    !state.listenerEnabled || !state.duetPackageSet -> TileLine("Finish setup on phone", true)
+    else -> state.latestDuetText()?.let { TileLine(it, false) } ?: TileLine("No messages yet", true)
+}

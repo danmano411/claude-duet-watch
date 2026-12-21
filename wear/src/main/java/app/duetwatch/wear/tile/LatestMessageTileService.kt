@@ -5,7 +5,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ActionBuilders.AndroidStringExtra
-import androidx.wear.protolayout.LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE_END
+import androidx.wear.protolayout.LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE
 import androidx.wear.protolayout.ResourceBuilders.AndroidImageResourceByResId
 import androidx.wear.protolayout.ResourceBuilders.ImageResource
 import androidx.wear.protolayout.TimelineBuilders.Timeline
@@ -17,6 +17,7 @@ import androidx.wear.protolayout.material3.primaryLayout
 import androidx.wear.protolayout.material3.text
 import androidx.wear.protolayout.modifiers.LayoutModifier
 import androidx.wear.protolayout.modifiers.clickable
+import androidx.wear.protolayout.modifiers.contentDescription
 import androidx.wear.protolayout.types.LayoutColor
 import androidx.wear.protolayout.types.LayoutString
 import androidx.concurrent.futures.CallbackToFutureAdapter
@@ -80,22 +81,23 @@ class LatestMessageTileService : TileService() {
         }
 
     private suspend fun buildTile(requestParams: RequestBuilders.TileRequest): TileBuilders.Tile {
-        val latest = readState()?.latestDuetText()
+        val read = readState()
+        val line = tileLine(read.getOrNull(), readFailed = read.isFailure)
         val layout = materialScope(this@LatestMessageTileService, requestParams.deviceConfiguration, false, colors) {
             val toConversation = clickable(launch(ROUTE_CONVERSATION))
             val toVoice = clickable(launch(null))
             primaryLayout(
                 mainSlot = {
                     text(
-                        LayoutString(latest ?: "No messages yet"),
+                        LayoutString(line.text),
                         modifier = LayoutModifier.clickable(toConversation),
                         typography = Typography.BODY_LARGE,
-                        color = LayoutColor(if (latest == null) GRAY else WHITE),
+                        color = LayoutColor(if (line.notice) GRAY else WHITE),
                         maxLines = TEXT_LINES,
-                        overflow = TEXT_OVERFLOW_ELLIPSIZE_END,
+                        overflow = TEXT_OVERFLOW_ELLIPSIZE,
                     )
                 },
-                bottomSlot = { iconEdgeButton(onClick = toVoice) { icon(MIC_ID) } },
+                bottomSlot = { iconEdgeButton(onClick = toVoice, modifier = LayoutModifier.contentDescription("Ask Duet")) { icon(MIC_ID) } },
             )
         }
         return TileBuilders.Tile.Builder()
@@ -124,16 +126,16 @@ class LatestMessageTileService : TileService() {
         return ActionBuilders.launchAction(ComponentName(this, MainActivity::class.java), extras)
     }
 
-    // Null when the phone never wrote state or the Wearable API is unavailable: the tile shows its empty state.
-    private suspend fun readState(): PhoneState? = try {
+    // Success(null): the phone never wrote state. Failure: the Wearable API could not be read.
+    private suspend fun readState(): Result<PhoneState?> = try {
         val items = Wearable.getDataClient(this).getDataItems(Uri.parse("wear://*${Protocol.PATH_STATE}")).await()
         try {
-            items.firstOrNull()?.let { DataMapItem.fromDataItem(it).dataMap.toPhoneState() }
+            Result.success(items.firstOrNull()?.let { DataMapItem.fromDataItem(it).dataMap.toPhoneState() })
         } finally {
             items.release()
         }
     } catch (e: Exception) {
         Log.w(TAG, "state read failed: ${e.javaClass.simpleName}")
-        null
+        Result.failure(e)
     }
 }
