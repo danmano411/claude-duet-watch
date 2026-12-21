@@ -60,6 +60,7 @@ fun ConversationScreen(
     onKeyboard: () -> Unit,
     onOpenPhone: () -> Unit,
     onFinishOnPhone: (messageId: String) -> Unit,
+    onLockPhone: (() -> Unit)?, // null: the phone app is not set up to lock
 ) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
@@ -113,6 +114,7 @@ fun ConversationScreen(
                 Row(Modifier.padding(top = ITEM_GAP), horizontalArrangement = Arrangement.spacedBy(ITEM_GAP * 2)) {
                     Control(R.drawable.ic_keyboard, "Type", onKeyboard)
                     Control(R.drawable.ic_phone, "Open on phone", onOpenPhone)
+                    if (onLockPhone != null) Control(R.drawable.ic_lock, "Lock phone", onLockPhone)
                 }
             }
         }

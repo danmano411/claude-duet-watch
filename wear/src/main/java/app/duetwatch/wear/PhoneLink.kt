@@ -16,13 +16,17 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataItem
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "DuetLink"
+private const val LOCK_ANSWER_TIMEOUT_MS = 5000L
 
 /** The watch side of the Data Layer: find the phone, message it, open things on it, read its state DataItem. */
 class PhoneLink(context: Context) {
@@ -49,6 +53,25 @@ class PhoneLink(context: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "send failed: ${e.javaClass.simpleName}")
             false
+        }
+    }
+
+    /** Asks the phone to lock itself. True only when the phone answered that it did. */
+    suspend fun lock(): Boolean {
+        val node = phoneNodeId() ?: return false.also { Log.i(TAG, "no phone to lock") }
+        val answer = CompletableDeferred<Boolean>()
+        val listener = MessageClient.OnMessageReceivedListener {
+            if (it.path == Protocol.PATH_LOCKED) answer.complete(it.data.firstOrNull() == 1.toByte())
+        }
+        return try {
+            messages.addListener(listener).await()
+            messages.sendMessage(node, Protocol.PATH_LOCK, null).await()
+            withTimeoutOrNull(LOCK_ANSWER_TIMEOUT_MS) { answer.await() } ?: false
+        } catch (e: Exception) {
+            Log.w(TAG, "lock failed: ${e.javaClass.simpleName}")
+            false
+        } finally {
+            messages.removeListener(listener)
         }
     }
 

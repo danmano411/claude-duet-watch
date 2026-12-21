@@ -23,9 +23,10 @@ class DuetNotificationListener : NotificationListenerService() {
     // PhoneMessageService alone is not enough: on a locked Redmagic the system received the
     // message but never started that service, and the message was lost.
     private val onWatchMessage = MessageClient.OnMessageReceivedListener { event ->
-        if (event.path == Protocol.PATH_SEND) {
-            val context = applicationContext
-            StateRepository.scope.launch { PhoneMessageService.handleSend(context, event.data) }
+        val context = applicationContext
+        when (event.path) {
+            Protocol.PATH_SEND -> StateRepository.scope.launch { PhoneMessageService.handleSend(context, event.data) }
+            Protocol.PATH_LOCK -> PhoneLock.onWatchAsked(context, event.sourceNodeId) // twice is harmless
         }
     }
 
