@@ -38,7 +38,9 @@ class FakeDuetReceiver : BroadcastReceiver() {
             }
             ACTION_SEND -> {
                 // Same entry point as a /duet/send message from the watch.
-                val bytes = SendRequest(UUID.randomUUID().toString(), intent.getStringExtra("text") ?: "").toBytes()
+                val id = UUID.randomUUID().toString()
+                android.util.Log.i("FakeDuet", "FAKE_SEND id=$id")
+                val bytes = SendRequest(id, intent.getStringExtra("text") ?: "").toBytes()
                 val pending = goAsync()
                 StateRepository.scope.launch {
                     try { PhoneMessageService.handleSend(context, bytes) } finally { pending.finish() }
