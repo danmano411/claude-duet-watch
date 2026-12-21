@@ -69,7 +69,9 @@ class PhoneMessageService : WearableListenerService() {
             for (m in repo.current().messages.filter { it.fromUser && it.status == Status.HELD }) {
                 val started = System.currentTimeMillis()
                 val status = sender.send(m.text)
-                if (status == Status.HELD) return
+                // No reply action right now (the listener may be reconnecting) is no reason to give
+                // up on it either: it stays held for the next unlock, notification or send.
+                if (status == Status.HELD || status == Status.NEEDS_PHONE) return
                 // Stamped with when it really went out, so Duet's echo of it is recognised as the same message.
                 repo.update { it.copy(messages = it.messages.appended(m.copy(status = status, timeMillis = started))) }
                 Log.i(TAG, "held message: result $status")

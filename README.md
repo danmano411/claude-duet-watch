@@ -7,7 +7,7 @@ A Wear OS app for a Galaxy Watch7 plus an Android companion app that lets you ta
 - The watch talks only to the phone, over the Wearable Data Layer.
 - The phone app reads Duet's notifications (only the Duet app you choose) and publishes the last 20 messages to the watch.
 - A message you speak on the watch goes to the phone, which sends it through the reply action of Duet's notification.
-- There is no Duet API, no login and no accessibility service.
+- There is no Duet API and no login. Messages come from Duet's notifications; an optional, read-only accessibility service can also read Duet's open conversation (step 6 of the phone setup). Nothing ever types or taps in Duet.
 
 Modules: `shared` (protocol and model), `mobile` (phone companion), `wear` (watch app, tile and complication).
 

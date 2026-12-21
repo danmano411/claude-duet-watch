@@ -55,6 +55,39 @@ class StateLogicTest {
         assertEquals(twice, twice.withScreen(listOf(ScreenLine("ok", true), ScreenLine("ok", true)), now = 2L))
     }
 
+    @Test fun aRepeatedShortAnswerOnScreenIsNewNotTheOldOne() {
+        val thread = PhoneState(messages = listOf(
+            msg("n1", "Done.", false, time = 100L),
+            msg("w1", "and the second one", true, time = 200L, status = Status.SENT),
+        ))
+        val s = thread.withScreen(listOf(ScreenLine("Done.", false), ScreenLine("and the second one", true), ScreenLine("Done.", false)), now = 900L)
+        assertEquals(listOf("n1", "w1"), s.messages.take(2).map { it.id })
+        assertEquals(3, s.messages.size)
+        assertEquals(listOf("Done.", false, 900L), s.messages[2].let { listOf(it.text, it.fromUser, it.timeMillis) })
+    }
+
+    @Test fun aNewAnswerThatStartsLikeAnOlderOneDoesNotOverwriteIt() {
+        val start = "Here is what I found when I looked at the files in the project. "
+        val thread = PhoneState(messages = listOf(
+            msg("n1", start + "The first answer.", false, time = 100L),
+            msg("w1", "a question that has scrolled off", true, time = 200L, status = Status.SENT),
+        ))
+        val s = thread.withScreen(listOf(ScreenLine(start + "A different, second answer.", false)), now = 900L)
+        assertEquals(listOf(start + "The first answer.", "a question that has scrolled off", start + "A different, second answer."), s.messages.map { it.text })
+    }
+
+    @Test fun aLineReadOffTheScreenIsNotAddedAgainWhenTheNotificationBringsIt() {
+        val read = PhoneState().withScreen(listOf(ScreenLine("typed on the phone", true), ScreenLine("The **first** answer.".replace("*", ""), false)), now = 100L)
+        val asked = read.withSent(msg("w1", "next question", true, time = 200L, status = Status.SENT))
+        val s = asked.withIncoming(listOf(
+            msg("n0", "typed on the phone", true, time = 90L),
+            msg("n1", "The **first** answer.", false, time = 95L),
+            msg("n2", "The second answer.", false, time = 300L),
+        ))
+        // Same places as before, now under the notification's ids, and only the new answer after the question.
+        assertEquals(listOf("n0", "n1", "w1", "n2"), s.messages.map { it.id })
+    }
+
     @Test fun echoOfWatchMessageAfterSendIsDropped() {
         val s = PhoneState(messages = listOf(msg("w1", "hello", true, status = Status.SENT)))
             .withIncoming(listOf(msg("echo", "hello", true)))

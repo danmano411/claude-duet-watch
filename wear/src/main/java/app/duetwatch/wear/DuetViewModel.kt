@@ -193,13 +193,14 @@ class DuetViewModel(
             Status.SENT, Status.RECEIVED -> _state.value = UiState.Waiting(ask.text)
         }
 
-        // Duet re-posts its whole history, so "new" means an id we had not seen before sending.
+        // The answer is the first message from Duet that comes after ours in the thread. Duet re-posts
+        // its whole history, so it must also be an id we had not seen before sending.
         // Duet can also turn the message down after the phone passed it on; the phone then marks it FAILED.
         val seen = ask.seen
         val answerId = withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
             phone.mapNotNull { s ->
                 if (s?.messages?.any { it.id == req.id && it.status == Status.FAILED } == true) REJECTED
-                else s?.messages?.firstOrNull { !it.fromUser && it.id !in seen }?.id
+                else s?.messages?.dropWhile { it.id != req.id }?.firstOrNull { !it.fromUser && it.id !in seen }?.id
             }.first()
         }
         if (answerId == REJECTED) return fail(UiState.SendFailed, again)

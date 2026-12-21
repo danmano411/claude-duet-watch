@@ -99,9 +99,16 @@ class DuetNotificationListener : NotificationListenerService() {
         val parsed = NotificationParser.parse(sbn)
         parsed.replyAction?.let { ReplyCache.set(pkg, it) }
         // Duet writes its refusal of a locked reply into the thread as if the user had said it.
-        val messages = parsed.messages.filterNot { it.fromUser && LOCKED_NOTICE in it.text }
+        val (refusals, messages) = parsed.messages.partition { it.fromUser && LOCKED_NOTICE in it.text }
         Log.i(TAG, "duet notification: ${messages.size} messages, reply=${ReplyCache.has(pkg)}")
-        launchUpdate { it.withIncoming(messages).copy(canReply = ReplyCache.has(pkg)) }
+        launchUpdate { state ->
+            // The lock is checked before sending, so a fresh refusal means Duet judged it differently:
+            // say so on the watch instead of leaving the message looking sent.
+            val marked = if (fresh) refusals.fold(state) { s, r -> s.withSendFailed(noticeTime = r.timeMillis) } else state
+            marked.withIncoming(messages).copy(canReply = ReplyCache.has(pkg))
+        }
+        // A message can be waiting only for a reply action, which this notification may have brought.
+        if (fresh && parsed.replyAction != null) sendHeld()
     }
 
     private fun launchUpdate(transform: (PhoneState) -> PhoneState) {

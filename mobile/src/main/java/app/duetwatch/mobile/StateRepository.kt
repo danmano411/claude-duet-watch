@@ -29,11 +29,18 @@ private const val ECHO_WINDOW_MILLIS = 2 * 60 * 1000L
 /**
  * Incoming Duet messages. The user's own echoed messages are dropped when a SENT message with the
  * same text was sent within 2 minutes of the echo's own timestamp (stable across re-posts of the history).
+ * A message that was first read off Duet's screen is the same message: it keeps its place and takes
+ * the notification's id, so it is not added a second time behind newer ones.
  */
 fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
     var out = messages
     for (m in incoming) {
         if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && it.text == m.text && abs(m.timeMillis - it.timeMillis) <= ECHO_WINDOW_MILLIS }) continue
+        if (out.none { it.id == m.id }) {
+            val key = m.text.letters()
+            val i = out.indexOfLast { it.id.startsWith(SCREEN_ID) && it.fromUser == m.fromUser && sameText(it.text.letters(), key, growing = false) }
+            if (i >= 0) out = out.toMutableList().also { it[i] = it[i].copy(id = m.id) }
+        }
         out = out.appended(m)
     }
     return copy(messages = out)
@@ -52,53 +59,78 @@ fun PhoneState.withSent(sent: ChatMessage): PhoneState =
         }
         .appended(sent))
 
-private const val SAME_START = 40
-private const val MIN_PREFIX = 12
+private const val SCREEN_ID = "s" // ids of lines read off Duet's screen start with this; notification ids are plain hex
+private const val MIN_PREFIX = 80
 
 // Duet's screen shows rendered text and its notification the raw text, so compare letters and digits only.
 private fun String.letters() = filter { it.isLetterOrDigit() }
-/** [growing]: [known] is the newest message, which may be an answer caught while it was still short. */
+
+/**
+ * The same message, worded by two sources: equal, or one a long start of the other (a text cut
+ * for length). [growing]: [known] is the newest message and may be an answer caught while short.
+ * Deliberately strict: a wrong "same" loses a message, a wrong "different" only shows it twice.
+ */
 private fun sameText(known: String, shown: String, growing: Boolean) =
     known == shown ||
-        (known.length >= SAME_START && shown.length >= SAME_START && known.take(SAME_START) == shown.take(SAME_START)) ||
         (minOf(known.length, shown.length) >= MIN_PREFIX && (known.startsWith(shown) || shown.startsWith(known))) ||
         (growing && known.isNotEmpty() && shown.startsWith(known))
 
 /**
- * Merges what Duet's open conversation shows ([lines], top to bottom) into the thread. A line that
- * is already here (same side, same text or one a start of the other, as with an answer still being
- * written) keeps its place and id and takes the longer text. A new line goes in front of the next
- * line that is already here, or at the end.
+ * Merges what Duet's open conversation shows ([lines], top to bottom) into the thread. The lines
+ * are lined up with the thread as the longest run of messages both have, in order; where two
+ * line-ups are as long, the later screen line counts as new. A line already here keeps its place
+ * and id. A new line goes in front of the next line that is already here, or at the end.
  * ponytail: the screen has no times, so a new line takes its neighbour's time, or [now] at the end.
  */
 fun PhoneState.withScreen(lines: List<ScreenLine>, now: Long = System.currentTimeMillis()): PhoneState {
     val keys = messages.map { it.text.letters() }
+    val shown = lines.map { it.text.letters() }
+    fun same(i: Int, j: Int) = lines[i].fromUser == messages[j].fromUser &&
+        sameText(keys[j], shown[i], growing = j == messages.lastIndex && !lines[i].fromUser)
+
+    val n = lines.size
+    val m = messages.size
+    val best = Array(n + 1) { IntArray(m + 1) } // best[i][j]: longest common run of the first i lines and first j messages
+    for (i in 1..n) for (j in 1..m) {
+        best[i][j] = if (same(i - 1, j - 1)) best[i - 1][j - 1] + 1 else maxOf(best[i - 1][j], best[i][j - 1])
+    }
+    val match = IntArray(n) { -1 }
+    var i = n
+    var j = m
+    while (i > 0 && j > 0) {
+        when {
+            same(i - 1, j - 1) -> { match[i - 1] = j - 1; i--; j-- }
+            best[i - 1][j] >= best[i][j - 1] -> i--
+            else -> j--
+        }
+    }
+
     val ids = messages.mapTo(HashSet()) { it.id }
     fun added(line: ScreenLine, time: Long): ChatMessage {
-        var id = NotificationParser.id("screen", line.fromUser, line.text)
-        while (!ids.add(id)) id = NotificationParser.id(id) // the same text twice still needs two ids
+        var id = SCREEN_ID + NotificationParser.id(line.fromUser, line.text)
+        while (!ids.add(id)) id = SCREEN_ID + NotificationParser.id(id) // the same text twice still needs two ids
         return ChatMessage(id, line.text, line.fromUser, time, Status.RECEIVED)
     }
     val out = ArrayList<ChatMessage>()
     val waiting = ArrayList<ScreenLine>()
     var next = 0
-    for (line in lines) {
-        val key = line.text.letters()
-        val i = (next until messages.size).firstOrNull { messages[it].fromUser == line.fromUser && sameText(keys[it], key, growing = it == messages.lastIndex && !line.fromUser) }
-        if (i == null) {
+    for ((k, line) in lines.withIndex()) {
+        val at = match[k]
+        if (at < 0) {
             waiting += line
             continue
         }
-        while (next < i) out += messages[next++]
-        waiting.forEach { out += added(it, messages[i].timeMillis) }
+        while (next < at) out += messages[next++]
+        waiting.forEach { out += added(it, messages[at].timeMillis) }
         waiting.clear()
-        val m = messages[next++]
-        out += if (!m.fromUser && line.text.length > m.text.length) m.copy(text = line.text) else m
+        val known = messages[next++]
+        // Only a line that itself came from the screen follows the screen's text, as an answer grows.
+        out += if (known.id.startsWith(SCREEN_ID) && line.text.length > known.text.length) known.copy(text = line.text) else known
     }
     while (next < messages.size) out += messages[next++]
     waiting.forEach { out += added(it, now) }
     // appended() also cuts long text and keeps the newest MAX_MESSAGES.
-    return copy(messages = out.fold(emptyList()) { all, m -> all.appended(m) })
+    return copy(messages = out.fold(emptyList()) { all, msg -> all.appended(msg) })
 }
 
 private const val NOTICE_WINDOW_MILLIS = 10_000L // Duet's notice followed the reply by 250 ms on a real phone

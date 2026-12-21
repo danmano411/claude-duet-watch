@@ -292,6 +292,18 @@ class DuetViewModelTest {
         assertEquals(listOf("id0", "id1"), sent.map { it.id })
     }
 
+    @Test fun aNewMessageThatSitsBeforeOursInTheThreadIsNotTheAnswer() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        // An older answer turns up late (read off Duet's screen) and is placed in front of our message.
+        phone.update { it.copy(messages = listOf(ChatMessage("older", "an older answer", false, 0, Status.RECEIVED)) + it.messages) }
+        runCurrent()
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+        incoming("a1", "the real answer")
+        runCurrent()
+        assertEquals(UiState.Answer("the real answer"), vm.state.value)
+    }
+
     @Test fun firstNewIncomingMessageIsTheAnswerAndIsSpoken() = runTest {
         incoming("old", "earlier answer")
         val vm = vm()
