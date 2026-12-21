@@ -73,6 +73,7 @@ private fun Checklist() {
 
     var accessOn by remember { mutableStateOf(false) }
     val listening by DuetNotificationListener.connected.collectAsState()
+    val readingScreen by DuetScreenReader.connected.collectAsState()
     var chosen by remember { mutableStateOf(settings.duetPackage) }
     var batteryOk by remember { mutableStateOf(false) }
     var keptWhenUnused by remember { mutableStateOf(false) }
@@ -126,6 +127,11 @@ private fun Checklist() {
                 }
             }
         }
+
+        // Optional, so "Off" is not shown as a problem.
+        Item("Duet screen sync", if (readingScreen) "On" else "Off", true,
+            "Optional. Duet sends no notification while it is open, so answers you read there never reach the watch. With this on, the messages on Duet's own screen are added to the watch. It reads only the chosen Duet app and never types or taps. In Accessibility, find Duet Watch screen sync under installed or downloaded apps.",
+            "Open Accessibility") { context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
         Item("Battery", if (batteryOk) "Unrestricted" else "Restricted", batteryOk,
             "Lets this app keep running with the screen off.",

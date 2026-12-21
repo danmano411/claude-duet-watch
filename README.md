@@ -97,6 +97,7 @@ Open Duet Watch on the phone. The checklist shows:
 3. Battery: tap Exempt to set the app to unrestricted battery use.
 4. Unused app pause: should read Off. If not, tap the button and turn off "Pause app activity if unused".
 5. Auto-start (Redmagic): open Settings, Battery, Apps AI-control, By strategy. Under each of Auto-start, Secondary launch and Background running, set both Duet Watch and Claude Duet to Allowed. Without it for Duet Watch, the Redmagic never restarts the companion once its process has been stopped, and notification access stays "On" while nothing is read; with it, a killed companion was back in one second. Without it for Claude Duet, the Redmagic freezes Duet when the screen is off and silently drops the reply the companion passes to it.
+6. Duet screen sync (optional): in Accessibility, turn on "Duet Watch screen sync". Duet posts no notification while its own screen is open, so answers you read there never reach the watch through notifications. With this on, the messages visible in Duet's open conversation are added to the watch thread. It gets events from the chosen Duet app only and is read-only: it never types, taps or performs a gesture.
 
 Below that, a status block shows whether the watch is connected, when the last Duet message arrived, and whether a reply action is available.
 
@@ -143,7 +144,7 @@ adb -s WATCH_SERIAL shell am start -n app.duetwatch/app.duetwatch.wear.DemoActiv
 - Nothing arrives after a while, or Notification access reads "On, not connected". The companion's process was stopped and the phone did not restart it. Do step 5 of the phone setup. Opening the companion repairs the connection by itself, and a watchdog job does the same about every 15 minutes (less often while the phone is in deep sleep).
 - The watch says "Phone is locked, Sends when you unlock it". Claude Duet does not take a reply from its notification while the phone is locked: it answers "Couldn't send while your device was locked. Unlock, then send again." So the companion does not try. It keeps the message, shows "Sends when phone unlocks" under it in the conversation, and sends it at the next unlock. To send with the screen off, the phone has to count as unlocked, for example with Android's Extend Unlock and the watch as a trusted device (not tried here; it trades away some of the lock's protection).
 - The watch shows "Not sent, Phone couldn't deliver it" a moment after "Waiting for Duet". Duet took the reply and then posted its own "Couldn't send your response" notice, which the companion reads as a failed send. Seen with the phone locked when Duet's notification was no longer shown. Send again.
-- An answer never reaches the watch although Duet shows it. Duet posts no notification while its own screen is open, and notifications are the only way the companion sees answers. Leave Duet in the background.
+- An answer never reaches the watch although Duet shows it. Duet posts no notification while its own screen is open, and notifications are otherwise the only way the companion sees answers. Either leave Duet in the background or turn on step 6 of the phone setup.
 - The first send after a phone restart ends as "Finish on phone". The reply action comes from a Duet notification and does not survive a restart. It works again as soon as Duet posts its next notification.
 - "Open on phone" and "Finish on phone" go through Wear OS's remote activity API to a small relay screen in the companion app, so the watch and phone must be connected.
 - Sends end as "Finish on phone". Duet's notifications have no reply action, so the phone cannot send for you. The watch opens the hand-off on the phone by itself, and tapping the status in the conversation opens it again; it needs one tap in Duet.
@@ -163,6 +164,7 @@ Run on a Galaxy Watch7 (Wear OS 6) and a Redmagic 10 Pro (Android 15):
 
 ## Not verified yet
 
+- The screen sync against the real Claude Duet screen. How lines are merged into the thread is unit tested; the rules that find the messages on the screen were written before Duet's layout had been looked at.
 - A held message going out at the unlock, on the real phone. Holding it was checked there (status HELD, nothing passed to Duet); the unlock half only in unit tests.
 - Whether Duet still takes a reply through an action whose notification has gone, with the phone unlocked.
 - The listener repair freeing a listener that the Redmagic has stopped binding, in its current form (it changes the component setting between enabled and default and never disables it). On the phone it was only run against a healthy listener: the notification service reacted each time and access was kept.

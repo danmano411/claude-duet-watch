@@ -50,20 +50,10 @@ class DuetNotificationListener : NotificationListenerService() {
         sendHeld() // this process may have started after the unlock
     }
 
+    // Also called by the framework when the service is destroyed, so it can run twice.
     override fun onListenerDisconnected() {
-        Log.i(TAG, "listener disconnected")
-        drop()
-    }
-
-    // The system can also destroy the service without the disconnect callback (seen when the
-    // component is stopped), so both ends clear the same things.
-    override fun onDestroy() {
-        drop()
-        super.onDestroy()
-    }
-
-    private fun drop() {
         if (instance !== this) return
+        Log.i(TAG, "listener disconnected")
         instance = null
         connected.value = false
         Wearable.getMessageClient(this).removeListener(onWatchMessage)
@@ -72,7 +62,7 @@ class DuetNotificationListener : NotificationListenerService() {
         launchUpdate { it.copy(listenerEnabled = false, canReply = false) }
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
+    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn, fresh = true)
 
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
         if (sbn.packageName == Settings(this).duetPackage) Log.i(TAG, "duet notification removed, reason=$reason")
@@ -83,11 +73,12 @@ class DuetNotificationListener : NotificationListenerService() {
         val pkg = Settings(this).duetPackage
         ReplyCache.clear()
         val active = if (pkg == null) emptyList() else activeNotifications.filter { it.packageName == pkg }
-        active.forEach(::handle)
+        active.forEach { handle(it, fresh = false) }
         launchUpdate { it.copy(listenerEnabled = true, duetPackageSet = pkg != null, canReply = ReplyCache.has(pkg)) }
     }
 
-    private fun handle(sbn: StatusBarNotification) {
+    /** [fresh]: posted just now, as opposed to found in the shade when the listener connected. */
+    private fun handle(sbn: StatusBarNotification, fresh: Boolean) {
         val pkg = Settings(this).duetPackage
         // Package check first: nothing else about the notification is read before it passes.
         if (pkg == null || sbn.packageName != pkg) {
@@ -96,8 +87,11 @@ class DuetNotificationListener : NotificationListenerService() {
         }
         // Duet's own notice that it could not send a reply we passed to it. Not a message from Claude.
         if (sbn.tag?.startsWith(SEND_FAILED_TAG) == true) {
-            Log.w(TAG, "duet reported a reply as not sent")
-            launchUpdate { it.withLastSendFailed() }
+            // An old notice left in the shade says nothing about a later send, so only a fresh one counts.
+            if (fresh) {
+                Log.w(TAG, "duet reported a reply as not sent")
+                launchUpdate { it.withSendFailed(noticeTime = sbn.postTime) }
+            }
             return
         }
         val parsed = NotificationParser.parse(sbn)
@@ -127,6 +121,7 @@ class DuetNotificationListener : NotificationListenerService() {
 
         /** The chosen Duet app changed: forget the old app's reply action and messages, then re-read the shade. */
         fun packageChanged(context: Context) {
+            DuetScreenReader.packageChanged()
             ReplyCache.clear()
             val repo = StateRepository.get(context)
             val pkgSet = Settings(context).duetPackage != null
