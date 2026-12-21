@@ -55,6 +55,46 @@ class StateLogicTest {
         assertEquals(twice, twice.withScreen(listOf(ScreenLine("ok", true), ScreenLine("ok", true)), now = 2L))
     }
 
+    @Test fun oldMessagesSeenWhileScrolledUpNeverBecomeTheNewest() {
+        val thread = PhoneState(messages = listOf(
+            msg("n1", "Latest answer", false, time = 100L),
+            msg("w1", "newest question", true, time = 200L, status = Status.SENT),
+        ))
+        val old = listOf(ScreenLine("a question from last week", true), ScreenLine("An old answer from last week.", false))
+        assertEquals(thread, thread.withScreen(old, atEnd = false, now = 900L))
+        // Old lines above a known one still go in, in front of it.
+        val s = thread.withScreen(old + ScreenLine("Latest answer", false), atEnd = false, now = 900L)
+        assertEquals(listOf("a question from last week", "An old answer from last week.", "Latest answer", "newest question"), s.messages.map { it.text })
+    }
+
+    @Test fun aNewAnswerWithTheWordsOfAnOlderScreenLineIsStillNew() {
+        val read = PhoneState(messages = listOf(msg("w0", "remind me at 5", true, time = 100L, status = Status.SENT)))
+            .withScreen(listOf(ScreenLine("remind me at 5", true), ScreenLine("Done.", false)), now = 150L)
+        val asked = read.withSent(msg("w1", "and a timer", true, time = 200L, status = Status.SENT))
+        val s = asked.withIncoming(listOf(msg("n2", "Done.", false, time = 300L)))
+        assertEquals(listOf("w0", "w1", "n2"), s.messages.map { it.id }.filterNot { it.startsWith("s") })
+        assertEquals("n2", s.messages.last().id)
+        assertEquals(4, s.messages.size)
+    }
+
+    @Test fun anAnswerCaughtHalfWrittenOnScreenBecomesTheWholeOneFromTheNotification() {
+        val read = PhoneState(messages = listOf(msg("w1", "tell me", true, time = 100L, status = Status.SENT)))
+            .withScreen(listOf(ScreenLine("tell me", true), ScreenLine("Here is", false)), now = 150L)
+        val s = read.withIncoming(listOf(msg("n1", "Here is the whole answer.", false, time = 160L)))
+        assertEquals(listOf("w1" to "tell me", "n1" to "Here is the whole answer."), s.messages.map { it.id to it.text })
+    }
+
+    @Test fun aRepeatedNotSentNoticeFailsOneMessageOnly() {
+        val thread = PhoneState(messages = listOf(
+            msg("m1", "first", true, time = 1000L, status = Status.SENT),
+            msg("a1", "answer", false, time = 2000L),
+            msg("m2", "second", true, time = 4000L, status = Status.SENT),
+        ))
+        val once = thread.withSendFailed(noticeTime = 4300L)
+        assertEquals(listOf(Status.SENT, Status.RECEIVED, Status.FAILED), once.messages.map { it.status })
+        assertEquals(once, once.withSendFailed(noticeTime = 4300L))
+    }
+
     @Test fun aRepeatedShortAnswerOnScreenIsNewNotTheOldOne() {
         val thread = PhoneState(messages = listOf(
             msg("n1", "Done.", false, time = 100L),

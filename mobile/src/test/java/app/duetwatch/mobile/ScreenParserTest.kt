@@ -4,11 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScreenParserTest {
-    private fun node(text: String? = null, left: Int = 0, right: Int = 1216, editable: Boolean = false, scrollable: Boolean = false, vararg kids: ScreenNode) =
-        ScreenNode(text, left, right, editable, scrollable, kids.toList())
+    // Lists start at the top of the screen (0); everything else sits below that unless a test says otherwise.
+    private fun node(
+        text: String? = null, left: Int = 0, right: Int = 1216, editable: Boolean = false, scrollable: Boolean = false,
+        vararg kids: ScreenNode, moreBelow: Boolean = false, top: Int = if (scrollable) 0 else 100,
+    ) = ScreenNode(text, left, right, editable, scrollable, kids.toList(), moreBelow, top, bottom = 2200)
 
-    private fun bubble(left: Int, right: Int, vararg texts: ScreenNode) =
-        node(kids = arrayOf(node(kids = arrayOf(node(left = left, right = right, kids = texts)))))
+    private fun bubble(left: Int, right: Int, vararg texts: ScreenNode, top: Int = 100) =
+        node(top = top, kids = arrayOf(node(kids = arrayOf(node(left = left, right = right, kids = texts)))))
 
     private val box = node(editable = true, left = 247, right = 852)
 
@@ -24,12 +27,26 @@ class ScreenParserTest {
         val lines = ScreenParser.parse(node(kids = arrayOf(node("Session title", left = 100, right = 500), list, box)))
         assertEquals(
             listOf(ScreenLine("What time is it?", true), ScreenLine("It is three.\nAnything else?", false), ScreenLine("Thanks a lot", true)),
-            lines,
+            lines.lines,
         )
+        assertEquals(true, lines.atEnd)
+    }
+
+    @Test fun aListThatCanStillScrollDownIsNotAtItsNewestMessage() {
+        val list = node(scrollable = true, moreBelow = true, kids = arrayOf(bubble(52, 600, node("An old answer", left = 98, right = 400))))
+        assertEquals(Screen(listOf(ScreenLine("An old answer", false)), atEnd = false), ScreenParser.parse(node(kids = arrayOf(list, box))))
+    }
+
+    @Test fun aRowCutOffByTheTopEdgeIsSkippedUnlessItIsTheNewest() {
+        val cut = bubble(52, 600, node("the end of a long answer", left = 98, right = 400), top = 0)
+        val whole = bubble(700, 1184, node("thanks", left = 746, right = 1119))
+        assertEquals(listOf(ScreenLine("thanks", true)), ScreenParser.parse(node(kids = arrayOf(node(scrollable = true, kids = arrayOf(cut, whole)), box))).lines)
+        // Alone, it is the newest message: an answer taller than the screen.
+        assertEquals(listOf(ScreenLine("the end of a long answer", false)), ScreenParser.parse(node(kids = arrayOf(node(scrollable = true, kids = arrayOf(cut)), box))).lines)
     }
 
     @Test fun aScreenWithoutAMessageBoxIsNotAConversation() {
         val list = node(scrollable = true, kids = arrayOf(bubble(52, 600, node("A session", left = 98, right = 400))))
-        assertEquals(emptyList<ScreenLine>(), ScreenParser.parse(node(kids = arrayOf(list))))
+        assertEquals(emptyList<ScreenLine>(), ScreenParser.parse(node(kids = arrayOf(list))).lines)
     }
 }

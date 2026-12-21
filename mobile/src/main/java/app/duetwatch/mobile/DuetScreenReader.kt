@@ -11,6 +11,9 @@ import kotlinx.coroutines.launch
 /** One message as Duet's conversation screen shows it. */
 data class ScreenLine(val text: String, val fromUser: Boolean)
 
+/** The messages Duet's conversation shows, top to bottom. [atEnd]: the list is scrolled to its newest message. */
+data class Screen(val lines: List<ScreenLine>, val atEnd: Boolean)
+
 /** The part of an accessibility node the parser needs, so the parser can be tested without Android. */
 class ScreenNode(
     val text: String?,
@@ -19,6 +22,9 @@ class ScreenNode(
     val editable: Boolean,
     val scrollable: Boolean,
     val children: List<ScreenNode>,
+    val moreBelow: Boolean = false, // a scrolling node says it can still be scrolled down
+    val top: Int = 0,
+    val bottom: Int = 0,
 )
 
 /**
@@ -28,7 +34,7 @@ class ScreenNode(
  * action: no typing, no taps, no gestures. Message text is never logged.
  */
 class DuetScreenReader : AccessibilityService() {
-    private var last: List<ScreenLine> = emptyList()
+    private var last: Screen? = null
 
     override fun onServiceConnected() {
         Log.i(TAG, "screen reader connected")
@@ -52,12 +58,12 @@ class DuetScreenReader : AccessibilityService() {
         val pkg = Settings(this).duetPackage ?: return
         val root = rootInActiveWindow ?: return
         if (root.packageName != pkg) return
-        val lines = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)))
-        if (lines.isEmpty() || lines == last) return
-        last = lines
-        Log.i(TAG, "duet screen: ${lines.size} messages")
+        val screen = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)))
+        if (screen.lines.isEmpty() || screen == last) return
+        last = screen
+        Log.i(TAG, "duet screen: ${screen.lines.size} messages, atEnd=${screen.atEnd}")
         val repo = StateRepository.get(this)
-        StateRepository.scope.launch { repo.update { it.withScreen(lines) } }
+        StateRepository.scope.launch { repo.update { it.withScreen(screen.lines, screen.atEnd) } }
     }
 
     override fun onInterrupt() = Unit
@@ -80,7 +86,9 @@ class DuetScreenReader : AccessibilityService() {
             if (budget.left-- <= 0) break
             getChild(i)?.let { kids += it.toScreenNode(budget) }
         }
-        return ScreenNode(text?.toString(), r.left, r.right, isEditable, isScrollable, kids)
+        // Reading which scroll actions a node offers is not performing one.
+        val moreBelow = AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN in actionList
+        return ScreenNode(text?.toString(), r.left, r.right, isEditable, isScrollable, kids, moreBelow, r.top, r.bottom)
     }
 
     companion object {
