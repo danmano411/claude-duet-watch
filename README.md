@@ -94,7 +94,9 @@ Open Duet Watch on the phone. The checklist shows:
 
 1. Notification access: tap Open settings and turn on Duet Watch. If the switch is greyed out: App info, menu, Allow restricted settings.
 2. Duet app: tap Choose and pick the Duet app (it suggests one with "duet" in its name).
-3. Battery: tap Exempt to set the app to unrestricted battery use. On the Redmagic also allow auto-start in system settings.
+3. Battery: tap Exempt to set the app to unrestricted battery use.
+4. Unused app pause: should read Off. If not, tap the button and turn off "Pause app activity if unused".
+5. Auto-start (Redmagic): open Settings, Battery, Apps AI-control, By strategy. Under each of Auto-start, Secondary launch and Background running, set Duet Watch to Allowed. Without this the Redmagic never restarts the companion once its process has been stopped, and notification access stays "On" while nothing is read. With it, a killed companion was back in one second.
 
 Below that, a status block shows whether the watch is connected, when the last Duet message arrived, and whether a reply action is available.
 
@@ -138,19 +140,26 @@ adb -s WATCH_SERIAL shell am start -n app.duetwatch/app.duetwatch.wear.DemoActiv
 ## Troubleshooting
 
 - Duet messages arrive on the phone but their text is empty or missing. Android 15 hides the text of notifications it thinks are sensitive (anything that looks like a login code) from notification listeners. Fix, verified on an Android 15 emulator: `adb -s PHONE_SERIAL shell appops set app.duetwatch RECEIVE_SENSITIVE_NOTIFICATIONS allow`, then turn notification access for Duet Watch off and on again.
-- Nothing arrives after a while. The Redmagic battery manager can kill the companion. Set the app to unrestricted battery use (the Battery row in the checklist) and lock it in the recents screen.
+- Nothing arrives after a while, or Notification access reads "On, not connected". The companion's process was stopped and the phone did not restart it. Do step 5 of the phone setup. Opening the companion repairs the connection by itself, and a watchdog job does the same every 15 minutes.
+- The first send after a phone restart ends as "Finish on phone". The reply action comes from a Duet notification and does not survive a restart. It works again as soon as Duet posts its next notification.
 - "Open on phone" and "Finish on phone" go through Wear OS's remote activity API to a small relay screen in the companion app, so the watch and phone must be connected.
 - Sends end as "Finish on phone". Duet's notifications have no reply action, so the phone cannot send for you. The watch opens the hand-off on the phone by itself, and tapping the status in the conversation opens it again; it needs one tap in Duet.
 - "Phone not connected" on the watch. Check the watch shows as connected in the Galaxy Wearable app, and that both apps are installed from the same signing key.
 
+## Verified on the real devices
+
+Run on a Galaxy Watch7 (Wear OS 6) and a Redmagic 10 Pro (Android 15):
+
+- The watch and phone link, a spoken message reaching Duet through the reply action, and the answer coming back and being read aloud.
+- Double press bound to Duet Watch.
+- After a phone restart the companion and its listener come back without the app being opened.
+- After the companion's process is killed it is restarted in about a second (with step 5 of the phone setup done).
+- After Bluetooth is turned off and on, the link is back within about 10 seconds.
+
 ## Not verified yet
 
-Everything below needs the real watch and phone. Only the pieces that run on an emulator have been run.
-
-- The Data Layer link between the Watch7 and the Redmagic.
-- Speech recognition and spoken answers on the watch.
+- A send while the phone is locked, after the fix that takes watch messages in the listener's process.
+- A send when the Duet app itself is not running.
+- Press and hold as the digital assistant.
 - Open on phone and Finish on phone over the real link.
-- Binding the button (double press and press and hold), and the exact Watch7 and Redmagic menu paths in this README.
-- Duet's real notification format and whether it has a reply action.
-- The tile refreshing from a real phone's state. A populated tile and a refresh from a locally written state item were seen on an emulator.
 - The complication on a real watch face.

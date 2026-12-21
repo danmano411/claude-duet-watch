@@ -10,7 +10,11 @@ import app.duetwatch.shared.Status
 import app.duetwatch.shared.toSendRequest
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class PhoneMessageService : WearableListenerService() {
 
@@ -24,13 +28,24 @@ class PhoneMessageService : WearableListenerService() {
 
     companion object {
         private const val TAG = "DuetService"
+        private const val LISTENER_WAIT_MILLIS = 6000L // longer than ListenerRepair needs
 
-        /** Handles a /duet/send payload; the debug fake calls this directly too. */
-        suspend fun handleSend(context: Context, data: ByteArray) {
+        // One request at a time: the same message arrives here and through the notification
+        // listener's live listener, and sendOnce must see the first copy recorded before the second.
+        private val sendLock = Mutex()
+
+        /** Handles a /duet/send payload; the live listener and the debug fake call this directly too. */
+        suspend fun handleSend(context: Context, data: ByteArray) = sendLock.withLock {
             val req = data.toSendRequest()
             if (req == null) {
                 Log.w(TAG, "send: ignored malformed request")
-                return
+                return@withLock
+            }
+            // A watch message can be what started this process. Give the notification listener a
+            // moment to reconnect and find Duet's reply action before deciding there is none.
+            if (!DuetNotificationListener.connected.value && ListenerRepair.accessGranted(context)) {
+                val ready = withTimeoutOrNull(LISTENER_WAIT_MILLIS) { DuetNotificationListener.connected.first { it } }
+                Log.i(TAG, "send: waited for the listener, connected=${ready != null}")
             }
             val repo = StateRepository.get(context)
             val status = sendOnce(req, repo::current, DuetSender(context)::send) { sent ->
@@ -44,8 +59,8 @@ class PhoneMessageService : WearableListenerService() {
         /**
          * Passes [req] to Duet and records it, unless the stored state already has its id: the
          * watch retries with the same id, and Duet must never get one request twice. Null for a
-         * repeat. Race-free: the service handles one message at a time (onMessageReceived blocks
-         * in runBlocking until this returns), and [record] has updated the stored state by then.
+         * repeat. Race-free: handleSend runs one request at a time, and [record] has updated the
+         * stored state before the next one starts.
          */
         internal suspend fun sendOnce(
             req: SendRequest,

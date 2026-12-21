@@ -6,19 +6,38 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.Protocol
+import com.google.android.gms.wearable.MessageClient
+import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class DuetNotificationListener : NotificationListenerService() {
 
+    // Watch messages are also taken here, in the process the system keeps alive for this listener.
+    // PhoneMessageService alone is not enough: on a locked Redmagic the system received the
+    // message but never started that service, and the message was lost.
+    private val onWatchMessage = MessageClient.OnMessageReceivedListener { event ->
+        if (event.path == Protocol.PATH_SEND) {
+            val context = applicationContext
+            StateRepository.scope.launch { PhoneMessageService.handleSend(context, event.data) }
+        }
+    }
+
     override fun onListenerConnected() {
         Log.i(TAG, "listener connected")
         instance = this
+        Wearable.getMessageClient(this).addListener(onWatchMessage)
+            .addOnFailureListener { Log.w(TAG, "watch message listener not added: ${it.javaClass.simpleName}") }
         catchUp()
+        connected.value = true
     }
 
     override fun onListenerDisconnected() {
         Log.i(TAG, "listener disconnected")
         instance = null
+        connected.value = false
+        Wearable.getMessageClient(this).removeListener(onWatchMessage)
         ReplyCache.clear()
         launchUpdate { it.copy(listenerEnabled = false, canReply = false) }
     }
@@ -55,6 +74,9 @@ class DuetNotificationListener : NotificationListenerService() {
     companion object {
         private const val TAG = "DuetListener"
         @Volatile private var instance: DuetNotificationListener? = null
+
+        /** True once the shade has been read into [ReplyCache] in this process. */
+        val connected = MutableStateFlow(false)
 
         /** The chosen Duet app changed: forget the old app's reply action and messages, then re-read the shade. */
         fun packageChanged(context: Context) {

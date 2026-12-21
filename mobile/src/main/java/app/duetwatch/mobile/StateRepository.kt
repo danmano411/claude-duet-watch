@@ -89,7 +89,11 @@ class StateRepository private constructor(private val context: Context) {
         loaded = true // if reading fails, carry on with what is in memory
         val items = data.getDataItems(PutDataMapRequest.create(Protocol.PATH_STATE).uri).await()
         try {
-            items.firstOrNull()?.let { _state.value = DataMapItem.fromDataItem(it).dataMap.toPhoneState() }
+            // The stored canReply belongs to an earlier process; the reply action only lives in memory.
+            items.firstOrNull()?.let {
+                _state.value = DataMapItem.fromDataItem(it).dataMap.toPhoneState()
+                    .copy(canReply = ReplyCache.has(Settings(context).duetPackage))
+            }
         } finally {
             items.release()
         }
