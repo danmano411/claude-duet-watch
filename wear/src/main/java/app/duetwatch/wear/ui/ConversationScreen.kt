@@ -155,9 +155,9 @@ private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, o
                     .clickable(onClickLabel = "Open on phone", onClick = onFinishOnPhone)
                     .padding(horizontal = STATUS_TOUCH_PADDING, vertical = STATUS_TOUCH_PADDING),
             )
-        } else if (m.fromUser && m.status == Status.FAILED) {
+        } else if (m.fromUser && (m.status == Status.FAILED || m.status == Status.HELD)) {
             Text(
-                "Not sent",
+                if (m.status == Status.HELD) "Sends when phone unlocks" else "Not sent",
                 color = DuetColors.TextSecondary,
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(top = META_GAP),

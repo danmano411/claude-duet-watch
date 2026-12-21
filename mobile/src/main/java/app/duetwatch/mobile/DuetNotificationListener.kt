@@ -1,11 +1,15 @@
 package app.duetwatch.mobile
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import androidx.core.content.ContextCompat
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Protocol
 import com.google.android.gms.wearable.MessageClient
@@ -25,13 +29,25 @@ class DuetNotificationListener : NotificationListenerService() {
         }
     }
 
+    // Messages kept while the phone was locked go out as soon as it is unlocked.
+    private val onUnlock = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = sendHeld()
+    }
+
+    private fun sendHeld() {
+        val context = applicationContext
+        StateRepository.scope.launch { PhoneMessageService.flushHeld(context) }
+    }
+
     override fun onListenerConnected() {
         Log.i(TAG, "listener connected")
         instance = this
         Wearable.getMessageClient(this).addListener(onWatchMessage)
             .addOnFailureListener { Log.w(TAG, "watch message listener not added: ${it.javaClass.simpleName}") }
+        ContextCompat.registerReceiver(this, onUnlock, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
         catchUp()
         connected.value = true
+        sendHeld() // this process may have started after the unlock
     }
 
     override fun onListenerDisconnected() {
@@ -51,6 +67,7 @@ class DuetNotificationListener : NotificationListenerService() {
         instance = null
         connected.value = false
         Wearable.getMessageClient(this).removeListener(onWatchMessage)
+        unregisterReceiver(onUnlock)
         ReplyCache.clear()
         launchUpdate { it.copy(listenerEnabled = false, canReply = false) }
     }
@@ -85,8 +102,10 @@ class DuetNotificationListener : NotificationListenerService() {
         }
         val parsed = NotificationParser.parse(sbn)
         parsed.replyAction?.let { ReplyCache.set(pkg, it) }
-        Log.i(TAG, "duet notification: ${parsed.messages.size} messages, reply=${ReplyCache.has(pkg)}")
-        launchUpdate { it.withIncoming(parsed.messages).copy(canReply = ReplyCache.has(pkg)) }
+        // Duet writes its refusal of a locked reply into the thread as if the user had said it.
+        val messages = parsed.messages.filterNot { it.fromUser && LOCKED_NOTICE in it.text }
+        Log.i(TAG, "duet notification: ${messages.size} messages, reply=${ReplyCache.has(pkg)}")
+        launchUpdate { it.withIncoming(messages).copy(canReply = ReplyCache.has(pkg)) }
     }
 
     private fun launchUpdate(transform: (PhoneState) -> PhoneState) {
@@ -99,6 +118,8 @@ class DuetNotificationListener : NotificationListenerService() {
         // ponytail: tag prefix read off Claude Duet's "Couldn't send your response" notification
         // (December 2026). If Duet renames it, the notice shows up as a message again.
         private const val SEND_FAILED_TAG = "answer_not_sent"
+        // ponytail: same ceiling, the wording of Duet's "Couldn't send while your device was locked." line.
+        private const val LOCKED_NOTICE = "send while your device was locked"
         @Volatile private var instance: DuetNotificationListener? = null
 
         /** True once the shade has been read into [ReplyCache] in this process. */

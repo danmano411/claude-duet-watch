@@ -269,6 +269,16 @@ class DuetViewModelTest {
         assertEquals(UiState.Waiting("hello"), vm.state.value)
     }
 
+    @Test fun lockedPhoneKeepsTheMessageAndTheWatchSaysSoWithoutResending() = runTest {
+        echo = Status.HELD
+        val vm = vm()
+        say(vm, "hello")
+        assertEquals(UiState.PhoneLocked, vm.state.value)
+        assertFalse(vm.state.value.keepsScreenOn)
+        assertEquals(listOf("id0"), sent.map { it.id })
+        assertTrue(finished.isEmpty())
+    }
+
     @Test fun messageDuetTurnsDownWhileWaitingShowsSendFailedAndRetryUsesANewId() = runTest {
         val vm = vm()
         say(vm, "hello")
@@ -409,7 +419,7 @@ class DuetViewModelTest {
         val on = listOf(UiState.Listening(), UiState.Sending("a"), UiState.Waiting("a"))
         val off = listOf(
             UiState.Idle, UiState.Waiting("a", late = true), UiState.Answer("a"), UiState.PhoneNotConnected,
-            UiState.SetupNeeded, UiState.SendFailed, UiState.NotConfirmed, UiState.NeedsPhone, UiState.NoSpeech,
+            UiState.SetupNeeded, UiState.SendFailed, UiState.NotConfirmed, UiState.NeedsPhone, UiState.PhoneLocked, UiState.NoSpeech,
             UiState.NoInput,
         )
         assertTrue(on.all { it.keepsScreenOn })

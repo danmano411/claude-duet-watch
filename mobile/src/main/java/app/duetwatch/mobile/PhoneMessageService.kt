@@ -7,6 +7,7 @@ import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Protocol
 import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
+import app.duetwatch.shared.appended
 import app.duetwatch.shared.toSendRequest
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
@@ -54,6 +55,18 @@ class PhoneMessageService : WearableListenerService() {
             // A repeat means the watch never saw the record; write it again in case that write failed.
             if (status == null) repo.update { it }
             Log.i(TAG, if (status == null) "send: repeated id, not sent again" else "send: result $status")
+        }
+
+        /** Sends what was kept while the phone was locked, oldest first. Stops if it is still locked. */
+        suspend fun flushHeld(context: Context) = sendLock.withLock {
+            val repo = StateRepository.get(context)
+            val sender = DuetSender(context)
+            for (m in repo.current().messages.filter { it.fromUser && it.status == Status.HELD }) {
+                val status = sender.send(m.text)
+                if (status == Status.HELD) return@withLock
+                repo.update { it.copy(messages = it.messages.appended(m.copy(status = status))) }
+                Log.i(TAG, "held message: result $status")
+            }
         }
 
         /**

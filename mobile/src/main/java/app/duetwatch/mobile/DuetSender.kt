@@ -1,6 +1,7 @@
 package app.duetwatch.mobile
 
 import android.app.ActivityOptions
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.RemoteInput
@@ -31,6 +32,9 @@ class DuetSender(private val context: Context) {
     suspend fun send(text: String): Status {
         val pkg = Settings(context).duetPackage ?: return Status.FAILED
         ReplyCache.actionFor(pkg)?.let { action ->
+            // Claude Duet turns a reply down while the phone is locked ("Couldn't send while your
+            // device was locked"), so it is not even tried: the caller keeps it until the unlock.
+            if (context.getSystemService(KeyguardManager::class.java).isDeviceLocked) return Status.HELD
             try {
                 reply(action, text)
                 return Status.SENT

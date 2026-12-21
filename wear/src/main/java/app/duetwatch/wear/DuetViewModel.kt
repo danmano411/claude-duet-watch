@@ -48,6 +48,9 @@ sealed interface UiState {
     /** The message went out, or may have, but the phone never confirmed it. Retry reuses its id. */
     data object NotConfirmed : UiState
     data object NeedsPhone : UiState
+
+    /** The phone is locked and Duet takes nothing then; the phone sends the message when it is unlocked. */
+    data object PhoneLocked : UiState
     data object NoSpeech : UiState
 
     /** Neither the recognizer nor the system input is available. */
@@ -186,6 +189,7 @@ class DuetViewModel(
         when (mine.status) {
             Status.FAILED -> return fail(UiState.SendFailed, again)
             Status.NEEDS_PHONE -> return handOff(req.id)
+            Status.HELD -> { _state.value = UiState.PhoneLocked; return }
             Status.SENT, Status.RECEIVED -> _state.value = UiState.Waiting(ask.text)
         }
 
