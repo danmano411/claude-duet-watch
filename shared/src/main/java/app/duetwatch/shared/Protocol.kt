@@ -1,0 +1,100 @@
+package app.duetwatch.shared
+
+import com.google.android.gms.wearable.DataMap
+
+object Protocol {
+    const val CAPABILITY_PHONE = "duet_phone" // advertised by mobile in res/values/wear.xml
+    const val PATH_OPEN = "/duet/open"        // watch -> phone message, empty payload
+    const val PATH_SEND = "/duet/send"        // watch -> phone message, payload = SendRequest.toBytes()
+    const val PATH_STATE = "/duet/state"      // phone -> watch DataItem holding PhoneState
+    const val MAX_MESSAGES = 20
+    const val MAX_TEXT_BYTES = 4000           // UTF-8, so 20 messages stay under the 100 KB DataItem limit
+}
+
+private const val MESSAGES = "messages"
+private const val LISTENER = "listenerEnabled"
+private const val PACKAGE_SET = "duetPackageSet"
+private const val CAN_REPLY = "canReply"
+private const val ID = "id"
+private const val TEXT = "text"
+private const val FROM_USER = "fromUser"
+private const val TIME = "time"
+private const val STATUS = "status"
+
+fun PhoneState.toDataMap(): DataMap = DataMap().apply {
+    putDataMapArrayList(MESSAGES, ArrayList(messages.map { m ->
+        DataMap().apply {
+            putString(ID, m.id)
+            putString(TEXT, m.text)
+            putBoolean(FROM_USER, m.fromUser)
+            putLong(TIME, m.timeMillis)
+            putString(STATUS, m.status.name)
+        }
+    }))
+    putBoolean(LISTENER, listenerEnabled)
+    putBoolean(PACKAGE_SET, duetPackageSet)
+    putBoolean(CAN_REPLY, canReply)
+}
+
+fun DataMap.toPhoneState(): PhoneState = PhoneState(
+    messages = getDataMapArrayList(MESSAGES).orEmpty().map { m ->
+        ChatMessage(
+            id = m.getString(ID).orEmpty(),
+            text = m.getString(TEXT).orEmpty(),
+            fromUser = m.getBoolean(FROM_USER),
+            timeMillis = m.getLong(TIME),
+            status = Status.entries.firstOrNull { it.name == m.getString(STATUS) } ?: Status.RECEIVED,
+        )
+    },
+    listenerEnabled = getBoolean(LISTENER),
+    duetPackageSet = getBoolean(PACKAGE_SET),
+    canReply = getBoolean(CAN_REPLY),
+)
+
+fun SendRequest.toBytes(): ByteArray = DataMap().apply {
+    putString(ID, id)
+    putString(TEXT, text)
+}.toByteArray()
+
+/** Null on malformed input. */
+fun ByteArray.toSendRequest(): SendRequest? = try {
+    val m = DataMap.fromByteArray(this)
+    val id = m.getString(ID)
+    val text = m.getString(TEXT)
+    if (id.isNullOrBlank() || text.isNullOrBlank()) null else SendRequest(id, text)
+} catch (e: RuntimeException) {
+    null
+}
+
+/**
+ * Dedup by id (existing entry is replaced in place), truncate text to MAX_TEXT_BYTES of UTF-8
+ * (ending in an ellipsis), keep the newest MAX_MESSAGES.
+ */
+fun List<ChatMessage>.appended(msg: ChatMessage): List<ChatMessage> {
+    val m = msg.copy(text = msg.text.truncatedUtf8(Protocol.MAX_TEXT_BYTES))
+    val i = indexOfFirst { it.id == m.id }
+    val out = if (i >= 0) toMutableList().also { it[i] = m } else this + m
+    return out.takeLast(Protocol.MAX_MESSAGES)
+}
+
+/** Cuts on a code point boundary so an emoji is never split. */
+private fun String.truncatedUtf8(maxBytes: Int): String {
+    if (toByteArray().size <= maxBytes) return this
+    val out = StringBuilder()
+    var bytes = 3 // the ellipsis
+    var i = 0
+    while (i < length) {
+        val cp = codePointAt(i)
+        val n = when {
+            cp < 0x80 -> 1
+            cp < 0x800 -> 2
+            cp < 0x10000 -> 3
+            else -> 4
+        }
+        if (bytes + n > maxBytes) break
+        out.appendCodePoint(cp)
+        bytes += n
+        i += Character.charCount(cp)
+    }
+    return out.append('…').toString()
+}
