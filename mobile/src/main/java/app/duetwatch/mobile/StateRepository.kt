@@ -40,12 +40,16 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
 }
 
 /**
- * A message sent from the watch. Duet may echo it before we get here, so drop an echo
- * (same text, from the user, not from the watch) that arrived since [sinceMillis].
+ * A message sent from the watch. Duet may echo it before we get here, so drop an echo (same
+ * text, from the user, read from Duet's notification) stamped within 2 minutes of the send,
+ * the same rule as [withIncoming].
  */
-fun PhoneState.withSent(sent: ChatMessage, sinceMillis: Long): PhoneState =
+fun PhoneState.withSent(sent: ChatMessage): PhoneState =
     copy(messages = messages
-        .filterNot { it.fromUser && it.id != sent.id && it.text == sent.text && it.timeMillis >= sinceMillis }
+        .filterNot {
+            it.fromUser && it.status == Status.RECEIVED && it.id != sent.id && it.text == sent.text &&
+                abs(it.timeMillis - sent.timeMillis) <= ECHO_WINDOW_MILLIS
+        }
         .appended(sent))
 
 class StateRepository private constructor(private val context: Context) {

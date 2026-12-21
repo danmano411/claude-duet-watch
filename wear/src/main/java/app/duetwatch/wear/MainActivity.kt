@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) onLaunch(intent)
         setContent {
             DuetTheme {
-                DuetApp(vm, speaker, link, request, openKeyboard = ::openKeyboard, listen = ::listen)
+                DuetApp(vm, speaker, link, request, listen = ::listen, endListening = ::endListening)
             }
         }
     }
@@ -125,9 +125,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        voice.release()
+        endListening()
         speaker.stop()
-        vm.onStop()
+    }
+
+    /** Releases the recognizer, so nothing heard so far is sent. */
+    private fun endListening() {
+        voice.release()
+        vm.cancelListening()
     }
 
     override fun onDestroy() {
@@ -144,7 +149,7 @@ class MainActivity : ComponentActivity() {
         if (granted) vm.listen() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
 
-    private fun openKeyboard() {
+    private fun openKeyboard(): Boolean {
         val input = RemoteInput.Builder(INPUT_KEY)
             .setLabel("Ask Duet")
             .wearableExtender {
@@ -154,10 +159,12 @@ class MainActivity : ComponentActivity() {
             .build()
         val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
         RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(input))
-        try {
+        return try {
             keyboard.launch(intent)
+            true
         } catch (e: ActivityNotFoundException) {
             Log.w(TAG, "no system text input")
+            false
         }
     }
 }
@@ -168,8 +175,8 @@ private fun DuetApp(
     speaker: Speaker,
     link: PhoneLink,
     launch: Launch,
-    openKeyboard: () -> Unit,
     listen: () -> Unit,
+    endListening: () -> Unit,
 ) {
     val nav = rememberSwipeDismissableNavController()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -185,13 +192,16 @@ private fun DuetApp(
             composable(ROUTE_VOICE) {
                 LifecycleStartEffect(vm) {
                     vm.voiceScreenShowing = true
-                    onStopOrDispose { vm.voiceScreenShowing = false }
+                    onStopOrDispose {
+                        vm.voiceScreenShowing = false
+                        endListening() // Messages tapped or swiped away: a half-heard question is dropped
+                    }
                 }
                 VoiceScreen(
                     state = state,
                     muted = speaker.muted,
                     onEdgeButton = vm::onEdgeButton,
-                    onKeyboard = openKeyboard,
+                    onKeyboard = vm::type,
                     onConversation = { nav.show(ROUTE_CONVERSATION) },
                     onToggleMute = { speaker.muted = !speaker.muted },
                     onOpenPhone = { onPhone(link::open) },
@@ -205,7 +215,7 @@ private fun DuetApp(
                         nav.show(ROUTE_VOICE)
                         listen()
                     },
-                    onKeyboard = openKeyboard,
+                    onKeyboard = vm::type,
                     onOpenPhone = { onPhone(link::open) },
                     onFinishOnPhone = { id -> onPhone { link.finishOnPhone(id) } },
                 )

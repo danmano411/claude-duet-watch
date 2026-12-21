@@ -2,8 +2,11 @@ package app.duetwatch.mobile
 
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StateLogicTest {
@@ -24,14 +27,38 @@ class StateLogicTest {
 
     @Test fun echoThatArrivesBeforeSendResultIsReplaced() {
         val s = PhoneState().withIncoming(listOf(msg("echo", "hello", true, time = 100L)))
-            .withSent(msg("w1", "hello", true, time = 90L, status = Status.SENT), sinceMillis = 90L)
+            .withSent(msg("w1", "hello", true, time = 90L, status = Status.SENT))
+        assertEquals(listOf("w1"), s.messages.map { it.id })
+    }
+
+    @Test fun echoStampedJustBeforeTheSendIsStillReplaced() {
+        // Duet's clock (or its message time) can run a little behind the phone's send time.
+        val s = PhoneState().withIncoming(listOf(msg("echo", "hello", true, time = 95_000L)))
+            .withSent(msg("w1", "hello", true, time = 100_000L, status = Status.SENT))
         assertEquals(listOf("w1"), s.messages.map { it.id })
     }
 
     @Test fun olderSameTextUserMessageIsKept() {
         val s = PhoneState(messages = listOf(msg("old", "hello", true, time = 10L)))
-            .withSent(msg("w1", "hello", true, time = 90L, status = Status.SENT), sinceMillis = 90L)
+            .withSent(msg("w1", "hello", true, time = 3 * 60_000L, status = Status.SENT))
         assertEquals(listOf("old", "w1"), s.messages.map { it.id })
+    }
+
+    @Test fun earlierWatchSendWithTheSameTextIsNotAnEcho() {
+        val s = PhoneState(messages = listOf(msg("w1", "yes", true, time = 1_000L, status = Status.SENT)))
+            .withSent(msg("w2", "yes", true, time = 30_000L, status = Status.SENT))
+        assertEquals(listOf("w1", "w2"), s.messages.map { it.id })
+    }
+
+    @Test fun aRepeatedRequestIdReachesDuetOnlyOnce() = runBlocking {
+        var state = PhoneState()
+        val toDuet = mutableListOf<String>()
+        val req = SendRequest("id0", "send the contract to Sam")
+        suspend fun handle() = PhoneMessageService.sendOnce(req, { state }, { toDuet += it; Status.SENT }) { state = state.withSent(it) }
+        assertEquals(Status.SENT, handle())
+        assertNull(handle()) // the watch retried with the same id
+        assertEquals(listOf("send the contract to Sam"), toDuet)
+        assertEquals(listOf("id0"), state.messages.map { it.id })
     }
 
     @Test fun duetMessageWithSameTextAsSentIsNotAnEcho() {
