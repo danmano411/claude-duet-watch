@@ -48,6 +48,9 @@ class PhoneMessageService : WearableListenerService() {
                 val ready = withTimeoutOrNull(LISTENER_WAIT_MILLIS) { DuetNotificationListener.connected.first { it } }
                 Log.i(TAG, "send: waited for the listener, connected=${ready != null}")
             }
+            // Anything still held goes first, so messages reach Duet in the order they were spoken.
+            // This also covers an unlock that was never announced to this app.
+            flushHeldLocked(context)
             val repo = StateRepository.get(context)
             val status = sendOnce(req, repo::current, DuetSender(context)::send) { sent ->
                 repo.update { it.withSent(sent).copy(canReply = ReplyCache.has(Settings(context).duetPackage)) }
@@ -58,13 +61,17 @@ class PhoneMessageService : WearableListenerService() {
         }
 
         /** Sends what was kept while the phone was locked, oldest first. Stops if it is still locked. */
-        suspend fun flushHeld(context: Context) = sendLock.withLock {
+        suspend fun flushHeld(context: Context) = sendLock.withLock { flushHeldLocked(context) }
+
+        private suspend fun flushHeldLocked(context: Context) {
             val repo = StateRepository.get(context)
             val sender = DuetSender(context)
             for (m in repo.current().messages.filter { it.fromUser && it.status == Status.HELD }) {
+                val started = System.currentTimeMillis()
                 val status = sender.send(m.text)
-                if (status == Status.HELD) return@withLock
-                repo.update { it.copy(messages = it.messages.appended(m.copy(status = status))) }
+                if (status == Status.HELD) return
+                // Stamped with when it really went out, so Duet's echo of it is recognised as the same message.
+                repo.update { it.copy(messages = it.messages.appended(m.copy(status = status, timeMillis = started))) }
                 Log.i(TAG, "held message: result $status")
             }
         }

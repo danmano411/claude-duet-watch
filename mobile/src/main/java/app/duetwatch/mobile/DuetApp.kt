@@ -40,7 +40,12 @@ class Watchdog : JobService() {
         Log.i(TAG, "watchdog ran")
         // Stays a running job until the repair is done, so the process is not frozen halfway.
         StateRepository.scope.launch {
-            try { ListenerRepair.run(applicationContext) } finally { jobFinished(params, false) }
+            try {
+                ListenerRepair.run(applicationContext)
+                PhoneMessageService.flushHeld(applicationContext) // in case the unlock was missed
+            } finally {
+                jobFinished(params, false)
+            }
         }
         return true
     }

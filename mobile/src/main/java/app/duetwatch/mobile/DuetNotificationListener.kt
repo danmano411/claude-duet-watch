@@ -44,7 +44,9 @@ class DuetNotificationListener : NotificationListenerService() {
         instance = this
         Wearable.getMessageClient(this).addListener(onWatchMessage)
             .addOnFailureListener { Log.w(TAG, "watch message listener not added: ${it.javaClass.simpleName}") }
-        ContextCompat.registerReceiver(this, onUnlock, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Exported on purpose: the unlock broadcast comes from the system UI's own uid, which a
+        // non-exported receiver never hears (seen on a Redmagic). Only the system may send this action.
+        ContextCompat.registerReceiver(this, onUnlock, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_EXPORTED)
         catchUp()
         connected.value = true
         sendHeld() // this process may have started after the unlock
