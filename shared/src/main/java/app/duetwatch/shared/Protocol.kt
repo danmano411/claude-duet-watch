@@ -8,7 +8,7 @@ object Protocol {
     const val PATH_SEND = "/duet/send"        // watch -> phone message, payload = SendRequest.toBytes()
     const val PATH_STATE = "/duet/state"      // phone -> watch DataItem holding PhoneState
     const val MAX_MESSAGES = 20
-    const val MAX_TEXT_CHARS = 4000
+    const val MAX_TEXT_BYTES = 4000           // UTF-8, so 20 messages stay under the 100 KB DataItem limit
 }
 
 private const val MESSAGES = "messages"
@@ -61,20 +61,40 @@ fun ByteArray.toSendRequest(): SendRequest? = try {
     val m = DataMap.fromByteArray(this)
     val id = m.getString(ID)
     val text = m.getString(TEXT)
-    if (id == null || text == null) null else SendRequest(id, text)
+    if (id.isNullOrBlank() || text.isNullOrBlank()) null else SendRequest(id, text)
 } catch (e: RuntimeException) {
     null
 }
 
 /**
- * Dedup by id (existing entry is replaced in place), truncate text to MAX_TEXT_CHARS
+ * Dedup by id (existing entry is replaced in place), truncate text to MAX_TEXT_BYTES of UTF-8
  * (ending in an ellipsis), keep the newest MAX_MESSAGES.
  */
 fun List<ChatMessage>.appended(msg: ChatMessage): List<ChatMessage> {
-    val m = if (msg.text.length > Protocol.MAX_TEXT_CHARS) {
-        msg.copy(text = msg.text.take(Protocol.MAX_TEXT_CHARS - 1) + "…")
-    } else msg
+    val m = msg.copy(text = msg.text.truncatedUtf8(Protocol.MAX_TEXT_BYTES))
     val i = indexOfFirst { it.id == m.id }
     val out = if (i >= 0) toMutableList().also { it[i] = m } else this + m
     return out.takeLast(Protocol.MAX_MESSAGES)
+}
+
+/** Cuts on a code point boundary so an emoji is never split. */
+private fun String.truncatedUtf8(maxBytes: Int): String {
+    if (toByteArray().size <= maxBytes) return this
+    val out = StringBuilder()
+    var bytes = 3 // the ellipsis
+    var i = 0
+    while (i < length) {
+        val cp = codePointAt(i)
+        val n = when {
+            cp < 0x80 -> 1
+            cp < 0x800 -> 2
+            cp < 0x10000 -> 3
+            else -> 4
+        }
+        if (bytes + n > maxBytes) break
+        out.appendCodePoint(cp)
+        bytes += n
+        i += Character.charCount(cp)
+    }
+    return out.append('…').toString()
 }

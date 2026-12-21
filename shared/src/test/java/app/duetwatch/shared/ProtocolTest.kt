@@ -32,12 +32,19 @@ class ProtocolTest {
 
     @Test fun appendedTruncatesLongTextWithEllipsis() {
         val out = emptyList<ChatMessage>().appended(msg("a", "x".repeat(5000)))
-        assertEquals(Protocol.MAX_TEXT_CHARS, out[0].text.length)
+        assertEquals(Protocol.MAX_TEXT_BYTES, out[0].text.toByteArray().size)
         assertEquals('…', out[0].text.last())
     }
 
+    @Test fun appendedTruncatesByUtf8BytesWithoutSplittingEmoji() {
+        val text = emptyList<ChatMessage>().appended(msg("a", "x" + "😀".repeat(2000)))[0].text
+        assertEquals(true, text.toByteArray().size <= Protocol.MAX_TEXT_BYTES)
+        assertEquals(text, String(text.toByteArray())) // a split surrogate pair would not survive UTF-8
+        assertEquals("😀…", text.takeLast(3))
+    }
+
     @Test fun appendedLeavesTextAtLimitAlone() {
-        val text = "x".repeat(Protocol.MAX_TEXT_CHARS)
+        val text = "x".repeat(Protocol.MAX_TEXT_BYTES)
         assertEquals(text, emptyList<ChatMessage>().appended(msg("a", text))[0].text)
     }
 
@@ -73,8 +80,21 @@ class ProtocolTest {
         assertNotNull(SendRequest("a", "b").toBytes().toSendRequest())
     }
 
+    @Test fun blankIdOrTextGivesNull() {
+        assertNull(SendRequest("", "hi").toBytes().toSendRequest())
+        assertNull(SendRequest("id", "  \n").toBytes().toSendRequest())
+    }
+
+    @Test fun unknownStatusFallsBackToReceived() {
+        val map = PhoneState(messages = listOf(msg("a"))).toDataMap()
+        map.getDataMapArrayList("messages")!![0].putString("status", "SOMETHING_NEW")
+        assertEquals(Status.RECEIVED, map.toPhoneState().messages[0].status)
+    }
+
     @Test fun twentyMaxLengthMessagesStayUnder100KB() {
-        val msgs = (1..20).fold(emptyList<ChatMessage>()) { l, i -> l.appended(msg("m$i", "x".repeat(6000))) }
-        assertEquals(true, PhoneState(messages = msgs).toDataMap().toByteArray().size < 100_000)
+        for (ch in listOf("x", "é", "漢", "😀")) {
+            val msgs = (1..20).fold(emptyList<ChatMessage>()) { l, i -> l.appended(msg("m$i", ch.repeat(6000))) }
+            assertEquals(ch, true, PhoneState(messages = msgs).toDataMap().toByteArray().size < 100_000)
+        }
     }
 }

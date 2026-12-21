@@ -5,6 +5,10 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Duet Watch"
         android:supportsRtl="true">
+        <!-- Needs the phone companion for everything it does. -->
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
