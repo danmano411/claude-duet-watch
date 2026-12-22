@@ -1,4 +1,6 @@
-# Duet Watch
+<h1 align="center">Duet Watch</h1>
+
+<p align="center"><img src="assets/icon.png" alt="Duet Watch icon: two overlapping orange rings" width="120"></p>
 
 A Wear OS app for a Galaxy Watch7 plus an Android companion app that lets you talk to Claude Duet from your wrist: press a button, speak, and read (or hear) the answer. Unofficial, and not affiliated with Anthropic, Google or Samsung.
 
@@ -8,8 +10,29 @@ A Wear OS app for a Galaxy Watch7 plus an Android companion app that lets you ta
 - The phone app reads Duet's notifications (only the Duet app you choose) and publishes the last 20 messages to the watch.
 - A message you speak on the watch goes to the phone, which sends it through the reply action of Duet's notification.
 - There is no Duet API and no login. Messages come from Duet's notifications; an optional, read-only accessibility service can also read Duet's open conversation (step 6 of the phone setup). Nothing ever types or taps in Duet.
+- The phone app uses the network for one thing: looking for a newer release of this project and downloading it. The watch app has no network access at all.
 
 Modules: `shared` (protocol and model), `mobile` (phone companion), `wear` (watch app, tile and complication).
+
+## Install
+
+Download `duet-watch-phone-x.y.z.apk` and `duet-watch-watch-x.y.z.apk` from the [Releases page](https://github.com/danmano411/claude-duet-watch/releases). Both go on with `adb` (see [Two devices, one computer](#two-devices-one-computer) for the serials and [Install on the watch](#install-on-the-watch) for connecting the watch):
+
+```bash
+adb -s PHONE_SERIAL install -r duet-watch-phone-x.y.z.apk
+adb -s WATCH_SERIAL install -r duet-watch-watch-x.y.z.apk
+adb -s WATCH_SERIAL shell appops set app.duetwatch REQUEST_INSTALL_PACKAGES allow
+```
+
+The last line allows the watch app to install its own updates. Then do the [Phone setup](#phone-setup) and [bind the button](#bind-the-button).
+
+## Updates
+
+After that first install, both apps follow the newest published release here by themselves.
+
+- The phone app looks a few times a day, and when you tap Check now in its Updates row. It downloads the new phone app and installs it over itself. Android has to allow Duet Watch to install apps, once: the Allow button in the Updates row opens that switch.
+- The phone asks the watch app which version it runs. If a newer one is out, the phone downloads it, sends it over the watch link, and the watch app installs it over itself. The Updates row says which version the watch has, and whether the watch is allowed to install (the `appops` line above).
+- Android only accepts an update signed with the same key as the installed app. Builds from this repository's release workflow share one key; a build of your own has yours, so it never updates from here and the Updates row reports the refused install.
 
 ## Build
 
@@ -48,11 +71,12 @@ The APKs end up in:
 - `mobile/build/outputs/apk/debug/mobile-debug.apk`
 - `wear/build/outputs/apk/debug/wear-debug.apk`
 
-`./gradlew assembleRelease` builds the same two apps without the test-only parts (the fake Duet and the demo screens), as `mobile-release.apk` and `wear-release.apk` under `build/outputs/apk/release`. They are signed with the same debug key as the debug builds, which is fine for your own devices and not meant for handing out. That key is `debug.keystore` in the `.android` folder of your user profile, and three things follow from it:
+`./gradlew assembleRelease` builds the same two apps shrunk and without the test-only parts (the fake Duet and the demo screens), as `mobile-release.apk` and `wear-release.apk` under `build/outputs/apk/release`. Your builds, debug and release, are signed with your own debug key: `debug.keystore` in the `.android` folder of your user profile. Two things follow from it:
 
-- A build from another computer, or from CI, has a different key. It will not install over these, and a phone app and a watch app from different computers will not see each other.
+- A build from another computer has a different key. It will not install over yours or over a published release, and a phone app and a watch app with different keys will not see each other.
 - If the keystore is lost, both apps must be uninstalled before the next build can be installed, and the phone setup redone (turn off Lock from watch first). Keep a copy of it.
-- Its password is the well-known `android`. Anyone who copies the file can build an app that the watch and phone treat as this one.
+
+To publish a version: set `appVersion` in `gradle.properties`, merge, and push a tag `vX.Y.Z`. The Release workflow builds both apps, signs them with the project's key (a repository secret, checked against its fingerprint) and attaches them to a draft release. Installed apps update once the draft is published.
 
 Both apps use `applicationId` `app.duetwatch` and must be signed with the same key, or the Data Layer will not connect them. Debug builds on one machine share `~/.android/debug.keystore`, so this holds as long as you build both there.
 
@@ -184,3 +208,7 @@ Run on a Galaxy Watch7 (Wear OS 6) and a Redmagic 10 Pro (Android 15):
 - Press and hold as the digital assistant.
 - Open on phone and Finish on phone over the real link.
 - The complication on a real watch face.
+
+## License
+
+[MIT](LICENSE)
