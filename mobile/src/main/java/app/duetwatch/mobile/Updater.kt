@@ -121,6 +121,10 @@ object Updater {
         }
     }
 
-    private fun open(url: String): InputStream =
-        (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 30_000 }.inputStream
+    private fun open(url: String): InputStream {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 30_000 }
+        // 404 is also what GitHub says while no release has been published.
+        if (connection.responseCode != 200) throw java.io.IOException("GitHub answered ${connection.responseCode}")
+        return connection.inputStream
+    }
 }
