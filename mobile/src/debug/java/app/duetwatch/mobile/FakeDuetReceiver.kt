@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_SEND --es text "'hi'"
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_FORGET --es contains "'test text'"
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_SHAPE
+ *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.CHECK_UPDATE
  */
 class FakeDuetReceiver : BroadcastReceiver() {
 
@@ -66,6 +67,16 @@ class FakeDuetReceiver : BroadcastReceiver() {
                         val shape = StateRepository.get(context).current().messages
                             .joinToString(" ") { "${if (it.fromUser) "U" else "C"}:${it.status.name.take(4)}:${it.text.length}" }
                         android.util.Log.i("FakeDuet", "thread: $shape")
+                    } finally { pending.finish() }
+                }
+            }
+            ACTION_UPDATE -> {
+                // The same check the watchdog runs a few times a day.
+                val pending = goAsync()
+                StateRepository.scope.launch {
+                    try {
+                        Updater.check(context.applicationContext)
+                        android.util.Log.i("FakeDuet", "update: ${Updater.status.value}")
                     } finally { pending.finish() }
                 }
             }
@@ -116,6 +127,7 @@ class FakeDuetReceiver : BroadcastReceiver() {
         const val ACTION_FORGET = "app.duetwatch.FAKE_FORGET"
         const val ACTION_SHAPE = "app.duetwatch.FAKE_SHAPE"
         const val ACTION_SELECT = "app.duetwatch.SELECT_FAKE"
+        const val ACTION_UPDATE = "app.duetwatch.CHECK_UPDATE"
         const val ACTION_REPLY = "app.duetwatch.FAKE_REPLY"
         const val CHANNEL = "fake_duet"
         const val KEY_REPLY = "reply"

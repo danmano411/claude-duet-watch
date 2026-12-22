@@ -27,6 +27,7 @@ class DuetNotificationListener : NotificationListenerService() {
         when (event.path) {
             Protocol.PATH_SEND -> StateRepository.scope.launch { PhoneMessageService.handleSend(context, event.data) }
             Protocol.PATH_LOCK -> PhoneLock.onWatchAsked(context, event.sourceNodeId) // twice is harmless
+            Protocol.PATH_VERSION -> Updater.onWatchAnswer(event.sourceNodeId, event.data) // twice is harmless
         }
     }
 

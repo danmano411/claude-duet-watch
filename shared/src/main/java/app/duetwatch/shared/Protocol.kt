@@ -8,6 +8,8 @@ object Protocol {
     const val PATH_STATE = "/duet/state"      // phone -> watch DataItem holding PhoneState
     const val PATH_LOCK = "/duet/lock"        // watch -> phone: lock now, and ask for the PIN at the next unlock
     const val PATH_LOCKED = "/duet/locked"    // phone -> watch answer, payload = one byte, 1 = locked
+    const val PATH_VERSION = "/duet/version"  // phone -> watch: empty, a question. watch -> phone: its version, + " blocked" if it may not install
+    const val PATH_APK = "/duet/apk"          // phone -> watch channel carrying a newer watch APK
     // The watch opens these on the phone with RemoteActivityHelper (Android blocks activity
     // starts from a background service). Handled by mobile's TrampolineActivity.
     const val URI_OPEN = "duetwatch://open"

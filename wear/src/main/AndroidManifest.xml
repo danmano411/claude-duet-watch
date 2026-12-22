@@ -66,6 +66,25 @@
                     android:path="/duet/state" />
             </intent-filter>
         </service>
+        <!-- Updates sent by the phone app. -->
+        <service
+            android:name=".UpdateService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:path="/duet/version" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:path="/duet/apk" />
+            </intent-filter>
+        </service>
         <service
             android:name=".complication.ShortcutComplicationService"
             android:exported="true"
