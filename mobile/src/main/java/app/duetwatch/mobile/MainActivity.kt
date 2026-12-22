@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.Update
 import java.text.DateFormat
 import java.util.Date
 
@@ -79,6 +80,8 @@ private fun Checklist() {
     var batteryOk by remember { mutableStateOf(false) }
     var keptWhenUnused by remember { mutableStateOf(false) }
     var canLock by remember { mutableStateOf(false) }
+    var canInstall by remember { mutableStateOf(false) }
+    val updateStatus by Updater.status.collectAsState()
     var watches by remember { mutableIntStateOf(-1) }
     var watchError by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
@@ -89,6 +92,7 @@ private fun Checklist() {
         keptWhenUnused = context.packageManager.isAutoRevokeWhitelisted
         chosen = settings.duetPackage
         canLock = PhoneLock.ready(context)
+        canInstall = Update.allowed(context)
         PhoneLock.publish(context)
         StateRepository.scope.launchRefresh(repo, accessOn, chosen != null) { w, e -> watches = w; watchError = e }
         StateRepository.scope.launch { ListenerRepair.run(context.applicationContext) }
@@ -163,6 +167,16 @@ private fun Checklist() {
             "You rarely open this app, so Android may pause it after a few months. Turn off \"Pause app activity if unused\".",
             "Open app settings") {
             context.startActivity(Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, Uri.parse("package:${context.packageName}")))
+        }
+
+        Item("Updates", if (canInstall) Update.installed(context) else "Not allowed", canInstall,
+            "New versions come from this project's GitHub releases. The app looks a few times a day, installs them by itself and passes the watch its own. Android has to allow this app to install apps, once. $updateStatus".trim(),
+            if (canInstall) "Check now" else "Allow") {
+            if (canInstall) {
+                StateRepository.scope.launch { Updater.check(context.applicationContext) }
+            } else {
+                context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+            }
         }
 
         // The phone maker's own switches cannot be read from here, so this row has no status.

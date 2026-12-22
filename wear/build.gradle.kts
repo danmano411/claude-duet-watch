@@ -10,12 +10,22 @@ android {
         applicationId = "app.duetwatch"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // One version for both apps, in gradle.properties. A release tag must match it.
+        versionName = providers.gradleProperty("appVersion").get()
+        val parts = versionName!!.split(".").map { it.toIntOrNull() }
+        require(parts.size == 3 && parts.all { it != null && it in 0..99 }) { "appVersion must be X.Y.Z, each part 0 to 99" }
+        versionCode = parts.fold(0) { code, part -> code * 100 + part!! }
     }
-    // ponytail: a sideloaded project, so the release build is signed with this machine's debug key
-    // (both apps must share a key anyway). Use a real keystore before handing APKs to anyone else.
-    buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }
+    buildTypes {
+        release {
+            // ponytail: signed with the debug key of whoever builds (both apps must share a key anyway).
+            // The release workflow puts the project's key in that place, so published builds update each other.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), rootProject.file("proguard-rules.pro"))
+        }
+    }
     // An old androidx.fragment comes in through a library. The check is about FragmentActivity,
     // which this app does not use (MainActivity is a ComponentActivity), so it must not stop the release build.
     lint.disable += "InvalidFragmentVersionForActivityResult"
