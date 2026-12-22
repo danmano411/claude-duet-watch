@@ -25,6 +25,7 @@ class UpdateService : WearableListenerService() {
     override fun onChannelOpened(channel: ChannelClient.Channel) {
         if (channel.path != Protocol.PATH_APK) return
         Wearable.getChannelClient(this).receiveFile(channel, Uri.fromFile(apk), false)
+            .addOnFailureListener { Log.w(TAG, "could not take the update from the phone: ${it.message}") }
     }
 
     override fun onInputClosed(channel: ChannelClient.Channel, closeReason: Int, appSpecificErrorCode: Int) {

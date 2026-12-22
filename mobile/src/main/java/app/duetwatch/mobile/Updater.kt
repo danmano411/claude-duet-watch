@@ -11,6 +11,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -111,8 +112,18 @@ object Updater {
         return if (nodes.isEmpty()) null else withTimeoutOrNull(WATCH_ANSWER_MILLIS) { watchAnswers.receive() }
     }
 
+    /** For asking again and again: a question that fails (the watch is busy installing) is just no answer yet. */
+    private suspend fun watchVersionOrNull(context: Context): String? = try {
+        askWatch(context)?.second?.substringBefore(' ')
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
     /** Sends the watch the release if it runs an older one, and waits for it to install. Returns a line for the status. */
     private suspend fun updateWatch(context: Context, release: Release): String {
+        if (Wearable.getNodeClient(context).connectedNodes.await().isEmpty()) return "Watch not connected."
         val (node, answer) = askWatch(context)
             ?: return "No answer from a watch (a watch app older than 0.2.0 needs one install by hand)."
         val version = answer.substringBefore(' ')
@@ -132,7 +143,7 @@ object Updater {
                     // Done when the watch answers with the new version. This app's own update waits
                     // for that, because it ends the process that opened the channel.
                     val installed = withTimeoutOrNull(WATCH_INSTALL_MILLIS) {
-                        do delay(WATCH_ASK_AGAIN_MILLIS) while (askWatch(context)?.second?.substringBefore(' ') != release.version)
+                        do delay(WATCH_ASK_AGAIN_MILLIS) while (watchVersionOrNull(context) != release.version)
                     } != null
                     if (installed) "Watch updated to ${release.version}."
                     else "Watch has $version and was sent ${release.version}, but has not installed it."

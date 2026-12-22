@@ -71,13 +71,11 @@ class FakeDuetReceiver : BroadcastReceiver() {
                 }
             }
             ACTION_UPDATE -> {
-                // The same check the watchdog runs a few times a day.
-                val pending = goAsync()
+                // The same check the watchdog runs a few times a day. Not held as a broadcast: with a
+                // watch to update it takes minutes.
                 StateRepository.scope.launch {
-                    try {
-                        Updater.check(context.applicationContext)
-                        android.util.Log.i("FakeDuet", "update: ${Updater.status.value}")
-                    } finally { pending.finish() }
+                    Updater.check(context.applicationContext)
+                    android.util.Log.i("FakeDuet", "update: ${Updater.status.value}")
                 }
             }
             ACTION_SELECT -> {
