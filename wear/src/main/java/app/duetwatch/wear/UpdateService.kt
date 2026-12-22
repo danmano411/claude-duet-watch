@@ -1,16 +1,19 @@
 package app.duetwatch.wear
 
+import android.net.Uri
 import android.util.Log
 import app.duetwatch.shared.Protocol
 import app.duetwatch.shared.Update
-import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
+import java.io.File
 
 /** The phone asks which version runs here and, if a newer one is out, sends it over a channel. */
 class UpdateService : WearableListenerService() {
+
+    private val apk get() = File(cacheDir, "update.apk")
 
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path != Protocol.PATH_VERSION) return
@@ -18,16 +21,31 @@ class UpdateService : WearableListenerService() {
         Wearable.getMessageClient(this).sendMessage(event.sourceNodeId, Protocol.PATH_VERSION, answer.toByteArray())
     }
 
-    // Called on a background thread, so reading the whole APK here is fine.
+    // Play services writes the file by itself and reports the end in onInputClosed.
     override fun onChannelOpened(channel: ChannelClient.Channel) {
         if (channel.path != Protocol.PATH_APK) return
-        val channels = Wearable.getChannelClient(this)
+        Wearable.getChannelClient(this).receiveFile(channel, Uri.fromFile(apk), false)
+    }
+
+    override fun onInputClosed(channel: ChannelClient.Channel, closeReason: Int, appSpecificErrorCode: Int) {
+        if (channel.path != Protocol.PATH_APK) return
+        val file = apk
         try {
-            Tasks.await(channels.getInputStream(channel)).use { Update.install(this, it) }
+            // Anything but a normal end is a transfer cut short; the phone sends it again at its next check.
+            if (closeReason != ChannelClient.ChannelCallback.CLOSE_REASON_NORMAL) {
+                Log.w(TAG, "update from the phone ended early, reason $closeReason")
+                return
+            }
+            file.inputStream().use { Update.install(this, it) }
         } catch (e: Exception) {
-            Log.w("DuetUpdate", "update from the phone failed: ${e.javaClass.simpleName}: ${e.message}")
+            Log.w(TAG, "update from the phone failed: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
-            channels.close(channel)
+            file.delete()
+            Wearable.getChannelClient(this).close(channel)
         }
+    }
+
+    private companion object {
+        const val TAG = "DuetUpdate"
     }
 }

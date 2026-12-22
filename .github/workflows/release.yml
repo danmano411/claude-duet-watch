@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -31,9 +33,14 @@ jobs:
           test -n "$SIGNING_KEYSTORE_BASE64"
           mkdir -p ~/.android
           echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass android \
-            | grep -q 'SHA256: DB:53:CC:C6:09:25:4D:59:5A:39:0F:B0:E1:05:21:39:ED:23:FA:BF:7E:0C:5C:32:7B:D7:97:CB:32:2E:B0:35'
       - run: ./gradlew testDebugUnitTest assembleRelease
+      - name: Both apps carry the project's signature
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner"
+          for apk in mobile/build/outputs/apk/release/mobile-release.apk wear/build/outputs/apk/release/wear-release.apk; do
+            "$apksigner" verify --print-certs "$apk" \
+              | grep -q 'SHA-256 digest: db53ccc609254d595a390fb0e1052139ed23fabf7e0c5c327bd797cb322eb035'
+          done
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}

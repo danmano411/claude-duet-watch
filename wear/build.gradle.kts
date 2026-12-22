@@ -12,7 +12,9 @@ android {
         targetSdk = 36
         // One version for both apps, in gradle.properties. A release tag must match it.
         versionName = providers.gradleProperty("appVersion").get()
-        versionCode = versionName!!.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+        val parts = versionName!!.split(".").map { it.toIntOrNull() }
+        require(parts.size == 3 && parts.all { it != null && it in 0..99 }) { "appVersion must be X.Y.Z, each part 0 to 99" }
+        versionCode = parts.fold(0) { code, part -> code * 100 + part!! }
     }
     buildTypes {
         release {
@@ -21,7 +23,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), rootProject.file("proguard-rules.pro"))
         }
     }
     // An old androidx.fragment comes in through a library. The check is about FragmentActivity,

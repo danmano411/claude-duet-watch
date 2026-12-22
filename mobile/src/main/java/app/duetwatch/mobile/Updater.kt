@@ -1,15 +1,19 @@
 package app.duetwatch.mobile
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import app.duetwatch.shared.Protocol
 import app.duetwatch.shared.Update
 import com.google.android.gms.wearable.Wearable
+import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,7 +33,11 @@ object Updater {
     private const val LATEST = "https://api.github.com/repos/$REPO/releases/latest" // published releases only, no drafts
     private const val DOWNLOADS = "https://github.com/$REPO/releases/download/"
     private const val EVERY_MILLIS = 6 * 60 * 60 * 1000L
+    private const val RETRY_MILLIS = 60 * 60 * 1000L // after a check that failed
     private const val WATCH_ANSWER_MILLIS = 5000L
+    private const val WATCH_INSTALL_MILLIS = 3 * 60 * 1000L // transfer over Bluetooth plus the install
+    private const val WATCH_ASK_AGAIN_MILLIS = 15_000L
+    private const val WATCH_STEP_MILLIS = 5 * 60 * 1000L // nothing about the watch may hold up the phone's own update for longer
 
     /** What the last check found, for the companion's screen. */
     val status = MutableStateFlow("")
@@ -63,11 +71,13 @@ object Updater {
         withContext(Dispatchers.IO) {
             try {
                 status.value = "Checking"
+                // A failed check is tried again in an hour, not at every watchdog run.
+                Settings(context).lastUpdateCheck = System.currentTimeMillis() - EVERY_MILLIS + RETRY_MILLIS
                 val release = parse(open(LATEST).use { it.reader().readText() })
                 Settings(context).lastUpdateCheck = System.currentTimeMillis()
                 // The watch first: installing this app's own update ends the process.
                 val watch = try {
-                    updateWatch(context, release)
+                    withTimeoutOrNull(WATCH_STEP_MILLIS) { updateWatch(context, release) } ?: "Watch update timed out."
                 } catch (e: Exception) {
                     Log.w(TAG, "watch update failed: ${e.javaClass.simpleName}: ${e.message}")
                     "Watch update failed: ${e.message ?: e.javaClass.simpleName}."
@@ -92,14 +102,19 @@ object Updater {
         }
     }
 
-    /** Asks a connected watch what it runs and sends it the release if that is newer. Returns a line for the status. */
-    private suspend fun updateWatch(context: Context, release: Release): String {
+    /** Asks the connected watch which version it runs. Null when none answers in time. */
+    private suspend fun askWatch(context: Context): Pair<String, String>? {
         val nodes = Wearable.getNodeClient(context).connectedNodes.await()
-        if (nodes.isEmpty()) return "Watch not connected."
         while (watchAnswers.tryReceive().isSuccess) Unit // an answer left over from an earlier question
         nodes.forEach { Wearable.getMessageClient(context).sendMessage(it.id, Protocol.PATH_VERSION, ByteArray(0)).await() }
         // ponytail: one watch. With two, only the first to answer is looked at in each check.
-        val (node, answer) = withTimeoutOrNull(WATCH_ANSWER_MILLIS) { watchAnswers.receive() } ?: return "Watch did not answer."
+        return if (nodes.isEmpty()) null else withTimeoutOrNull(WATCH_ANSWER_MILLIS) { watchAnswers.receive() }
+    }
+
+    /** Sends the watch the release if it runs an older one, and waits for it to install. Returns a line for the status. */
+    private suspend fun updateWatch(context: Context, release: Release): String {
+        val (node, answer) = askWatch(context)
+            ?: return "No answer from a watch (a watch app older than 0.2.0 needs one install by hand)."
         val version = answer.substringBefore(' ')
         return when {
             !Update.newer(release.version, version) -> "Watch has $version."
@@ -107,16 +122,23 @@ object Updater {
             release.watchUrl == null -> "Watch has $version; release ${release.version} has no watch app."
             else -> {
                 Log.i(TAG, "sending the watch ${release.version} over $version")
-                val channels = Wearable.getChannelClient(context)
-                val channel = channels.openChannel(node, Protocol.PATH_APK).await()
+                val file = File(context.cacheDir, "watch.apk")
                 try {
-                    // The watch closes the channel once it has read everything.
-                    channels.getOutputStream(channel).await().use { out -> open(release.watchUrl).use { it.copyTo(out) } }
-                } catch (e: Exception) {
-                    channels.close(channel)
-                    throw e
+                    open(release.watchUrl).use { input -> file.outputStream().use { input.copyTo(it) } }
+                    val channels = Wearable.getChannelClient(context)
+                    val channel = channels.openChannel(node, Protocol.PATH_APK).await()
+                    // Play services moves the file by itself; the watch closes the channel when it has it.
+                    channels.sendFile(channel, Uri.fromFile(file)).await()
+                    // Done when the watch answers with the new version. This app's own update waits
+                    // for that, because it ends the process that opened the channel.
+                    val installed = withTimeoutOrNull(WATCH_INSTALL_MILLIS) {
+                        do delay(WATCH_ASK_AGAIN_MILLIS) while (askWatch(context)?.second?.substringBefore(' ') != release.version)
+                    } != null
+                    if (installed) "Watch updated to ${release.version}."
+                    else "Watch has $version and was sent ${release.version}, but has not installed it."
+                } finally {
+                    file.delete()
                 }
-                "Watch had $version, sent it ${release.version}."
             }
         }
     }
@@ -124,7 +146,11 @@ object Updater {
     private fun open(url: String): InputStream {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 30_000 }
         // 404 is also what GitHub says while no release has been published.
-        if (connection.responseCode != 200) throw java.io.IOException("GitHub answered ${connection.responseCode}")
+        val code = connection.responseCode
+        if (code != 200) {
+            connection.disconnect()
+            throw IOException("GitHub answered $code")
+        }
         return connection.inputStream
     }
 }

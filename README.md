@@ -31,8 +31,8 @@ The last line allows the watch app to install its own updates. Then do the [Phon
 After that first install, both apps follow the newest published release here by themselves.
 
 - The phone app looks a few times a day, and when you tap Check now in its Updates row. It downloads the new phone app and installs it over itself. Android has to allow Duet Watch to install apps, once: the Allow button in the Updates row opens that switch.
-- The phone asks the watch app which version it runs. If a newer one is out, the phone downloads it, sends it over the watch link, and the watch app installs it over itself. The Updates row says which version the watch has, and whether the watch is allowed to install (the `appops` line above).
-- Android only accepts an update signed with the same key as the installed app. Builds from this repository's release workflow share one key; a build of your own has yours, so it never updates from here and the Updates row reports the refused install.
+- The phone asks the watch app which version it runs. If a newer one is out, the phone downloads it, sends it over the watch link, and the watch app installs it over itself. The Updates row says which version the watch has, whether it is allowed to install (the `appops` line above), and whether it installed what it was sent. A watch app older than 0.2.0 cannot do this and needs one install by hand.
+- Android only accepts an update signed with the same key as the installed app. Builds from this repository's release workflow share one key; a build of your own has yours, so it never updates from here: the phone app's Updates row reports its own refused install, and says the watch "has not installed" what it was sent. It tries again at the next check.
 
 ## Build
 
@@ -76,7 +76,7 @@ The APKs end up in:
 - A build from another computer has a different key. It will not install over yours or over a published release, and a phone app and a watch app with different keys will not see each other.
 - If the keystore is lost, both apps must be uninstalled before the next build can be installed, and the phone setup redone (turn off Lock from watch first). Keep a copy of it.
 
-To publish a version: set `appVersion` in `gradle.properties`, merge, and push a tag `vX.Y.Z`. The Release workflow builds both apps, signs them with the project's key (a repository secret, checked against its fingerprint) and attaches them to a draft release. Installed apps update once the draft is published.
+To publish a version: set `appVersion` in `gradle.properties` (three numbers, each below 100), merge, and push a tag `vX.Y.Z`. The Release workflow builds both apps, signs them with the project's key (a repository secret; the built apps are checked against its fingerprint) and attaches them to a draft release. Installed apps update once the draft is published.
 
 Both apps use `applicationId` `app.duetwatch` and must be signed with the same key, or the Data Layer will not connect them. Debug builds on one machine share `~/.android/debug.keystore`, so this holds as long as you build both there.
 
@@ -129,6 +129,7 @@ Open Duet Watch on the phone. The checklist shows:
 5. Auto-start (Redmagic): open Settings, Battery, Apps AI-control, By strategy. Under each of Auto-start, Secondary launch and Background running, set both Duet Watch and Claude Duet to Allowed. Without it for Duet Watch, the Redmagic never restarts the companion once its process has been stopped, and notification access stays "On" while nothing is read; with it, a killed companion was back in one second. Without it for Claude Duet, the Redmagic freezes Duet when the screen is off and silently drops the reply the companion passes to it.
 6. Duet screen sync (optional): in Accessibility, turn on "Duet Watch screen sync". Duet posts no notification while its own screen is open, so answers you read there never reach the watch through notifications. With this on, the messages visible in Duet's open conversation are added to the watch thread. It gets events from the chosen Duet app only and is read-only: it never types, taps or performs a gesture. It follows the newest messages only while Duet is scrolled to the bottom; scrolled up, older messages are put in their place or left out, never shown as the newest. A message cut off by the top of the screen is skipped until it is fully visible. An answer that grows taller than the screen while you watch is followed as it scrolls; one that is already taller than the screen when first seen is left to Duet's next notification.
 7. Lock from watch (optional): tap Turn on and activate Duet Watch as a device admin app. It asks for one right only, locking the screen. The watch's Messages screen then shows a Lock phone button next to Type and Open on phone. Tapping it locks the phone so that Android wants the PIN: fingerprint and Extend Unlock stay off until you enter it. Meant for use with Extend Unlock, as a way to shut the phone from your wrist. On a phone with no PIN or other screen lock it only turns the screen off. Turn it off in the same row before uninstalling the app.
+8. Updates: tap Allow and let Duet Watch install apps. It then keeps itself and the watch app at the newest release (see [Updates](#updates)); Check now looks at once.
 
 Below that, a status block shows whether the watch is connected, when the last Duet message arrived, and whether a reply action is available.
 
