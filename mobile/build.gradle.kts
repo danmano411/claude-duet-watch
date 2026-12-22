@@ -10,12 +10,20 @@ android {
         applicationId = "app.duetwatch"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // One version for both apps, in gradle.properties. A release tag must match it.
+        versionName = providers.gradleProperty("appVersion").get()
+        versionCode = versionName!!.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
     }
-    // ponytail: a sideloaded project, so the release build is signed with this machine's debug key
-    // (both apps must share a key anyway). Use a real keystore before handing APKs to anyone else.
-    buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }
+    buildTypes {
+        release {
+            // ponytail: signed with the debug key of whoever builds (both apps must share a key anyway).
+            // The release workflow puts the project's key in that place, so published builds update each other.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     buildFeatures.compose = true
     testOptions.unitTests.isIncludeAndroidResources = true
     compileOptions {
