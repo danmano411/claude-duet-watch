@@ -231,8 +231,9 @@ internal fun ReplyChips(chips: Chips, live: Boolean, onReply: (label: String) ->
 @Composable
 internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String) -> Unit) {
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    val labels = drawings.map { blockLabel(it, is24Hour = is24Hour) }
-    if (drawings.isNotEmpty()) ChipRow(labels, R.drawable.ic_open) { onOpen(drawings[it].block.kind) }
+    // A label may take two lines; AM or PM does not go to the second one alone.
+    val labels = drawings.map { blockLabel(it, is24Hour = is24Hour).replace(" AM", "\u00A0AM").replace(" PM", "\u00A0PM") }
+    if (drawings.isNotEmpty()) ChipRow(labels, R.drawable.ic_open, lines = 2) { onOpen(drawings[it].block.kind) }
 }
 
 /** One small button per label, under a bubble. A host is cut at its start ([overflow]): its end says whose it is. [onClick] gets the label's place in the list. */
@@ -242,6 +243,7 @@ fun ChipRow(
     @DrawableRes icon: Int?,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     enabled: Boolean = true,
+    lines: Int = 1,
     onClick: (Int) -> Unit,
 ) {
     Column(Modifier.padding(top = META_GAP)) {
@@ -251,7 +253,7 @@ fun ChipRow(
                 enabled = enabled,
                 colors = ButtonDefaults.filledTonalButtonColors(),
                 icon = icon?.let { { Icon(painterResource(it), contentDescription = null, tint = DuetColors.Accent) } },
-                label = { Text(label, maxLines = 1, overflow = overflow) },
+                label = { Text(label, maxLines = lines, overflow = overflow) },
             )
         }
     }
