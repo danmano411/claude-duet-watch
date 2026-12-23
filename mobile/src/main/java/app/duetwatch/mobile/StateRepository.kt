@@ -7,6 +7,7 @@ import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Protocol
 import app.duetwatch.shared.Status
 import app.duetwatch.shared.appended
+import app.duetwatch.shared.noPreview
 import app.duetwatch.shared.toDataMap
 import app.duetwatch.shared.toPhoneState
 import kotlin.math.abs
@@ -55,7 +56,9 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
         // Duet's notification may hold only the start of a reply (a preview, or a cut at Android's limit),
         // so it never shortens one of Claude's messages: keep what the screen showed of it.
         val old = if (m.cut || !m.fromUser) out.firstOrNull { it.id == m.id } else null
-        val fuller = old != null && old.text.letters().let { it.length > m.text.letters().length && it.startsWith(m.text.letters()) }
+        // "New message" says nothing at all, so it replaces nothing.
+        val fuller = old != null && (m.noPreview ||
+            old.text.letters().let { it.length > m.text.letters().length && it.startsWith(m.text.letters()) })
         out = out.appended(if (fuller) m.copy(text = old!!.text, cut = old.cut) else m)
     }
     return copy(messages = out)
@@ -97,7 +100,8 @@ private fun sameText(known: String, shown: String, fromUser: Boolean, growing: B
  * Merges what Duet's open conversation shows ([lines], top to bottom) into the thread. The lines
  * are lined up with the thread as the longest run of messages both have, in order; where two
  * line-ups are as long, the one that uses the later screen lines is taken. A line already here
- * keeps its place and id. A new line goes in front of the next line that is already here. New
+ * keeps its place and id. A message without a preview takes the line of Claude's at its place: next
+ * to a message both have, or newest and at the bottom of the screen. A new line goes in front of the next line that is already here. New
  * lines below the last known one are added at the end only when the screen is [atEnd]: scrolled
  * up, Duet shows old messages, and those must never look like the newest ones. A last line that is
  * cut off at the top never makes a message: it can only continue the newest one, see [stitched].
@@ -108,11 +112,19 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
     val lines = screen.filterNot { it.cutTop }
     val keys = messages.map { it.text.letters() }
     val shown = lines.map { it.text.letters() }
-    fun same(i: Int, j: Int) = lines[i].fromUser == messages[j].fromUser &&
-        sameText(keys[j], shown[i], lines[i].fromUser, growing = j == messages.lastIndex && !lines[i].fromUser)
-
     val n = lines.size
     val m = messages.size
+    fun worded(i: Int, j: Int) = !messages[j].noPreview && lines[i].fromUser == messages[j].fromUser &&
+        sameText(keys[j], shown[i], lines[i].fromUser, growing = j == messages.lastIndex && !lines[i].fromUser)
+    // A message without a preview has no words to compare: its neighbours tell where it is.
+    fun placed(i: Int, j: Int) = messages[j].noPreview && !lines[i].fromUser && (
+        (atEnd && i == n - 1 && j == m - 1) || listOf(-1, 1).any { step ->
+            var k = step
+            while (i + k in 0 until n && j + k in 0 until m && messages[j + k].noPreview && !lines[i + k].fromUser) k += step
+            i + k in 0 until n && j + k in 0 until m && worded(i + k, j + k)
+        })
+    fun same(i: Int, j: Int) = worded(i, j) || placed(i, j)
+
     val best = Array(n + 1) { IntArray(m + 1) } // best[i][j]: longest common run of the first i lines and first j messages
     for (i in 1..n) for (j in 1..m) {
         best[i][j] = if (same(i - 1, j - 1)) best[i - 1][j - 1] + 1 else maxOf(best[i - 1][j], best[i][j - 1])
@@ -149,7 +161,7 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
         val known = messages[next++]
         // The screen's text wins when it says more: Claude's notification may hold only the start of a
         // reply. A line that was itself read off the screen also follows it as the answer grows.
-        val longer = ((known.cut || !known.fromUser) && shown[k].length > keys[at].length) ||
+        val longer = known.noPreview || ((known.cut || !known.fromUser) && shown[k].length > keys[at].length) ||
             (known.id.startsWith(SCREEN_ID) && line.text.length > known.text.length)
         out += if (longer) known.copy(text = line.text, cut = false) else known
     }

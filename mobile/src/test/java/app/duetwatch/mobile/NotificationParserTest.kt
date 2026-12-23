@@ -128,6 +128,11 @@ class NotificationParserTest {
         assertEquals(listOf(false, true), NotificationParser.parse("k", n).messages.map { it.cut })
     }
 
+    @Test fun aNotificationWithoutAPreviewIsMarkedCut() {
+        val n = chat(Triple("New message", 1L, duet), Triple("New message", 2L, me)).build()
+        assertEquals(listOf(true, false), NotificationParser.parse("k", n).messages.map { it.cut })
+    }
+
     @Test fun ownMessagesStillRecognisedAfterParcellingWithBitmapAvatar() {
         val bitmap = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
         val self = Person.Builder().setName("Me").setKey("me").setIcon(Icon.createWithBitmap(bitmap)).build()

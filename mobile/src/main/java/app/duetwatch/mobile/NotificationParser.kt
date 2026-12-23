@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import androidx.core.os.BundleCompat
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.NO_PREVIEW
 import app.duetwatch.shared.Status
 import java.security.MessageDigest
 
@@ -61,7 +62,7 @@ object NotificationParser {
     private fun chat(id: String, time: Long, text: String, fromUser: Boolean) = ChatMessage(
         id = id, text = if (fromUser) WatchInstructions.unmarked(text) else text,
         fromUser = fromUser, timeMillis = time, status = Status.RECEIVED,
-        cut = text.length >= NOTIFICATION_MAX_CHARS,
+        cut = text.length >= NOTIFICATION_MAX_CHARS || (!fromUser && text == NO_PREVIEW),
     )
 
     @Suppress("DEPRECATION")

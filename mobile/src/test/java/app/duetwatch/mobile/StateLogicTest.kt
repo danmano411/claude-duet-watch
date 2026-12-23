@@ -1,6 +1,7 @@
 package app.duetwatch.mobile
 
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.NO_PREVIEW
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
@@ -230,6 +231,38 @@ class StateLogicTest {
         assertEquals(listOf("Sure.", "go on", other), thread.withScreen(listOf(ScreenLine(other, false)), now = 900L).messages.map { it.text })
         val read = PhoneState().withScreen(listOf(ScreenLine(other, false)), now = 50L).withIncoming(listOf(msg("n2", "Sure.", false, time = 300L)))
         assertEquals(listOf(other, "Sure."), read.messages.map { it.text })
+    }
+
+    private fun noPreview(id: String, time: Long = 100L) = msg(id, NO_PREVIEW, false, time).copy(cut = true)
+
+    @Test fun newMessageTakesTheTextOfTheLineAtItsPlace() {
+        val thread = PhoneState(messages = listOf(
+            msg("w1", "plan my week", true, time = 50L, status = Status.SENT),
+            noPreview("n1"),
+            msg("w2", "thanks", true, time = 200L, status = Status.SENT),
+        ))
+        val screen = listOf(ScreenLine("plan my week", true), ScreenLine(answer, false), ScreenLine("thanks", true))
+        val s = thread.withScreen(screen, now = 900L)
+        assertEquals(listOf("w1" to "plan my week", "n1" to answer, "w2" to "thanks"), s.messages.map { it.id to it.text })
+        assertEquals(false, s.messages[1].cut)
+        // The notification is posted again: it never replaces what the screen showed.
+        assertEquals(s, s.withIncoming(listOf(noPreview("n1"))))
+    }
+
+    @Test fun twoNewMessagesInARowEachTakeTheirOwnLine() {
+        val thread = PhoneState(messages = listOf(msg("w1", "plan my week", true), noPreview("n1"), noPreview("n2")))
+        val s = thread.withScreen(listOf(ScreenLine("plan my week", true), ScreenLine("Monday.", false), ScreenLine("Tuesday.", false)), now = 900L)
+        assertEquals(listOf("plan my week", "Monday.", "Tuesday."), s.messages.map { it.text })
+        // With nothing before it, the newest one is still the line at the bottom of the screen.
+        val alone = PhoneState(messages = listOf(noPreview("n1"))).withScreen(listOf(ScreenLine(answer, false)), now = 900L)
+        assertEquals(listOf("n1" to answer), alone.messages.map { it.id to it.text })
+    }
+
+    @Test fun newMessageTakesNoLineFromElsewhereInTheThread() {
+        val thread = PhoneState(messages = listOf(msg("w1", "plan my week", true), noPreview("n1")))
+        // Scrolled up: old lines with no neighbour in common.
+        val old = listOf(ScreenLine("a question from last week", true), ScreenLine("An old answer.", false))
+        assertEquals(thread, thread.withScreen(old, atEnd = false, now = 900L))
     }
 
     @Test fun echoOfWatchMessageAfterSendIsDropped() {
