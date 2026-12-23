@@ -26,6 +26,11 @@ class LatestMessageTest {
 
     @Test fun blankIsNoText() = assertNull(PhoneState(messages = listOf(msg("1", "  \n", false))).latestDuetText())
 
+    @Test fun aBlockIsItsLabelOnTheTile() {
+        val s = PhoneState(messages = listOf(msg("1", "Which day? [[chips: Tue | Thu]]", false)))
+        assertEquals("Which day?\n2 reply choices", s.latestDuetText())
+    }
+
     @Test fun longTextIsCutWithoutSplittingAnEmoji() {
         val text = "a".repeat(TILE_MAX_CHARS - 1) + "😀😀"
         val out = PhoneState(messages = listOf(msg("1", text, false))).latestDuetText()!!
