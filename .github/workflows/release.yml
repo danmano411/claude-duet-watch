@@ -34,6 +34,11 @@ jobs:
           mkdir -p ~/.android
           echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
       - run: ./gradlew testDebugUnitTest assembleRelease
+      # Nothing in the code names this array, so shrinking once removed it and no watch found its phone.
+      - name: The phone app still announces itself to the watch
+        run: |
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2"
+          "$aapt2" dump resources mobile/build/outputs/apk/release/mobile-release.apk | grep -q android_wear_capabilities
       - name: Both apps carry the project's signature
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner"
