@@ -59,8 +59,9 @@ object NotificationParser {
         MessageDigest.getInstance("SHA-256").digest(parts.joinToString("|").toByteArray())
             .take(8).joinToString("") { "%02x".format(it) }
 
+    // Duet joins the lines and list items of Claude's messages with " \u00b7 ".
     private fun chat(id: String, time: Long, text: String, fromUser: Boolean) = ChatMessage(
-        id = id, text = if (fromUser) WatchInstructions.unmarked(text) else text,
+        id = id, text = if (fromUser) WatchInstructions.unmarked(text) else text.replace(" \u00b7 ", "\n"),
         fromUser = fromUser, timeMillis = time, status = Status.RECEIVED,
         cut = text.length >= NOTIFICATION_MAX_CHARS || (!fromUser && text == NO_PREVIEW),
     )

@@ -66,6 +66,12 @@ class NotificationParserTest {
         assertEquals(sent, sent.withIncoming(echo))
     }
 
+    @Test fun duetsJoinedLinesAreSplitAgainInClaudesMessagesOnly() {
+        val flat = "PROBEA \u00b7 Heading \u00b7 First bullet \u00b7 1. Step one"
+        val p = NotificationParser.parse("k", chat(Triple(flat, 1L, duet), Triple(flat, 2L, me)).build())
+        assertEquals(listOf("PROBEA\nHeading\nFirst bullet\n1. Step one", flat), p.messages.map { it.text })
+    }
+
     @Test fun plainTextPrefersBigText() {
         val n = builder().setContentText("short").setStyle(Notification.BigTextStyle().bigText("long text")).build()
         assertEquals(listOf("long text"), NotificationParser.parse("k", n).messages.map { it.text })
