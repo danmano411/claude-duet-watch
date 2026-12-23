@@ -49,7 +49,10 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
                 out = list.toMutableList().also { it[i] = it[i].copy(id = m.id) }
             }
         }
-        out = out.appended(m)
+        // A cut notification never shortens a message: keep what the screen showed of it.
+        val old = if (m.cut) out.firstOrNull { it.id == m.id } else null
+        val fuller = old != null && old.text.letters().let { it.length > m.text.letters().length && it.startsWith(m.text.letters()) }
+        out = out.appended(if (fuller) m.copy(text = old!!.text, cut = old.cut) else m)
     }
     return copy(messages = out)
 }

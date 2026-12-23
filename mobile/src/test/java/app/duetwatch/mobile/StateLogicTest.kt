@@ -176,6 +176,32 @@ class StateLogicTest {
         assertEquals(listOf(longReply), s.messages.map { it.text })
     }
 
+    @Test fun aCutNotificationKeepsTheFullerText() {
+        var s = PhoneState().withScreen(listOf(ScreenLine(longReply, false)), now = 50L)
+        repeat(2) { // Android posts the history again with every new message
+            s = s.withIncoming(listOf(longCut))
+            assertEquals(listOf(longCut.copy(text = longReply, cut = false)), s.messages)
+        }
+    }
+
+    @Test fun aRepostedCutNotificationKeepsATruncatedReplyAsItIs() {
+        val full = PhoneState().withScreen(listOf(ScreenLine(longReply + longReply, false)), now = 50L)
+        val once = full.withIncoming(listOf(longCut))
+        assertEquals(full.messages.single().text, once.messages.single().text)
+        assertEquals(true, once.messages.single().cut)
+        assertEquals(once, once.withIncoming(listOf(longCut)))
+    }
+
+    @Test fun anEditedShorterMessageStillReplacesTheOldOne() {
+        val s = PhoneState(messages = listOf(msg("n1", longReply, false, time = 100L)))
+        // Not cut, so it is the whole message as it now stands.
+        val shorter = msg("n1", longReply.take(500), false, time = 100L)
+        assertEquals(listOf(shorter), s.withIncoming(listOf(shorter)).messages)
+        // Cut, but it starts differently: a rewritten message, not the start of the old one.
+        val rewritten = longCut.copy(text = "Changed. " + longCut.text.drop(9))
+        assertEquals(listOf(rewritten), s.withIncoming(listOf(rewritten)).messages)
+    }
+
     @Test fun echoOfWatchMessageAfterSendIsDropped() {
         val s = PhoneState(messages = listOf(msg("w1", "hello", true, status = Status.SENT)))
             .withIncoming(listOf(msg("echo", "hello", true)))
