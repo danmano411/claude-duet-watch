@@ -60,16 +60,16 @@ class GraphTest {
         val (a, b, c) = listOf("a", "b", "c").map { g.boxes.getValue(it) }
         assertTrue(b.x < c.x && b.y == c.y && a.y < b.y)
         assertEquals(a.x, (b.x + c.x) / 2, 10f)
-        val label = g.routes.last().label!!
+        val label = g.wires.last().label!!
         assertEquals("yes", label.text)
         assertTrue(label.top > a.bottom && label.bottom < c.top)
     }
 
     @Test fun twoEdgesBetweenTheSameTwoAreDrawnApartUnlessTheyPointTheSameWay() {
         val back = layoutOf(edges("a b go, b a stop"))
-        assertEquals(listOf("a", "b"), back.routes.map { it.spots.first().text })
-        assertTrue(back.routes[0].spots[1].x != back.routes[1].spots[1].x)
-        assertEquals(listOf("go, on"), layoutOf(edges("a b go, a b on")).routes.map { it.label!!.text })
+        assertEquals(listOf("a", "b"), back.wires.map { it.spots.first().text })
+        assertTrue(back.wires[0].spots[1].x != back.wires[1].spots[1].x)
+        assertEquals(listOf("go, on"), layoutOf(edges("a b go, a b on")).wires.map { it.label!!.text })
     }
 
     // Whatever the graph, nothing lies on anything else: a line keeps to a spot of its own in every row it passes.
@@ -80,14 +80,14 @@ class GraphTest {
             val edges = List(random.nextInt(1, 30)) { Edge(names.random(random), names.random(random), "label".takeIf { random.nextBoolean() }) }
                 .filter { it.from != it.to }.ifEmpty { return@repeat }
             val g = layoutOf(edges)
-            val spots = (g.boxes.values + g.routes.flatMap { it.spots }).distinct()
+            val spots = (g.boxes.values + g.wires.flatMap { it.spots }).distinct()
             for ((y, row) in spots.groupBy { it.y }) {
                 for ((l, r) in row.sortedBy { it.x }.zipWithNext()) assertTrue("$y", l.x + l.width / 2 < r.x - r.width / 2)
                 assertTrue(row.all { it.x - it.width / 2 > -0.01f && it.x + it.width / 2 < g.width + 0.01f && it.top >= 0 && it.bottom <= g.height })
             }
             val rows = spots.groupBy { it.y }.toSortedMap().values.toList()
             for ((above, below) in rows.zipWithNext()) assertTrue(above.maxOf { it.bottom } < below.minOf { it.top })
-            for ((p, q) in g.routes.flatMap { it.spots.zipWithNext() }) {
+            for ((p, q) in g.wires.flatMap { it.spots.zipWithNext() }) {
                 assertEquals(1, abs(rows.indexOfFirst { p in it } - rows.indexOfFirst { q in it }))
             }
         }

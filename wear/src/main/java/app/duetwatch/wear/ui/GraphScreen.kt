@@ -43,8 +43,8 @@ import androidx.wear.compose.material3.TimeTextDefaults
 import androidx.wear.compose.material3.timeTextCurvedText
 import app.duetwatch.shared.Graph
 import app.duetwatch.shared.GraphLayout
-import app.duetwatch.shared.Route
 import app.duetwatch.shared.Spot
+import app.duetwatch.shared.Wire
 import app.duetwatch.shared.layout
 import app.duetwatch.shared.spoken
 import kotlin.math.abs
@@ -146,8 +146,8 @@ fun GraphScreen(graph: Graph, arrived: String) {
                 scale(zoom.value, zoom.value, Offset.Zero)
                 translate(-middle.value.x, -middle.value.y)
             }) {
-                for (r in drawing.routes) line(r)
-                for (label in drawing.routes.mapNotNull { it.label }) {
+                for (r in drawing.wires) line(r)
+                for (label in drawing.wires.mapNotNull { it.label }) {
                     drawRect(DuetColors.Background, Offset(label.x - label.width / 2, label.top), Size(label.width, label.height))
                     text(label, measured(label.text!!, onLine = true), DuetColors.TextSecondary)
                 }
@@ -161,14 +161,14 @@ fun GraphScreen(graph: Graph, arrived: String) {
 }
 
 /** How far the corners of the boxes and labels are from [center]: what has to fit in the round screen. */
-private fun GraphLayout.reach(center: Offset) = (boxes.values + routes.flatMap { it.spots })
+private fun GraphLayout.reach(center: Offset) = (boxes.values + wires.flatMap { it.spots })
     .maxOf { hypot(abs(it.x - center.x) + it.width / 2, abs(it.y - center.y) + it.height / 2) }
 
 private fun DrawScope.text(spot: Spot, text: TextLayoutResult, color: Color) =
     drawText(text, color, Offset(spot.x - text.size.width / 2, spot.y - text.size.height / 2))
 
 /** From the side of one box to the arrow head at the other, upright through each spot between them and curved from row to row. */
-private fun DrawScope.line(r: Route) {
+private fun DrawScope.line(r: Wire) {
     val down = r.spots[0].y < r.spots[1].y
     // Lines to the same side of a box end apart where there is room.
     fun port(box: Spot, next: Spot) = box.x + (next.x - box.x).coerceIn(-box.width / 4, box.width / 4)

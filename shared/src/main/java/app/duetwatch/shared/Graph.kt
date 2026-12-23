@@ -65,9 +65,9 @@ class Spot internal constructor(val text: String?, val width: Float, height: Flo
 }
 
 /** The line of an edge, from box to box over a spot in each row between. [label] is one of them. */
-data class Route(val spots: List<Spot>, val label: Spot?)
+data class Wire(val spots: List<Spot>, val label: Spot?)
 
-data class GraphLayout(val boxes: Map<String, Spot>, val routes: List<Route>, val width: Float, val height: Float)
+data class GraphLayout(val boxes: Map<String, Spot>, val wires: List<Wire>, val width: Float, val height: Float)
 
 private const val SWEEPS = 8 // ponytail: boxes settle well before, but lines may still cross
 
@@ -85,14 +85,14 @@ fun layout(edges: List<Edge>, gapX: Float, gapY: Float, size: (text: String, onL
     }
     val boxes = layers.mapValues { (name, layer) -> spot(layer * 2, name, onLine = false) }
     // Edges between the same two, the same way, are one line with both labels.
-    val routes = edges.groupBy({ it.from to it.to }, { it.label }).map { (ends, labels) ->
+    val wires = edges.groupBy({ it.from to it.to }, { it.label }).map { (ends, labels) ->
         val (from, to) = ends.toList().map { layers.getValue(it) * 2 }
         val text = labels.filterNotNull().distinct().joinToString().ifEmpty { null }
         val between = (if (from < to) from + 1 until to else from - 1 downTo to + 1).mapIndexed { i, row -> spot(row, text.takeIf { i == 0 }, onLine = true) }
-        Route(listOf(boxes.getValue(ends.first)) + between + boxes.getValue(ends.second), between.first().takeIf { text != null })
+        Wire(listOf(boxes.getValue(ends.first)) + between + boxes.getValue(ends.second), between.first().takeIf { text != null })
     }
 
-    val links = routes.flatMap { it.spots.zipWithNext() }.flatMap { (a, b) -> listOf(a to b, b to a) }.groupBy({ it.first }, { it.second })
+    val links = wires.flatMap { it.spots.zipWithNext() }.flatMap { (a, b) -> listOf(a to b, b to a) }.groupBy({ it.first }, { it.second })
     // Each spot goes under or over the middle of its neighbours in the row [beside]. Those that would
     // overlap stand side by side round the middle of where they want to be; the others stay straight.
     fun place(row: MutableList<Spot>, beside: List<Spot>) {
@@ -127,5 +127,5 @@ fun layout(edges: List<Edge>, gapX: Float, gapY: Float, size: (text: String, onL
         }
         top += height + gapY
     }
-    return GraphLayout(boxes, routes, rows.flatten().maxOf { it.x + it.width / 2 }, top - gapY)
+    return GraphLayout(boxes, wires, rows.flatten().maxOf { it.x + it.width / 2 }, top - gapY)
 }
