@@ -63,3 +63,11 @@ Places to visit. The head names the day; an item is the name, `@`, the latitude 
     [[places Day 1: High Museum @ 33.7901,-84.3856 10:00 | Ponce City Market @ 33.7726,-84.3655]]
 
 A tap on a place opens it in the map on the phone. The lines of one answer with the same head are one day. Coordinates that are not on the globe make the line stay text.
+
+## table
+
+Two to five columns and up to 20 rows. The head is the column headers, an item is a row; `;` separates the cells.
+
+    [[table City; High; Low: Atlanta; 12; 3 | Boston; 2; -4]]
+
+A chip opens the table a row per screen, or as a list when it has two columns. Table lines of one answer with the same header are one table. A missing cell is drawn as a dash, and only the first header may be empty.
