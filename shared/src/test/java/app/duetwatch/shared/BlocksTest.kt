@@ -68,6 +68,8 @@ class BlocksTest {
         assertEquals("1 reply choice", label("[[chips: Tuesday]]"))
         assertEquals("3 reply choices", label("[[chips: Tuesday | Thursday | Neither]]"))
         assertEquals("2 reply choices", label("[[chips: Send it | Yes | Neither]]")) // two dropped, one "Open on phone"
+        assertEquals("Schedule, 1 event", label("[[schedule 2026-12-28 -05:00: 09:00-10:00 a]]"))
+        assertEquals("Schedule, 2 events", label("[[schedule 2026-12-28 -05:00: 09:00-10:00 a | 11:00-12:00 b]]"))
     }
 
     @Test fun theBubbleShowsTheProseWithoutItsBlocks() {
@@ -82,6 +84,20 @@ class BlocksTest {
         assertEquals(Chips(listOf("Tue", "Fri"), openOnPhone = true), msg("a", "[[chips: Tue | Yes]] or [[chips: Fri]]").replyChips)
         assertEquals(null, msg("a", "no chips").replyChips)
         assertEquals(null, msg("a", "[[chips: a]]", fromUser = true).replyChips)
+    }
+
+    @Test fun aDrawingIsAllBlocksOfItsKindInTheTurn() {
+        fun day(date: String) = "[[schedule $date -05:00: 09:00-10:00 a]]"
+        fun value(date: String) = (parts(day(date)).single() as Part.Drawn).value
+        val thread = listOf(
+            msg("a", day("2026-12-01")), msg("u", day("2026-12-02"), fromUser = true), msg("b", "Two days."),
+            msg("c", day("2026-12-03") + " [[chips: Tue]]"), msg("d", day("2026-12-04")).copy(timeMillis = 9L), msg("e", "That is all."),
+        )
+        val values = listOf(value("2026-12-03"), value("2026-12-04"))
+        assertEquals(Drawing(values, tapped = 0, arrivedAt = 9L), thread.drawing("c", "schedule"))
+        assertEquals(Drawing(values, tapped = 1, arrivedAt = 9L), thread.drawing("d", "schedule"))
+        for (none in listOf("gone", "u", "b")) assertEquals(null, thread.drawing(none, "schedule"))
+        assertEquals(listOf("schedule"), thread[3].drawings.map { it.block.kind }) // the reply chips have no screen
     }
 
     @Test fun chipsAreLiveOnlyWhileTheirTurnIsTheLast() {

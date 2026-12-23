@@ -11,6 +11,7 @@ sealed interface Part {
 /** What each kind makes of a block; null: malformed, and the line stays text. */
 val KINDS: Map<String, (Block) -> Any?> = mapOf(
     "chips" to ::chips,
+    "schedule" to ::parseSchedule,
 )
 
 /** No line break inside, and no brackets of another block. */
@@ -59,6 +60,7 @@ fun List<ChatMessage>.turnAround(id: String): List<ChatMessage> {
 /** What stands for a block where it cannot be drawn: on a chip, in speech, on the tile, for TalkBack. */
 fun blockLabel(part: Part.Drawn): String = when (val v = part.value) {
     is Chips -> (v.labels.size + if (v.openOnPhone) 1 else 0).let { if (it == 1) "1 reply choice" else "$it reply choices" }
+    is Day -> v.events.size.let { if (it == 1) "Schedule, 1 event" else "Schedule, $it events" }
     else -> part.block.kind.replaceFirstChar { it.uppercase() }
 }
 
@@ -78,6 +80,20 @@ val ChatMessage.replyChips: Chips?
         val all = ownParts.mapNotNull { (it as? Part.Drawn)?.value as? Chips }
         return if (all.isEmpty()) null else Chips(all.flatMap { it.labels }, all.any { it.openOnPhone })
     }
+
+/** The blocks of this message that have a screen of their own: all but the reply chips. */
+val ChatMessage.drawings: List<Part.Drawn>
+    get() = ownParts.filterIsInstance<Part.Drawn>().filter { it.value !is Chips }
+
+/** What one screen draws. [tapped]: the place in [values] to open at; [arrivedAt]: when the newest of them came. */
+data class Drawing(val values: List<Any>, val tapped: Int, val arrivedAt: Long)
+
+/** All blocks of [kind] in the turn of message [id]; null if that message has gone, or has none any more. */
+fun List<ChatMessage>.drawing(id: String, kind: String): Drawing? {
+    val drawn = turnAround(id).flatMap { m -> m.drawings.filter { it.block.kind == kind }.map { m to it.value } }
+    val tapped = drawn.indexOfFirst { (m, _) -> m.id == id }
+    return if (tapped < 0) null else Drawing(drawn.map { it.second }, tapped, drawn.maxOf { it.first.timeMillis })
+}
 
 /** Whether the chips of [id] may still be tapped: its turn is the last thing in the thread. */
 fun List<ChatMessage>.isLive(id: String): Boolean {

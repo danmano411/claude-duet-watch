@@ -41,7 +41,10 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Chips
+import app.duetwatch.shared.Part
 import app.duetwatch.shared.Status
+import app.duetwatch.shared.blockLabel
+import app.duetwatch.shared.drawings
 import app.duetwatch.shared.isLive
 import app.duetwatch.shared.prose
 import app.duetwatch.shared.replyChips
@@ -72,6 +75,7 @@ fun ConversationScreen(
     onLockPhone: (() -> Unit)?, // null: the phone app is not set up to lock
     onOpenLink: (url: String) -> Unit = {},
     onReply: (messageId: String, label: String) -> Unit = { _, _ -> },
+    onOpenBlock: (messageId: String, kind: String) -> Unit = { _, _ -> },
 ) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
@@ -120,6 +124,7 @@ fun ConversationScreen(
                     onOpenLink = onOpenLink,
                     chipsLive = messages.isLive(m.id),
                     onReply = { label -> onReply(m.id, label) },
+                    onOpenBlock = { kind -> onOpenBlock(m.id, kind) },
                     modifier = Modifier
                         .transformedHeight(this, spec)
                         .graphicsLayer { with(spec) { applyContainerTransformation(scrollProgress) } },
@@ -146,12 +151,14 @@ private fun MessageItem(
     onOpenLink: (String) -> Unit,
     chipsLive: Boolean,
     onReply: (label: String) -> Unit,
+    onOpenBlock: (kind: String) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
     // Where a message stops short, its last word may be half a URL, which would open somewhere else.
     val prose = remember(m) { m.prose }
     val chips = remember(m) { m.replyChips }
+    val drawings = remember(m) { m.drawings }
     val links = remember(prose, m.cut) { links(if (m.cut) prose.dropLastWhile { !it.isWhitespace() } else prose) }
     val side = if (m.fromUser) Alignment.End else Alignment.Start
     Column(modifier.fillMaxWidth(), horizontalAlignment = side) {
@@ -164,7 +171,7 @@ private fun MessageItem(
                 modifier = Modifier.fillMaxWidth().padding(vertical = META_GAP),
             )
         }
-        if (prose.isNotBlank() || chips == null) { // a message that is only chips has no bubble
+        if (prose.isNotBlank() || (chips == null && drawings.isEmpty())) { // a message that is only blocks has no bubble
             Box(
                 Modifier
                     .widthIn(max = maxBubbleWidth)
@@ -180,6 +187,7 @@ private fun MessageItem(
         }
         if (m.cut) PhoneLabel("Rest is on the phone", onOpenPhone)
         if (links.isNotEmpty()) ChipRow(links.map { it.label }, R.drawable.ic_phone, TextOverflow.StartEllipsis) { onOpenLink(links[it].url) }
+        DrawingChips(drawings, onOpenBlock)
         if (chips != null) ReplyChips(chips, chipsLive, onReply, onOpenPhone)
         if (m.fromUser && m.status == Status.NEEDS_PHONE) {
             // Opens the hand-off to Duet on the phone again.
@@ -216,6 +224,12 @@ private fun PhoneLabel(text: String, onClick: () -> Unit) {
 internal fun ReplyChips(chips: Chips, live: Boolean, onReply: (label: String) -> Unit, onOpenPhone: () -> Unit) {
     if (chips.labels.isNotEmpty()) ChipRow(chips.labels, icon = null, enabled = live) { onReply(chips.labels[it]) }
     if (chips.openOnPhone) ChipRow(listOf("Open on phone"), R.drawable.ic_phone) { onOpenPhone() }
+}
+
+/** One chip per drawing of a message. It opens the screen that draws it. */
+@Composable
+internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String) -> Unit) {
+    if (drawings.isNotEmpty()) ChipRow(drawings.map(::blockLabel), R.drawable.ic_open) { onOpen(drawings[it].block.kind) }
 }
 
 /** One small button per label, under a bubble. A host is cut at its start ([overflow]): its end says whose it is. [onClick] gets the label's place in the list. */

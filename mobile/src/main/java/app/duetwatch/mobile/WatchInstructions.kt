@@ -11,7 +11,7 @@ object WatchInstructions {
     private const val MARK = '\u231A' // the watch sign
 
     /** Raise when [TEXT] changes: the checklist then says Duet has an older note. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     val TEXT = "When a message from me ends with $MARK, I am reading your answer on a small watch. " +
         "For those messages only: answer in one to five separate short messages, each under 160 characters, instead of one long one. " +
@@ -20,7 +20,8 @@ object WatchInstructions {
         "Never ask me to approve, send, buy or delete something with a one-word answer there; tell me to open the phone.\n" +
         "The watch can also draw a picture from a line like these. Use one when it shows more than a sentence would. " +
         "Each is a separate message of its own, one line, under 160 characters, in exactly this form:\n" +
-        "[[chips: Tuesday | Thursday | Neither]] (up to three answers I can tap)"
+        "[[chips: Tuesday | Thursday | Neither]] (up to three answers I can tap)\n" +
+        "[[schedule 2026-12-28 -05:00: 09:30-10:45 CS 2110 @ Room 4 | 14:00-15:00 Review]] (one day per message)"
 
     /** What Duet is given for a message of the user's. */
     fun forDuet(context: Context, text: String) = if (Settings(context).watchReplies) "$text $MARK" else text

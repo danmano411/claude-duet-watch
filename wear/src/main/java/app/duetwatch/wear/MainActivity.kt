@@ -5,6 +5,7 @@ import android.app.RemoteInput
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.WindowManager
@@ -36,7 +37,9 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import androidx.wear.input.RemoteInputIntentHelper
 import androidx.wear.input.wearableExtender
+import app.duetwatch.shared.drawing
 import app.duetwatch.shared.isLive
+import app.duetwatch.wear.ui.BlockScreen
 import app.duetwatch.wear.ui.ConversationScreen
 import app.duetwatch.wear.ui.DuetTheme
 import app.duetwatch.wear.ui.VoiceScreen
@@ -46,6 +49,7 @@ import kotlinx.coroutines.launch
 const val EXTRA_ROUTE = "route"
 const val ROUTE_VOICE = "voice"
 const val ROUTE_CONVERSATION = "conversation"
+private const val ROUTE_BLOCK = "block/{messageId}/{kind}"
 private const val INPUT_KEY = "text"
 private const val TAG = "DuetWatch"
 
@@ -197,6 +201,8 @@ private fun DuetApp(
         }
     }
 
+    val openBlock: (String, String) -> Unit = { id, kind -> nav.navigate("block/${Uri.encode(id)}/$kind") { launchSingleTop = true } }
+
     LaunchedEffect(launch) { nav.show(launch.route) }
 
     AppScaffold {
@@ -220,6 +226,7 @@ private fun DuetApp(
                     onTap = vm::hush,
                     thread = phone?.messages.orEmpty(),
                     onReply = reply,
+                    onOpenBlock = openBlock,
                 )
             }
             composable(ROUTE_CONVERSATION) {
@@ -235,7 +242,19 @@ private fun DuetApp(
                     onOpenLink = { url -> onPhone { link.openLink(url) } },
                     onReply = reply,
                     onLockPhone = if (phone?.canLock == true) ({ scope.launch { locked = link.lock() } }) else null,
+                    onOpenBlock = openBlock,
                 )
+            }
+            composable(ROUTE_BLOCK) { entry ->
+                val id = entry.arguments?.getString("messageId").orEmpty()
+                val kind = entry.arguments?.getString("kind").orEmpty()
+                val messages = phone?.messages ?: return@composable // not read yet
+                val drawing = remember(messages) { messages.drawing(id, kind) }
+                if (drawing != null) {
+                    BlockScreen(kind, drawing)
+                } else {
+                    LaunchedEffect(Unit) { nav.popBackStack(ROUTE_BLOCK, inclusive = true) } // the message has gone
+                }
             }
         }
         val openStyle = OpenOnPhoneDialogDefaults.curvedTextStyle

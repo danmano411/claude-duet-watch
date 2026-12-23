@@ -1,0 +1,23 @@
+package app.duetwatch.wear.ui
+
+import android.text.format.DateUtils
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import app.duetwatch.shared.Day
+import app.duetwatch.shared.Drawing
+import app.duetwatch.shared.mergeDays
+
+/** The screen behind a chip: all blocks of one [kind] in a turn, drawn together. */
+@Composable
+fun BlockScreen(kind: String, drawing: Drawing) {
+    val context = LocalContext.current
+    // What is drawn may be old by now. Only the day once it is not today's: the line is short.
+    val flags = if (DateUtils.isToday(drawing.arrivedAt)) DateUtils.FORMAT_SHOW_TIME else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+    val arrived = "Received " + DateUtils.formatDateTime(context, drawing.arrivedAt, flags)
+    when (kind) {
+        "schedule" -> {
+            val days = drawing.values.filterIsInstance<Day>()
+            ScheduleScreen(mergeDays(days), openAt = days[drawing.tapped].date, arrived)
+        }
+    }
+}
