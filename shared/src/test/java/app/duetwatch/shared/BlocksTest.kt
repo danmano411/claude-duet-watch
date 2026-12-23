@@ -97,6 +97,8 @@ class BlocksTest {
         assertEquals(Drawing(values, tapped = 0, arrivedAt = 9L), thread.drawing("c", "schedule"))
         assertEquals(Drawing(values, tapped = 1, arrivedAt = 9L), thread.drawing("d", "schedule"))
         for (none in listOf("gone", "u", "b")) assertEquals(null, thread.drawing(none, "schedule"))
+        val two = listOf(msg("m", day("2026-12-03")), msg("n", day("2026-12-04") + " [[chips: Tue]] " + day("2026-12-05")))
+        assertEquals(listOf(1, 2, 2), (0..2).map { two.drawing("n", "schedule", it)?.tapped }) // the one that was tapped
         assertEquals(listOf("schedule"), thread[3].drawings.map { it.block.kind }) // the reply chips have no screen
     }
 
@@ -106,6 +108,16 @@ class BlocksTest {
         assertEquals(false, (thread + msg("v", fromUser = true)).isLive("b"))
         assertEquals(false, emptyList<ChatMessage>().isLive("b"))
     }
+
+    @Test fun chipsAreNotLiveOnceClaudeWritesAgainMuchLater() {
+        fun later(minutes: Long) = listOf(msg("a"), msg("b").copy(timeMillis = msg("a").timeMillis + minutes * 60_000))
+        assertEquals(listOf(true, true), listOf(later(10).isLive("a"), later(11).isLive("b")))
+        assertEquals(false, later(11).isLive("a"))
+    }
+
+    @Test fun aMessageHasAtMostThreeChips() = assertEquals(
+        Chips(listOf("a", "b", "c"), openOnPhone = true), msg("m", "[[chips: a | b]] [[chips: b | c | d]]").replyChips,
+    )
 
     @Test fun aBlockStillArrivingIsLeftOff() {
         assertEquals("Which day?", withoutOpenBlock("Which day?\n[[chips: Tue | Th"))

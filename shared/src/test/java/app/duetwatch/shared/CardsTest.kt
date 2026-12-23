@@ -48,6 +48,7 @@ class CardsTest {
         allText(
             "[[countdown Boarding: 2026-12-28T09:30]]",
             "[[countdown Boarding: 09:30]]",
+            "[[countdown Trip: +300000000-01-01T00:00Z]]",
             "[[countdown: 2026-12-28T09:30-05:00]]",
             "[[countdown Two: 2026-12-28T09:30Z | 2026-12-29T09:30Z]]",
         )
@@ -57,6 +58,9 @@ class CardsTest {
         assertEquals("Flight DL123", label("[[card Flight DL123: Gate = B12]]"))
         assertEquals("Reading goal, 40%", label("[[progress Reading goal: 12 / 30]]"))
         assertEquals("Almost, 99%", label("[[progress Almost: 299 / 300]]")) // never 100 before it is
+        assertEquals("Met, 100%", label("[[progress Met: 5.19 / 5.19]]"))
+        assertEquals("Run, 23%", label("[[progress Run: 2.3 / 10]]"))
+        assertEquals("Huge, 10%", label("[[progress Huge: 1e307 / 1e308]]"))
         assertEquals("Boarding, 9:30 AM", label("[[countdown Boarding: 2026-12-28T09:30-05:00]]")) // the time as written
         assertEquals("Gym, 6:05 PM", label("[[countdown Gym: 2026-12-28T18:05+02:00]]"))
     }
@@ -70,6 +74,7 @@ class CardsTest {
         assertEquals("Sun 09:30", at("2027-01-03T09:30-05:00", is24Hour = true)) // six days on
         assertEquals("Jan 4 9:30 AM", at("2027-01-04T09:30-05:00")) // a week on, a weekday would mislead
         assertEquals("Dec 27 9:30 AM", at("2026-12-27T09:30-05:00")) // as it would for a day gone by
+        assertEquals("Dec 25, 2028 9:30 AM", at("2028-12-25T09:30-05:00"))
         // Today is the date where the time was written: 02:00Z is still the 27th at -05:00.
         assertEquals("Mon 9:30 AM", at("2026-12-28T09:30-05:00", now = "2026-12-28T02:00:00Z"))
     }

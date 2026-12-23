@@ -11,8 +11,8 @@ data class Card(val title: String, val rows: List<Pair<String, String>>)
 
 /** [value] is between 0 and [max], which is above 0. */
 data class Progress(val label: String, val value: Double, val max: Double) {
-    /** Rounded down, so 100 means done. */
-    val percent get() = (value * 100 / max).toInt()
+    /** Rounded down, so 100 means done; 2.3 of 10 is 22.999... to a computer, but not here. */
+    val percent get() = (value / max * 100 + 1e-9).toInt()
 }
 
 data class Countdown(val label: String, val target: OffsetDateTime)
@@ -33,27 +33,32 @@ fun progress(block: Block): Progress? {
     return Progress(block.head, value.coerceIn(0.0, max), max)
 }
 
+/** Later ones break the clock's arithmetic. */
+internal val YEARS = 1..9999
+
 /** `[[countdown label: 2026-12-28T09:30-05:00]]`; the offset is required. */
 fun countdown(block: Block): Countdown? {
     val time = block.items.singleOrNull() ?: return null
     if (block.head.isEmpty()) return null
-    return runCatching { Countdown(block.head, OffsetDateTime.parse(time)) }.getOrNull()
+    return runCatching { Countdown(block.head, OffsetDateTime.parse(time)) }.getOrNull()?.takeIf { it.target.year in YEARS }
 }
 
 private val CLOCK_12 = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 private val CLOCK_24 = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEE ", Locale.US)
 private val DATE = DateTimeFormatter.ofPattern("MMM d ", Locale.US)
+private val DATE_AND_YEAR = DateTimeFormatter.ofPattern("MMM d, yyyy ", Locale.US)
 
 /** Days from today to the target's date, both told in the offset it was written in. */
 fun Countdown.daysFrom(now: Instant): Long = ChronoUnit.DAYS.between(now.atOffset(target.offset).toLocalDate(), target.toLocalDate())
 
-/** The time as it was written: with the weekday once it is not today, with the date a week or more away. */
+/** The time as it was written: with the weekday once it is not today, the date a week or more away, the year half a year away. */
 fun Countdown.whenText(now: Instant, is24Hour: Boolean): String {
     val day = when (daysFrom(now)) {
         0L -> ""
         in 1L..6L -> target.format(WEEKDAY)
-        else -> target.format(DATE)
+        in -180L..180L -> target.format(DATE)
+        else -> target.format(DATE_AND_YEAR)
     }
     return day + target.format(if (is24Hour) CLOCK_24 else CLOCK_12)
 }

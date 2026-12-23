@@ -22,7 +22,7 @@ val KINDS: Map<String, (Block) -> Any?> = mapOf(
 )
 
 /** No line break inside, and no brackets of another block. */
-private val BLOCK = Regex("""\[\[([a-z]+)((?:(?!\[\[|\]\]).)*)\]\]""")
+private val BLOCK = Regex("""\[\[([a-z]++)((?:(?!\[\[|\]\]).)*)\]\]""")
 
 /** Duet's screen puts a word joiner before the last word and isolates around names. */
 private val MARKS = Regex("[\\u2060\\u2068\\u2069]")
@@ -85,11 +85,12 @@ val ChatMessage.prose: String
         return parts.filterIsInstance<Part.Prose>().joinToString("\n") { it.text }
     }
 
-/** The reply chips of this message, all its chips blocks together; null if it has none. */
+/** The reply chips of this message, all its chips blocks together and no more than three; null if it has none. */
 val ChatMessage.replyChips: Chips?
     get() {
         val all = ownParts.mapNotNull { (it as? Part.Drawn)?.value as? Chips }
-        return if (all.isEmpty()) null else Chips(all.flatMap { it.labels }, all.any { it.openOnPhone })
+        val labels = all.flatMap { it.labels }.distinct()
+        return if (all.isEmpty()) null else Chips(labels.take(MAX_CHIPS), all.any { it.openOnPhone } || labels.size > MAX_CHIPS)
     }
 
 /** The blocks of this message that have a screen of their own: all but the reply chips. */
@@ -99,17 +100,21 @@ val ChatMessage.drawings: List<Part.Drawn>
 /** What one screen draws. [tapped]: the place in [values] to open at; [arrivedAt]: when the newest of them came. */
 data class Drawing(val values: List<Any>, val tapped: Int, val arrivedAt: Long)
 
-/** All blocks of [kind] in the turn of message [id]; null if that message has gone, or has none any more. */
-fun List<ChatMessage>.drawing(id: String, kind: String): Drawing? {
+/** All blocks of [kind] in the turn of message [id], opened at its [nth]; null if that message has gone, or has none any more. */
+fun List<ChatMessage>.drawing(id: String, kind: String, nth: Int = 0): Drawing? {
     val drawn = turnAround(id).flatMap { m -> m.drawings.filter { it.block.kind == kind }.map { m to it.value } }
-    val tapped = drawn.indexOfFirst { (m, _) -> m.id == id }
-    return if (tapped < 0) null else Drawing(drawn.map { it.second }, tapped, drawn.maxOf { it.first.timeMillis })
+    val own = drawn.indices.filter { drawn[it].first.id == id }
+    val tapped = own.getOrNull(nth) ?: own.lastOrNull()
+    return if (tapped == null) null else Drawing(drawn.map { it.second }, tapped, drawn.maxOf { it.first.timeMillis })
 }
 
-/** Whether the chips of [id] may still be tapped: its turn is the last thing in the thread. */
+/** Longer apart than this, two messages of Claude's in a row are not one answer: the question is an old one. */
+private const val SAME_ANSWER_MILLIS = 10 * 60_000L
+
+/** Whether the chips of [id] may still be tapped: the answer they belong to is the last thing in the thread. */
 fun List<ChatMessage>.isLive(id: String): Boolean {
     val last = lastOrNull() ?: return false
-    return turnAround(id).any { it.id == last.id }
+    return turnAround(id).any { it.id == last.id } && last.timeMillis - first { it.id == id }.timeMillis <= SAME_ANSWER_MILLIS
 }
 
 private val OPEN_BLOCK = Regex("""\[\[(?:[a-z][^\[\]\n]*\]?)?$""")

@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
 const val EXTRA_ROUTE = "route"
 const val ROUTE_VOICE = "voice"
 const val ROUTE_CONVERSATION = "conversation"
-private const val ROUTE_BLOCK = "block/{messageId}/{kind}"
+private const val ROUTE_BLOCK = "block/{messageId}/{kind}/{nth}"
 private const val INPUT_KEY = "text"
 private const val TAG = "DuetWatch"
 
@@ -203,7 +203,7 @@ private fun DuetApp(
         }
     }
 
-    val openBlock: (String, String) -> Unit = { id, kind -> nav.navigate("block/${Uri.encode(id)}/$kind") { launchSingleTop = true } }
+    val openBlock: (String, String, Int) -> Unit = { id, kind, nth -> nav.navigate("block/${Uri.encode(id)}/$kind/$nth") { launchSingleTop = true } }
 
     LaunchedEffect(launch) { nav.show(launch.route) }
 
@@ -250,8 +250,9 @@ private fun DuetApp(
             composable(ROUTE_BLOCK) { entry ->
                 val id = entry.arguments?.getString("messageId").orEmpty()
                 val kind = entry.arguments?.getString("kind").orEmpty()
+                val nth = entry.arguments?.getString("nth")?.toIntOrNull() ?: 0
                 val messages = phone?.messages ?: return@composable // not read yet
-                val drawing = remember(messages) { messages.drawing(id, kind) }
+                val drawing = remember(messages) { messages.drawing(id, kind, nth) }
                 if (drawing != null) {
                     BlockScreen(kind, drawing)
                 } else {

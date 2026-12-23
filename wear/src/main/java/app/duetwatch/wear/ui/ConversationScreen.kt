@@ -76,7 +76,7 @@ fun ConversationScreen(
     onLockPhone: (() -> Unit)?, // null: the phone app is not set up to lock
     onOpenLink: (url: String) -> Unit = {},
     onReply: (messageId: String, label: String) -> Unit = { _, _ -> },
-    onOpenBlock: (messageId: String, kind: String) -> Unit = { _, _ -> },
+    onOpenBlock: (messageId: String, kind: String, nth: Int) -> Unit = { _, _, _ -> },
 ) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
@@ -125,7 +125,7 @@ fun ConversationScreen(
                     onOpenLink = onOpenLink,
                     chipsLive = messages.isLive(m.id),
                     onReply = { label -> onReply(m.id, label) },
-                    onOpenBlock = { kind -> onOpenBlock(m.id, kind) },
+                    onOpenBlock = { kind, nth -> onOpenBlock(m.id, kind, nth) },
                     modifier = Modifier
                         .transformedHeight(this, spec)
                         .graphicsLayer { with(spec) { applyContainerTransformation(scrollProgress) } },
@@ -152,7 +152,7 @@ private fun MessageItem(
     onOpenLink: (String) -> Unit,
     chipsLive: Boolean,
     onReply: (label: String) -> Unit,
-    onOpenBlock: (kind: String) -> Unit,
+    onOpenBlock: (kind: String, nth: Int) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -227,13 +227,16 @@ internal fun ReplyChips(chips: Chips, live: Boolean, onReply: (label: String) ->
     if (chips.openOnPhone) ChipRow(listOf("Open on phone"), R.drawable.ic_phone) { onOpenPhone() }
 }
 
-/** One chip per drawing of a message. It opens the screen that draws it. */
+/** One chip per drawing of a message. It opens the screen that draws it: the [nth] of its kind in the message. */
 @Composable
-internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String) -> Unit) {
+internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String, nth: Int) -> Unit) {
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     // A label may take two lines; AM or PM does not go to the second one alone.
     val labels = drawings.map { blockLabel(it, is24Hour = is24Hour).replace(" AM", "\u00A0AM").replace(" PM", "\u00A0PM") }
-    if (drawings.isNotEmpty()) ChipRow(labels, R.drawable.ic_open, lines = 2) { onOpen(drawings[it].block.kind) }
+    if (drawings.isNotEmpty()) ChipRow(labels, R.drawable.ic_open, lines = 2) { i ->
+        val kind = drawings[i].block.kind
+        onOpen(kind, drawings.take(i).count { it.block.kind == kind })
+    }
 }
 
 /** One small button per label, under a bubble. A host is cut at its start ([overflow]): its end says whose it is. [onClick] gets the label's place in the list. */
