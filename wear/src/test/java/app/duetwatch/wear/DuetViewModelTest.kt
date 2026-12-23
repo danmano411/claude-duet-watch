@@ -484,6 +484,17 @@ class DuetViewModelTest {
         assertEquals(UiState.Listening(), vm.state.value)
     }
 
+    @Test fun aSecondSubmitWhileSendingDoesNothing() = runTest {
+        echo = null
+        val vm = vm()
+        vm.submit("Tuesday", spoken = false)
+        runCurrent()
+        vm.submit("Tuesday", spoken = false) // a second tap on a chip
+        runCurrent()
+        assertEquals(UiState.Sending("Tuesday"), vm.state.value)
+        assertEquals(1, sent.size)
+    }
+
     @Test fun noSystemInputShowsAnError() = runTest {
         voiceAvailable = false
         keyboardAvailable = false

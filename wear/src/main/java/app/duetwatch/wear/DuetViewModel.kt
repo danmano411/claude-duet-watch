@@ -140,10 +140,10 @@ class DuetViewModel(
         }
     }
 
-    /** Spoken or typed text. Blank text is never sent. */
+    /** Spoken or typed text. Blank text is never sent, and nothing new while a send is in flight. */
     fun submit(text: String, spoken: Boolean) {
         val t = text.trim()
-        if (t.isEmpty()) return
+        if (t.isEmpty() || busy) return
         val ask = Ask(t, spoken)
         launchJob { deliver(ask) }
     }
