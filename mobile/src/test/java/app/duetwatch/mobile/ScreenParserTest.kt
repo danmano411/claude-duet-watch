@@ -17,6 +17,8 @@ class ScreenParserTest {
     private fun bubble(left: Int, right: Int, vararg texts: ScreenNode, top: Int = 100) =
         node(top = top, kids = arrayOf(node(kids = arrayOf(node(left = left, right = right, kids = texts)))))
 
+    private fun parse(root: ScreenNode) = ScreenParser.parse(root, density = 3.25f)
+
     private val box = node(editable = true, left = 247, right = 852)
 
     // Positions as measured on a 1216 px wide phone.
@@ -28,7 +30,7 @@ class ScreenParserTest {
             node(left = 52, right = 1164), // a divider
             bubble(780, 1184, node("Thanks a lot", left = 826, right = 1119), node("!", left = 1049, right = 1093)),
         ))
-        val lines = ScreenParser.parse(node(kids = arrayOf(node("Session title", left = 100, right = 500), list, box)))
+        val lines = parse(node(kids = arrayOf(node("Session title", left = 100, right = 500), list, box)))
         assertEquals(
             listOf(ScreenLine("What time is it?", true), ScreenLine("It is three.\nAnything else?", false), ScreenLine("Thanks a lot", true)),
             lines.lines,
@@ -48,11 +50,11 @@ class ScreenParserTest {
 
     @Test fun aListThatCanStillScrollDownIsNotAtItsNewestMessage() {
         val list = node(scrollable = true, moreBelow = true, kids = arrayOf(bubble(52, 600, node("An old answer", left = 98, right = 400))))
-        assertEquals(Screen(listOf(ScreenLine("An old answer", false)), atEnd = false), ScreenParser.parse(node(kids = arrayOf(list, box))))
+        assertEquals(Screen(listOf(ScreenLine("An old answer", false)), atEnd = false), parse(node(kids = arrayOf(list, box))))
     }
 
     private fun linesOf(vararg rows: ScreenNode, moreAbove: Boolean = true) =
-        ScreenParser.parse(node(kids = arrayOf(node(scrollable = true, moreAbove = moreAbove, kids = rows), box))).lines
+        parse(node(kids = arrayOf(node(scrollable = true, moreAbove = moreAbove, kids = rows), box))).lines
 
     @Test fun aRowCutOffByTheTopEdgeIsSkippedMidListAndMarkedWhenItIsTheNewest() {
         val cut = bubble(52, 600, node("the end of a long answer", left = 98, right = 400), top = 0)
@@ -77,7 +79,8 @@ class ScreenParserTest {
     private fun button(label: String, left: Int, right: Int, top: Int, bottom: Int) =
         node(left = left, right = right, top = top, bottom = bottom, button = true, description = label)
 
-    private fun row(top: Int, vararg kids: ScreenNode) = node(top = top, kids = kids)
+    // A rich row has containers that start left of its text, though not as far left as a plain bubble.
+    private fun row(top: Int, vararg kids: ScreenNode) = node(top = top, kids = arrayOf(node(left = 65, right = 850, top = top, kids = kids)))
 
     private val listRow = row(
         1219,
@@ -175,6 +178,6 @@ class ScreenParserTest {
 
     @Test fun aScreenWithoutAMessageBoxIsNotAConversation() {
         val list = node(scrollable = true, kids = arrayOf(bubble(52, 600, node("A session", left = 98, right = 400))))
-        assertEquals(emptyList<ScreenLine>(), ScreenParser.parse(node(kids = arrayOf(list))).lines)
+        assertEquals(emptyList<ScreenLine>(), parse(node(kids = arrayOf(list))).lines)
     }
 }

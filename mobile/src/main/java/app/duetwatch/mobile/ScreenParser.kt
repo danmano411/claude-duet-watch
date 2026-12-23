@@ -19,18 +19,21 @@ object ScreenParser {
     // A short name, then the message between isolate marks: the marks do not depend on the language.
     private val QUOTED = Regex("[^\u2068]{1,20}: \u2068(.+)\u2069", RegexOption.DOT_MATCHES_ALL)
     private val MARKER = Regex("\u2022|\\d{1,3}\\.?")
+    // Claude's plain bubble starts 16 dp from the edge; the rows of a rich reply start at 20 dp or more.
+    private const val BUBBLE_EDGE_DP = 18
 
-    fun parse(root: ScreenNode): Screen {
+    /** [density]: pixels per dp, as the positions are in pixels. */
+    fun parse(root: ScreenNode, density: Float): Screen {
         val none = Screen(emptyList(), atEnd = true)
         val all = root.flatten()
         // Only a conversation has a message box; lists of sessions and settings do not.
         if (all.none { it.editable }) return none
         val list = all.filter { it.scrollable }.maxByOrNull { it.texts().size } ?: return none
         // A list that does not say it can scroll down counts as showing the newest message.
-        return Screen(lines(list), atEnd = !list.moreBelow)
+        return Screen(lines(list, (BUBBLE_EDGE_DP * density).toInt()), atEnd = !list.moreBelow)
     }
 
-    private fun lines(list: ScreenNode): List<ScreenLine> {
+    private fun lines(list: ScreenNode, edge: Int): List<ScreenLine> {
         // Top to bottom, whichever way round the list hands over its rows. A row without text is a
         // spacer or a divider. One block is one message: a row, or all the rows of one rich reply.
         val blocks = ArrayList<MutableList<ScreenNode>>()
@@ -39,7 +42,7 @@ object ScreenParser {
             when {
                 row.text != null -> open = null // bare text directly in the list is a date line
                 row.texts().isEmpty() -> Unit
-                isRich(row, list) -> open?.add(row) ?: mutableListOf(row).also { blocks += it; open = it }
+                isRich(row, list, edge) -> open?.add(row) ?: mutableListOf(row).also { blocks += it; open = it }
                 else -> { blocks += mutableListOf(row); open = null }
             }
         }
@@ -49,7 +52,7 @@ object ScreenParser {
             // is an answer taller than the screen: passed on marked, to continue a line already read.
             val cut = list.moreAbove && rows.first().top <= list.top
             if (cut && i < blocks.lastIndex) return@mapIndexedNotNull null
-            if (isRich(rows.first(), list)) {
+            if (isRich(rows.first(), list, edge)) {
                 val texts = rows.map { richText(it, list) }
                 ScreenLine(texts.joinToString("\n"), fromUser = false, cutTop = cut, rows = texts)
             } else {
@@ -69,15 +72,14 @@ object ScreenParser {
     /**
      * A row of a reply with a heading, list, code or table: Claude's, its text at the text edge
      * and nothing at a bubble's own left edge, as a plain bubble has.
-     * ponytail: the edges are shares of the width, read off one phone (bubble 52 and text 98 of
-     * 1216 px). Where they differ, each row of such a reply is a message of its own again.
+     * ponytail: read off one version of Duet. Should its edges move, each row of such a reply is a
+     * message of its own again.
      */
-    private fun isRich(row: ScreenNode, list: ScreenNode): Boolean {
-        val width = list.right - list.left
+    private fun isRich(row: ScreenNode, list: ScreenNode, edge: Int): Boolean {
         val nodes = row.flatten()
         return !row.isUsers() && nodes.none { it.description == CARD } &&
-            row.texts().minOf { it.left } - list.left < width / 5 &&
-            nodes.none { it.left - list.left in 1..width * 6 / 100 }
+            row.texts().minOf { it.left } - list.left < (list.right - list.left) / 5 &&
+            nodes.none { it.left - list.left in 1..edge }
     }
 
     private fun ScreenNode.isUsers() = flatten().any { it.description?.startsWith("You: ") == true }

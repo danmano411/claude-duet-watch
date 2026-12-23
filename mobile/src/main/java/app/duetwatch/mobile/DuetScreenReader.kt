@@ -2,6 +2,9 @@ package app.duetwatch.mobile
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -42,6 +45,9 @@ class ScreenNode(
  */
 class DuetScreenReader : AccessibilityService() {
     private var last: Screen? = null
+    private var seen: Screen? = null // what the latest look found, until a second look agrees
+    private val main = Handler(Looper.getMainLooper())
+    private val look = Runnable { read() }
 
     override fun onServiceConnected() {
         Log.i(TAG, "screen reader connected")
@@ -63,10 +69,19 @@ class DuetScreenReader : AccessibilityService() {
 
     private fun read() {
         val pkg = Settings(this).duetPackage ?: return
+        // While the list scrolls, the nodes of one look are from different moments and make up messages
+        // that are not there. So nothing comes from the cache, and two looks in a row have to agree.
+        if (Build.VERSION.SDK_INT >= 33) clearCache()
         val root = rootInActiveWindow ?: return
         if (root.packageName != pkg) return
-        val screen = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)))
+        val screen = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)), resources.displayMetrics.density)
         if (screen.lines.isEmpty() || screen == last) return
+        if (screen != seen) {
+            seen = screen
+            main.removeCallbacks(look)
+            main.postDelayed(look, SECOND_LOOK_MILLIS)
+            return
+        }
         last = screen
         Log.i(TAG, "duet screen: ${screen.lines.size} messages, atEnd=${screen.atEnd}")
         val repo = StateRepository.get(this)
@@ -76,6 +91,7 @@ class DuetScreenReader : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        main.removeCallbacks(look)
         Log.i(TAG, "screen reader stopped")
         if (instance === this) {
             instance = null
@@ -106,6 +122,7 @@ class DuetScreenReader : AccessibilityService() {
 
     companion object {
         private const val TAG = "DuetScreen"
+        private const val SECOND_LOOK_MILLIS = 200L
         private const val MAX_NODES = 600 // ponytail: a longer screen is cut off here; raise if messages go missing
         @Volatile private var instance: DuetScreenReader? = null
 
