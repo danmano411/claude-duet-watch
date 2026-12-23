@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -45,7 +46,8 @@ class ScreenNode(
  */
 class DuetScreenReader : AccessibilityService() {
     private var last: Screen? = null
-    private var seen: Screen? = null // what the latest look found, until a second look agrees
+    private var seen: Screen? = null // what the latest look found, until a later look agrees
+    private var seenAt = 0L
     private val main = Handler(Looper.getMainLooper())
     private val look = Runnable { read() }
 
@@ -70,18 +72,21 @@ class DuetScreenReader : AccessibilityService() {
     private fun read() {
         val pkg = Settings(this).duetPackage ?: return
         // While the list scrolls, the nodes of one look are from different moments and make up messages
-        // that are not there. So nothing comes from the cache, and two looks in a row have to agree.
+        // that are not there. So nothing comes from the cache, and two looks a moment apart have to agree.
         if (Build.VERSION.SDK_INT >= 33) clearCache()
         val root = rootInActiveWindow ?: return
         if (root.packageName != pkg) return
         val screen = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)), resources.displayMetrics.density)
         if (screen.lines.isEmpty() || screen == last) return
+        val now = SystemClock.uptimeMillis()
         if (screen != seen) {
             seen = screen
+            seenAt = now
             main.removeCallbacks(look)
             main.postDelayed(look, SECOND_LOOK_MILLIS)
             return
         }
+        if (now - seenAt < SECOND_LOOK_MILLIS) return // an event in between: the look that waits decides
         last = screen
         Log.i(TAG, "duet screen: ${screen.lines.size} messages, atEnd=${screen.atEnd}")
         val repo = StateRepository.get(this)

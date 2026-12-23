@@ -269,6 +269,35 @@ class StateLogicTest {
         assertEquals(thread, thread.withScreen(above, atEnd = true, now = 900L))
     }
 
+    @Test fun aLineThatCanBeTwoMessagesWaitsForAnotherLook() {
+        val old = "Here are your meetings tomorrow.\n\u2022 9:30 design review"
+        val thread = PhoneState(messages = listOf(
+            msg("w1", "my meetings", true), msg("n1", "Here are your meetings tomorrow.", false), msg("w2", "plan my week", true), noPreview("n2"),
+        ))
+        val stale = thread.withScreen(screen(old), now = 900L)
+        assertEquals(thread, stale)
+        assertEquals(thread.texts().dropLast(1) + answer, stale.withScreen(screen(">plan my week", answer), now = 950L).texts())
+    }
+
+    @Test fun ofTwoMessagesThatStartTheSameTheEqualOneOrTheOneBesideItsQuestionIsTaken() {
+        val same = "The design review is at 2:30 in room 4B, and Priya asked for the screenshots."
+        fun thread(first: String) = PhoneState(messages = listOf(
+            msg("w1", "when is it", true), msg("n1", first, false), msg("w2", "say that again", true), msg("n2", same, false),
+        ))
+        val longer = "$same Shall I add them?"
+        val up = screen(">when is it", longer)
+        assertEquals(thread(longer), thread(longer).withScreen(up, atEnd = false, now = 900L))
+        assertEquals(listOf("when is it", longer, "say that again", same), thread(same).withScreen(up, atEnd = false, now = 900L).texts())
+    }
+
+    @Test fun theAnswerToAQuestionAskedTwiceFollowsTheSecondOne() {
+        val again = "Done. The review is at 3 now."
+        for (first in listOf(msg("n1", "Done.", false), noPreview("n1"))) {
+            val thread = PhoneState(messages = listOf(msg("w1", "yes", true), first, msg("w2", "yes", true)))
+            assertEquals(thread.texts() + again, thread.withScreen(screen(">yes", again), now = 900L).texts())
+        }
+    }
+
     @Test fun aPreviewOfOneShortSentenceIsFoundByTheMessagesAroundIt() {
         val reply = "Here are your meetings tomorrow.\n\u2022 9:30 design review"
         val thread = PhoneState(messages = listOf(
@@ -281,6 +310,9 @@ class StateLogicTest {
         val thread = PhoneState(messages = listOf(msg("w1", "plan my week", true), noPreview("n1")))
         val top = thread.withScreen(screen(">plan my week", "Here is the week.\nMonday is full."), atEnd = false, now = 900L)
         assertEquals("Here is the week.\nMonday is full." to true, top.messages.last().let { it.text to it.cut })
+        val more = top.withScreen(screen(">plan my week", "Here is the week.\nMonday is full.", ">thanks"), now = 950L)
+        assertEquals(false, more.messages[1].cut) // the same text with something under it: that was all
+        assertEquals(top, top.withScreen(listOf(ScreenLine("Nothing like it.", false, cutTop = true)), now = 950L))
         val end = top.withScreen(listOf(ScreenLine("Monday is full.\nTuesday is free.", false, cutTop = true)), now = 950L)
         assertEquals("Here is the week.\nMonday is full.\nTuesday is free." to false, end.messages.last().let { it.text to it.cut })
     }
