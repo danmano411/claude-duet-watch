@@ -4,15 +4,17 @@ import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
+import app.duetwatch.shared.noPreview
+import app.duetwatch.shared.shownText
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -27,7 +29,7 @@ const val CONFIRM_TIMEOUT_MS = 10_000L
 /** How long the voice screen waits for Duet's answer before handing over to Messages. */
 const val ANSWER_TIMEOUT_MS = 60_000L
 
-/** Duet updates a streaming answer in place; it is read aloud once its text stops changing this long. */
+/** Duet updates a streaming answer in place; each message of it is read aloud once its text stops changing this long. */
 const val SPEAK_SETTLE_MS = 1_500L
 
 private const val REJECTED = "" // never a message id
@@ -74,7 +76,7 @@ class DuetViewModel(
     private val startVoice: () -> Boolean, // false: no mic permission or no recognizer
     private val stopVoice: () -> Unit, // stop capturing, the recognizer still delivers a result
     private val openKeyboard: () -> Boolean, // false: no system input on this watch
-    private val speak: (String) -> Unit, // no-op while muted
+    private val speak: (text: String, queue: Boolean) -> Unit, // no-op while muted; queue: after what is being read
     private val stopSpeaking: () -> Unit,
     private val scope: CoroutineScope,
     private val newId: () -> String = { UUID.randomUUID().toString() },
@@ -90,6 +92,7 @@ class DuetViewModel(
 
     private var job: Job? = null
     private var retry: () -> Unit = ::listen
+    private var hushed = false // a tap: nothing more of this answer is read
 
     /** A send in flight always finishes (confirm, hand-off), so new input waits until it has. */
     private val busy get() = _state.value is UiState.Sending
@@ -104,6 +107,12 @@ class DuetViewModel(
             _state.value = UiState.Idle
             keyboard()
         }
+    }
+
+    /** A tap on the voice screen: stop reading, and leave the rest of the answer unread. */
+    fun hush() {
+        hushed = true
+        stopSpeaking()
     }
 
     /** Opens the system input. */
@@ -193,33 +202,57 @@ class DuetViewModel(
             Status.SENT, Status.RECEIVED -> _state.value = UiState.Waiting(ask.text)
         }
 
-        // The answer is the first message from Duet that comes after ours in the thread. Duet re-posts
-        // its whole history, so it must also be an id we had not seen before sending.
+        // The answer is what Duet says after ours in the thread, up to the next message of the user's:
+        // often several short messages. Duet re-posts its whole history, so each must also be an id we
+        // had not seen before sending.
         // Duet can also turn the message down after the phone passed it on; the phone then marks it FAILED.
-        val seen = ask.seen
-        val answerId = withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
+        val answers = phone.mapNotNull { s -> s?.messages?.answerTo(req.id, ask.seen)?.takeIf { it.isNotEmpty() } }
+        val rejected = withTimeoutOrNull(ANSWER_TIMEOUT_MS) {
             phone.mapNotNull { s ->
-                if (s?.messages?.any { it.id == req.id && it.status == Status.FAILED } == true) REJECTED
-                else s?.messages?.dropWhile { it.id != req.id }?.firstOrNull { !it.fromUser && it.id !in seen }?.id
+                val messages = s?.messages.orEmpty()
+                when {
+                    messages.any { it.id == req.id && it.status == Status.FAILED } -> true
+                    messages.answerTo(req.id, ask.seen).isNotEmpty() -> false
+                    else -> null
+                }
             }.first()
         }
-        if (answerId == REJECTED) return fail(UiState.SendFailed, again)
-        if (answerId == null) {
+        if (rejected == true) return fail(UiState.SendFailed, again)
+        if (rejected == null) {
             _state.value = UiState.Waiting(ask.text, late = true)
             return
         }
-        // Follow the answer while Duet streams it in place; read it aloud once, when it settles.
-        var said = false
-        phone.mapNotNull { s -> s?.messages?.firstOrNull { it.id == answerId }?.text }
-            .distinctUntilChanged()
-            .collectLatest { answer ->
-                _state.value = UiState.Answer(answer)
-                delay(SPEAK_SETTLE_MS)
-                if (ask.spoken && !said && voiceScreenShowing) {
-                    said = true
-                    speak(answer)
+        follow(answers.distinctUntilChanged(), ask.spoken)
+    }
+
+    private fun List<ChatMessage>.answerTo(id: String, seen: Set<String>) =
+        dropWhile { it.id != id }.drop(1).dropWhile { it.fromUser }.takeWhile { !it.fromUser }.filter { it.id !in seen }
+
+    /**
+     * Shows the answer as it grows, in place or by more messages. Each message is read aloud once,
+     * when it settles; what has been read is not read again, however it grows.
+     */
+    private suspend fun follow(answers: Flow<List<ChatMessage>>, aloud: Boolean) = coroutineScope {
+        hushed = false
+        val said = HashMap<String, String>() // id to the text that was read
+        val settling = HashMap<String, Pair<String, Job>>()
+        answers.collect { answer ->
+            _state.value = UiState.Answer(answer.joinToString("\n\n") { it.shownText })
+            val ids = answer.mapTo(HashSet()) { it.id }
+            for (m in answer) {
+                if (m.noPreview || m.id in said || settling[m.id]?.first == m.text) continue
+                settling[m.id]?.second?.cancel()
+                settling[m.id] = m.text to launch {
+                    delay(SPEAK_SETTLE_MS)
+                    // A line read off Duet's screen changes its id when the notification arrives.
+                    val renamed = said.any { (id, text) -> id !in ids && m.text.startsWith(text) }
+                    if (aloud && !hushed && !renamed && voiceScreenShowing) {
+                        speak(m.text, said.isNotEmpty())
+                        said[m.id] = m.text
+                    }
                 }
             }
+        }
     }
 
     /** The phone could not deliver it by itself: have it open the hand-off to Duet. */

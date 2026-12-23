@@ -207,7 +207,7 @@ private fun DuetApp(
                     onConversation = { nav.show(ROUTE_CONVERSATION) },
                     onToggleMute = { speaker.muted = !speaker.muted },
                     onOpenPhone = { onPhone(link::open) },
-                    onTap = speaker::stop,
+                    onTap = vm::hush,
                 )
             }
             composable(ROUTE_CONVERSATION) {

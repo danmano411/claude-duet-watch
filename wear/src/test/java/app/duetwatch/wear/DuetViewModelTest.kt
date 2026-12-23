@@ -1,6 +1,7 @@
 package app.duetwatch.wear
 
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.NO_PREVIEW
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
@@ -35,6 +36,7 @@ class DuetViewModelTest {
     private var keyboardAvailable = true
     private var keyboardOpened = 0
     private val spoken = mutableListOf<String>()
+    private val queued = mutableListOf<Boolean>()
     private val calls = mutableListOf<String>()
     private var ids = 0
 
@@ -52,7 +54,7 @@ class DuetViewModelTest {
         startVoice = { calls += "startVoice"; voiceAvailable },
         stopVoice = { calls += "stopVoice" },
         openKeyboard = { keyboardOpened++; keyboardAvailable },
-        speak = { spoken += it },
+        speak = { text, queue -> spoken += text; queued += queue },
         stopSpeaking = { calls += "stopSpeaking" },
         scope = backgroundScope,
         newId = { "id${ids++}" },
@@ -335,6 +337,82 @@ class DuetViewModelTest {
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
         assertEquals(UiState.Answer("Hello there, and more"), vm.state.value)
         assertEquals(1, spoken.size)
+    }
+
+    @Test fun anAnswerInSeveralMessagesGrowsAndEachIsSpokenInOrder() = runTest {
+        val vm = vm()
+        say(vm, "plan my week")
+        listOf("a" to "Monday.", "b" to "Tuesday.", "c" to "Wednesday.").forEach { (id, text) ->
+            incoming(id, text)
+            advanceTimeBy(1_000)
+        }
+        assertEquals(UiState.Answer("Monday.\n\nTuesday.\n\nWednesday."), vm.state.value)
+        advanceTimeBy(SPEAK_SETTLE_MS)
+        assertEquals(listOf("Monday.", "Tuesday.", "Wednesday."), spoken)
+        assertEquals(listOf(false, true, true), queued) // the later ones wait for the one being read
+        incoming("b", "Tuesday.") // a re-post
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(3, spoken.size)
+    }
+
+    @Test fun theAnswerEndsAtTheNextMessageOfTheUsers() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("a", "hi")
+        mine("typed", "something else", Status.RECEIVED)
+        incoming("b", "about something else")
+        runCurrent()
+        assertEquals(UiState.Answer("hi"), vm.state.value)
+    }
+
+    // A line read off Duet's screen takes the notification's id when that arrives.
+    @Test fun anAnswerThatChangesItsIdIsNotSpokenAgain() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("s1", "hi there")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        phone.update { s -> s.copy(messages = s.messages.map { if (it.id == "s1") it.copy(id = "n1", text = "hi there, friend") else it }) }
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(UiState.Answer("hi there, friend"), vm.state.value)
+        assertEquals(listOf("hi there"), spoken)
+    }
+
+    @Test fun aReplyWithNoPreviewIsNotReadOutUntilItsTextIsThere() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        phone.update { it.copy(messages = it.messages.appended(ChatMessage("n", NO_PREVIEW, false, 0, Status.RECEIVED, cut = true))) }
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(UiState.Answer("Long message"), vm.state.value)
+        assertTrue(spoken.isEmpty())
+        incoming("n", "Here is all of it.")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("Here is all of it."), spoken)
+    }
+
+    @Test fun aTapStopsTheReadingAndWhatWasStillToBeRead() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("a", "Monday.")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        incoming("b", "Tuesday.")
+        runCurrent()
+        calls.clear()
+        vm.hush()
+        incoming("c", "Wednesday.")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("stopSpeaking"), calls)
+        assertEquals(listOf("Monday."), spoken)
+        assertEquals(UiState.Answer("Monday.\n\nTuesday.\n\nWednesday."), vm.state.value)
+    }
+
+    @Test fun aMessageAfterTheTimeoutLeavesTheHandOverStanding() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        advanceTimeBy(ANSWER_TIMEOUT_MS + 1)
+        incoming("a", "sorry, that took a while")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(UiState.Waiting("hello", late = true), vm.state.value)
+        assertTrue(spoken.isEmpty())
     }
 
     @Test fun typedSendIsNotSpoken() = runTest {

@@ -37,6 +37,7 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Status
+import app.duetwatch.shared.shownText
 import app.duetwatch.wear.R
 
 // Tune on the watch.
@@ -143,7 +144,7 @@ private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, o
                 .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
         ) {
             Text(
-                m.text,
+                m.shownText,
                 color = DuetColors.Text,
                 style = MaterialTheme.typography.bodyMedium,
             )
