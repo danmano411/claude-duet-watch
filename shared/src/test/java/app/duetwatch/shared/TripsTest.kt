@@ -48,6 +48,18 @@ class TripsTest {
         assertNull(day("B @ 1,2", title = ""))
     }
 
+    @Test fun aRouteIsLabelledByItsFirstAndLastPlace() {
+        assertEquals("DL123, ATL to London Heathrow", routeOf(out, on)!!.label)
+        assertEquals("ATL to JFK", routeOf(out, head = "")!!.label)
+        assertEquals("DL123, ATL to JFK", (parts("[[route DL123: $out]]").single() as Part.Drawn).let { blockLabel(it) })
+    }
+
+    @Test fun aLegIsOneSentenceThatNamesALaterDay() {
+        assertEquals("DL123, ATL to JFK, leaves 9:30 AM, arrives 11:45 AM.", routeOf(out)!!.legs.single().spoken(is24Hour = false))
+        assertEquals("JFK to London Heathrow, leaves 13:00, arrives 01:00 the next day.", routeOf(on, head = "")!!.legs.single().spoken(is24Hour = true))
+        assertEquals(-1, routeOf("HND 2026-12-29T01:00+09:00 > HNL 2026-12-28T13:00-10:00")!!.legs.single().daysLater)
+    }
+
     @Test fun legsOfOneTurnAreJoinedByDeparture() {
         val legs = mergeLegs(listOf(routeOf(on)!!, routeOf(out)!!, routeOf(out)!!))
         assertEquals(listOf("ATL", "JFK"), legs.map { it.from })

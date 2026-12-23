@@ -2,13 +2,31 @@ package app.duetwatch.shared
 
 import java.time.LocalTime
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** Both times are in the offset Duet wrote, and are shown as the wall time there. */
 data class Leg(val from: String, val to: String, val departs: OffsetDateTime, val arrives: OffsetDateTime, val carrier: String?)
 
 /** The legs of one block. */
-data class Route(val legs: List<Leg>)
+data class Route(val legs: List<Leg>) {
+    val label get() = (legs.first().carrier?.let { "$it, " } ?: "") + "${legs.first().from} to ${legs.last().to}"
+}
+
+/** Dates from the departure's to the arrival's, each at its own place: below 0 across the date line. */
+val Leg.daysLater: Long get() = ChronoUnit.DAYS.between(departs.toLocalDate(), arrives.toLocalDate())
+
+/** A leg as TalkBack reads it, one sentence. */
+fun Leg.spoken(is24Hour: Boolean): String {
+    val later = when (daysLater) {
+        0L -> ""
+        1L -> " the next day"
+        -1L -> " the day before"
+        else -> " $daysLater days later"
+    }
+    return (carrier?.let { "$it, " } ?: "") + "$from to $to, leaves ${departs.toLocalTime().clock(is24Hour)}, " +
+        "arrives ${arrives.toLocalTime().clock(is24Hour)}$later."
+}
 
 data class Stop(val name: String, val lat: Double, val lon: Double, val time: LocalTime?)
 

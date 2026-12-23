@@ -47,3 +47,11 @@ A moment to count down to, as a date, a time and the offset from UTC. The offset
     [[countdown Boarding: 2026-12-28T09:30-05:00]]
 
 The soonest countdown still ahead is also shown by the countdown complication.
+
+## route
+
+The legs of a flight or train journey. The head is the carrier and can be left out; an item is the place and time of departure, `>`, then the place and time of arrival. Each time is a date, a time and the offset from UTC at that place, and is shown as the wall time there.
+
+    [[route DL123: ATL 2026-12-28T09:30-05:00 > JFK 2026-12-28T11:45-05:00]]
+
+A time on a later date than the departure's has "+1" beside it. While a departure is ahead the screen says how long until it. The legs of one answer are drawn together, by departure. A leg that arrives before it leaves makes the line stay text.

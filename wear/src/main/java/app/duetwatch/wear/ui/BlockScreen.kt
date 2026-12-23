@@ -8,6 +8,8 @@ import app.duetwatch.shared.Countdown
 import app.duetwatch.shared.Day
 import app.duetwatch.shared.Drawing
 import app.duetwatch.shared.Progress
+import app.duetwatch.shared.Route
+import app.duetwatch.shared.mergeLegs
 import app.duetwatch.shared.mergeDays
 
 /** The screen behind a chip: all blocks of one [kind] in a turn, drawn together. */
@@ -25,5 +27,10 @@ fun BlockScreen(kind: String, drawing: Drawing) {
         "card" -> CardScreen(drawing.values.filterIsInstance<Card>(), openAt = drawing.tapped, arrived)
         "progress" -> ProgressScreen(drawing.values.filterIsInstance<Progress>(), openAt = drawing.tapped, arrived)
         "countdown" -> CountdownScreen(drawing.values.filterIsInstance<Countdown>(), openAt = drawing.tapped, arrived)
+        "route" -> {
+            val routes = drawing.values.filterIsInstance<Route>()
+            val legs = mergeLegs(routes)
+            RouteScreen(legs, openAt = legs.indexOf(routes[drawing.tapped].legs.first()), arrived)
+        }
     }
 }

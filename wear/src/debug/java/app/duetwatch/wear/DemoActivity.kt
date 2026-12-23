@@ -31,6 +31,7 @@ import java.time.temporal.ChronoUnit
  *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | links | chips | oldchips | empty
  *        schedule | event (its detail) | schedulechat | scheduleanswer (the chips that open it)
  *        card | progress | countdown | ended (the screens behind a chip)
+ *        route
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -51,6 +52,7 @@ class DemoActivity : ComponentActivity() {
                         "progress" -> BlockScreen("progress", drawing("[[progress Reading goal: 12 / 30]]", "[[progress Steps: 8200 / 10000]]"))
                         "countdown" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(95)}]]"))
                         "ended" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(-5)}]]"))
+                        "route" -> BlockScreen("route", sampleTrip())
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
                         "schedule" -> BlockScreen("schedule", scheduleMessages().drawing("2", "schedule")!!)
                         "event" -> EventScreen((scheduleMessages()[2].drawings.single().value as Day).events.single())
@@ -69,6 +71,11 @@ private fun drawing(vararg blocks: String) =
 
 private fun sampleCard() = drawing(
     "[[card Flight DL123: Gate = B12 | Seat = 14C | Terminal = International Terminal F, north security checkpoint]]",
+)
+
+private fun sampleTrip() = drawing(
+    "[[route DL123: ATL ${fromNow(95)} > JFK ${fromNow(230)}]]",
+    "[[route Eurostar: London St Pancras 2027-01-03T21:01Z > Amsterdam Centraal 2027-01-04T01:12+01:00]]",
 )
 
 private fun fromNow(minutes: Long) = OffsetDateTime.now().plusMinutes(minutes).truncatedTo(ChronoUnit.SECONDS).toString()
