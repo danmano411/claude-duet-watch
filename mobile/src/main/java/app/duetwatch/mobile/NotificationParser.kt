@@ -56,7 +56,7 @@ object NotificationParser {
             .take(8).joinToString("") { "%02x".format(it) }
 
     private fun chat(id: String, time: Long, text: String, fromUser: Boolean) =
-        ChatMessage(id = id, text = text, fromUser = fromUser, timeMillis = time, status = Status.RECEIVED)
+        ChatMessage(id = id, text = if (fromUser) WatchInstructions.unmarked(text) else text, fromUser = fromUser, timeMillis = time, status = Status.RECEIVED)
 
     @Suppress("DEPRECATION")
     private fun replyAction(n: Notification): Notification.Action? =

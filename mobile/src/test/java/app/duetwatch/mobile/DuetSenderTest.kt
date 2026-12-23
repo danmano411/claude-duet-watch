@@ -54,6 +54,14 @@ class DuetSenderTest {
         assertEquals("hi", RemoteInput.getResultsFromIntent(replies().single())?.getCharSequence("r")?.toString())
     }
 
+    @Test fun theWatchSignGoesToDuetOnlyWhenTheSettingIsOn() = runBlocking {
+        ReplyCache.set(pkg, action(pending()))
+        sender.send("off")
+        Settings(context).watchReplies = true
+        sender.send("on")
+        assertEquals(listOf("off", "on \u231A"), replies().map { RemoteInput.getResultsFromIntent(it)?.getCharSequence("r")?.toString() })
+    }
+
     @Test fun cancelledActionIsDroppedAndNeedsPhone() = runBlocking {
         val pi = pending()
         ReplyCache.set(pkg, action(pi))

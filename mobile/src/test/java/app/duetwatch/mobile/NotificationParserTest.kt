@@ -7,6 +7,9 @@ import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.os.Parcel
+import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.Status
 import android.graphics.drawable.Icon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +47,23 @@ class NotificationParserTest {
         val p = NotificationParser.parse("k", n)
         assertEquals(listOf("hello", "mine", "bare"), p.messages.map { it.text })
         assertEquals(listOf(false, true, true), p.messages.map { it.fromUser })
+    }
+
+    @Test fun theWatchSignIsTakenOffTheUsersMessagesOnly() {
+        val n = chat(
+            Triple("hi \u231A", 1L, me), Triple("hi \u231A\uFE0F", 2L, null), Triple("\u231A", 3L, me),
+            Triple("wear a \u231A", 4L, duet), Triple("a \u231A in the middle", 5L, me),
+        ).build()
+        assertEquals(
+            listOf("hi", "hi", "\u231A", "wear a \u231A", "a \u231A in the middle"),
+            NotificationParser.parse("k", n).messages.map { it.text },
+        )
+    }
+
+    @Test fun theEchoOfAMarkedSendIsTheSameMessage() {
+        val sent = PhoneState(messages = listOf(ChatMessage("w1", "hello", true, 1_000L, Status.SENT)))
+        val echo = NotificationParser.parse("k", chat(Triple("hello \u231A", 1_050L, me)).build()).messages
+        assertEquals(sent, sent.withIncoming(echo))
     }
 
     @Test fun plainTextPrefersBigText() {

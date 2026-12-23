@@ -1,0 +1,34 @@
+package app.duetwatch.mobile
+
+import android.content.Context
+
+/**
+ * "Watch-sized replies": only about 170 characters of each Duet message reach the watch, so Duet is
+ * told, in a note the user sends it, to answer marked messages in several short ones. The mark is
+ * added on the way to Duet only: the stored thread and the watch never have it.
+ */
+object WatchInstructions {
+    private const val MARK = '\u231A' // the watch sign
+
+    /** Raise when [TEXT] changes: the checklist then says Duet has an older note. */
+    const val VERSION = 1
+
+    val TEXT = "When a message from me ends with $MARK, I am reading your answer on a small watch. Please remember this. " +
+        "For those messages only: answer in one to five separate short messages, each under 160 characters, instead of one long one. " +
+        "Put the answer itself in the first. Use whole sentences and no headings, tables or code. " +
+        "If the full answer needs more room, give the short version and say the rest is worth reading on the phone. " +
+        "Never ask me to approve, send, buy or delete something with a one-word answer there; tell me to open the phone."
+
+    /** What Duet is given for a message of the user's. */
+    fun forDuet(context: Context, text: String) = if (Settings(context).watchReplies) "$text $MARK" else text
+
+    /**
+     * A message of the user's as Duet shows it back, without the mark, whether or not the setting is
+     * still on. The emoji variant sign may follow it, and Duet's screen puts a word joiner before it.
+     */
+    fun unmarked(text: String): String {
+        val end = text.trimEnd().removeSuffix("\uFE0F")
+        if (!end.endsWith(MARK)) return text
+        return end.dropLast(1).trimEnd { it.isWhitespace() || it == '\u2060' }.ifEmpty { text }
+    }
+}
