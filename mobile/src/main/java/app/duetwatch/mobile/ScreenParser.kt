@@ -16,6 +16,8 @@ object ScreenParser {
     private const val COPY_CODE = "Copy code"
     private const val COPY_TABLE = "Copy table"
     private const val INVISIBLE = "\u2060\u2068\u2069" // word joiner, and the isolates around names
+    // A short name, then the message between isolate marks: the marks do not depend on the language.
+    private val QUOTED = Regex("[^\u2068]{1,20}: \u2068(.+)\u2069", RegexOption.DOT_MATCHES_ALL)
     private val MARKER = Regex("\u2022|\\d{1,3}\\.?")
 
     fun parse(root: ScreenNode): Screen {
@@ -54,10 +56,10 @@ object ScreenParser {
                 val texts = row.texts()
                 val leftGap = texts.minOf { it.left } - list.left
                 val rightGap = list.right - texts.maxOf { it.right }
+                val fromUser = row.isUsers() || leftGap > rightGap
                 // A lone character next to other text is a marker on the bubble, not part of the message.
                 val words = texts.filter { it.text!!.trim().length > 1 }.ifEmpty { texts }
-                val text = words.joinToString("\n") { said(it, row) }
-                val fromUser = row.isUsers() || leftGap > rightGap
+                val text = row.quoted().takeIf { fromUser } ?: words.joinToString("\n") { said(it, row) }
                 ScreenLine(if (fromUser) WatchInstructions.unmarked(text) else text, fromUser, cutTop = cut)
             }
         }
@@ -78,6 +80,14 @@ object ScreenParser {
     }
 
     private fun ScreenNode.isUsers() = flatten().any { it.description?.startsWith("You: ") == true }
+
+    /**
+     * The user's row describes itself as "You: " and the whole message between isolate marks. That
+     * leaves out what else is in the row, such as the read receipt "Seen".
+     */
+    private fun ScreenNode.quoted(): String? = flatten()
+        .firstNotNullOfOrNull { n -> n.description?.let(QUOTED::matchEntire) }
+        ?.let { m -> m.groupValues[1].filterNot { it in INVISIBLE }.trim() }
 
     /** A rich row's text. Nodes on one line are a list marker and its item, or the cells of a table row. */
     private fun richText(row: ScreenNode, list: ScreenNode): String =

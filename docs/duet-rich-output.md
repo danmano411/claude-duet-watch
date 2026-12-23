@@ -22,12 +22,12 @@ Read off Claude Duet in December 2026. This is its layout, not an API, and it ca
 | Choices | One sentence | Not measured |
 | Draft or file | Only the sentence around it | Not measured |
 | Slow answer | An ongoing "Working on it" notification first | Not measured |
-| The user's message | Not measured | A row described "You: ..." |
+| The user's message | Not measured | A row described "You: ..." with the whole message |
 
 Also on the screen:
 
 - A reply with a heading, list, code or table is several list rows drawn as one bubble.
 - A plain bubble has a node at its own left edge. The rows of a rich reply start at the text edge.
 - A word joiner sits before the last word, and isolate characters surround names.
-- "Show more" is a button, not message text.
+- "Show more" is a button and "Seen" a read receipt, neither is message text.
 - A "New replies" divider can sit inside one reply. It has a description and no text.

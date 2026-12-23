@@ -127,6 +127,25 @@ class ScreenParserTest {
         assertEquals(listOf("a", "thanks", "b", "plain", "c", "d"), lines.map { it.text })
     }
 
+    // The user's row as measured, with a read receipt below the bubble. Its description has the whole
+    // message between isolate marks, in any language.
+    @Test fun theUsersMessageIsReadFromItsDescriptionWithoutSeenOrShowMore() {
+        fun user(description: String?) = node(
+            top = 314, description = description,
+            kids = arrayOf(
+                text("How many leap", 280, 441, right = 1080),
+                node(left = 964, right = 1080, button = true, kids = arrayOf(text("Show more", 964, 955))),
+                text("Seen", 1100, 1010, right = 1180),
+            ),
+        )
+        assertEquals(
+            listOf(ScreenLine("How many leap years?", true)),
+            linesOf(user("T\u00fa: \u2068How many leap years?\u2069"), moreAbove = false),
+        )
+        // Without such a description the row's text is read as before.
+        assertEquals(listOf(ScreenLine("How many leap\nSeen", true)), linesOf(user(null), moreAbove = false))
+    }
+
     @Test fun aRichReplyCutOffAtItsFirstRowIsMarkedOrSkippedWhole() {
         val first = row(0, text("end of one", 98, 10))
         val second = row(200, text("and more", 98, 220))
