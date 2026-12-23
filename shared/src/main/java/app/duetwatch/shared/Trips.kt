@@ -46,6 +46,8 @@ fun route(block: Block): Route? = runCatching {
             val leg = Leg(from, to, OffsetDateTime.parse(departs), OffsetDateTime.parse(arrives), block.head.ifEmpty { null })
             // As instants: flying west may land at an earlier local time.
             require(!leg.departs.isAfter(leg.arrives))
+            require(leg.departs.year in YEARS && leg.arrives.year in YEARS)
+            require(" > " !in from) // three places in a row: when the middle one is left again is not said
             leg
         },
     )
@@ -68,9 +70,9 @@ fun places(block: Block): StopDay? = runCatching {
 /** The legs of a turn by departure; a repeated one counts once. */
 fun mergeLegs(routes: List<Route>): List<Leg> = routes.flatMap { it.legs }.distinct().sortedBy { it.departs.toInstant() }
 
-/** One [StopDay] per title, in the order Duet wrote them; a repeated stop counts once. */
+/** One [StopDay] per title, in the order Duet wrote them; a stop repeated from an earlier line counts once. */
 fun mergeStops(days: List<StopDay>): List<StopDay> = days.groupBy { it.title }
-    .map { (title, same) -> StopDay(title, same.flatMap { it.stops }.distinct()) }
+    .map { (title, same) -> StopDay(title, same.fold(emptyList()) { all, day -> all + (day.stops - all.toSet()) }) }
 
 /** A search for the name around the place: Duet knows coordinates by heart, and they can be a few streets off. */
 val Stop.mapUrl: String get() = "https://www.google.com/maps/search/${URLEncoder.encode(name, "UTF-8").replace("+", "%20")}/" +

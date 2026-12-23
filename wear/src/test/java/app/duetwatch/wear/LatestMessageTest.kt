@@ -26,6 +26,15 @@ class LatestMessageTest {
 
     @Test fun onlyUserMessagesHasNoText() = assertNull(PhoneState(messages = listOf(msg("1", "hi", true))).latestDuetText())
 
+    @Test fun chipsInAMessageOfTheirOwnDoNotHideTheAnswer() = assertEquals(
+        "Which day?", PhoneState(messages = listOf(msg("1", "Which day?", false), msg("2", "[[chips: Tue | Fri]]", false))).latestDuetText(),
+    )
+
+    @Test fun chipsAloneDoNotBringBackAnOlderAnswer() = assertEquals(
+        "2 reply choices",
+        PhoneState(messages = listOf(msg("1", "Old.", false), msg("2", "And now?", true), msg("3", "[[chips: Tue | Fri]]", false))).latestDuetText(),
+    )
+
     @Test fun blankIsNoText() = assertNull(PhoneState(messages = listOf(msg("1", "  \n", false))).latestDuetText())
 
     @Test fun aBlockIsItsLabelOnTheTile() {
@@ -73,6 +82,7 @@ class LatestMessageTest {
 
     @Test fun anEndedCountdownFallsBackToTheText() {
         assertEquals("See you there.", tileLine(thread(gone, "See you there."), false, now).text)
+        assertEquals(TileLine("Gym, 11:00 AM", false, Instant.parse("2026-12-29T00:00:00Z")), tileLine(thread(gone), false, now)) // then it needs its day
     }
 
     @Test fun tileIsDrawnAgainWhenItsCountdownEnds() {
@@ -93,7 +103,7 @@ class LatestMessageTest {
     @Test fun theCountdownsStillAheadComeSoonestFirst() {
         val s = thread(
             "[[countdown Later: 2026-12-29T09:00Z]]", gone, "me:[[countdown Mine: 2026-12-28T13:00Z]]",
-            "Soon: $boarding",
+            "Soon: $boarding", boarding, "[[countdown Same moment: 2026-12-28T14:30Z]]",
         )
         assertEquals(listOf("Boarding", "Later"), s.countdownsAhead(now).map { it.label })
         assertEquals(emptyList<String>(), thread("no countdown").countdownsAhead(now).map { it.label })

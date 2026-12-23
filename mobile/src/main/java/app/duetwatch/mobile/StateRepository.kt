@@ -260,25 +260,32 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
  * An answer that has grown taller than the screen: [known] is what was read while its top was
  * still showing, [shown] its paragraphs that are on screen now. Returns [known] carried on with
  * [shown] where the end of one is the start of the other (the last shared paragraph may have
- * grown), or null when they do not overlap, or only by the first letters of one line. A table that
- * has run off the top is text on screen, as its header is gone, so then the table in [known] becomes text too.
+ * grown), or null when they do not overlap, or only by the first letters of one line. A table is
+ * text on screen while only its header has arrived, and again once that has run off the top, so a table is
+ * compared as its text too; one in [known] stays a table unless there is more to add.
  */
-internal fun stitched(known: String, shown: String): String? =
-    overlapped(known, shown) ?: overlapped(known.lines().joinToString("\n", transform = ::withoutTable), shown)
-
-private fun withoutTable(line: String): String {
-    val table = (parts(line).singleOrNull() as? Part.Drawn)?.value as? Table ?: return line
-    return (listOf(table.headers) + table.rows).joinToString("\n") { row -> row.filterNot { it.isEmpty() || it == NO_CELL }.joinToString(", ") }
-}
-
-private fun overlapped(known: String, shown: String): String? {
+internal fun stitched(known: String, shown: String): String? {
     val a = known.split("\n")
     val b = shown.split("\n")
+    overlap(a, b)?.let { return (a.take(it) + b).joinToString("\n") }
+    val text = a.flatMap(::asText)
+    val all = text.take(overlap(text, b.flatMap(::asText)) ?: return null) + b
+    return if (text != a && all.flatMap(::asText) == text) known else all.joinToString("\n")
+}
+
+/** The lines of a table as they read on screen without its header; any other line as it is. */
+private fun asText(line: String): List<String> {
+    val table = (parts(line).singleOrNull() as? Part.Drawn)?.value as? Table ?: return listOf(line)
+    return (listOf(table.headers) + table.rows).flatMap { row -> row.filterNot { it.isEmpty() || it == NO_CELL }.joinToString(", ").split("\n") }
+}
+
+/** How many lines of [a] come before [b], where the end of [a] is the start of [b]; null if it is not. */
+private fun overlap(a: List<String>, b: List<String>): Int? {
     for (k in a.indices) {
         val n = a.size - k
         val telling = n > 1 || a[k].length >= MIN_OVERLAP || (a[k] == b[0] && a[k].isNotEmpty())
         if (n <= b.size && telling && (0 until n).all { i -> if (i == n - 1) b[i].startsWith(a[k + i].removeSuffix("]]")) else b[i] == a[k + i] }) {
-            return (a.take(k) + b).joinToString("\n")
+            return k
         }
     }
     return null

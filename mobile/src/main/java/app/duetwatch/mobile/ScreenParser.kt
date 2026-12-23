@@ -99,16 +99,19 @@ object ScreenParser {
     private fun card(row: ScreenNode): String? {
         val nodes = row.flatten()
         if (nodes.none { it.description == CARD } || nodes.any { it.editable }) return null
-        val lines = ArrayList<MutableList<ScreenNode>>()
-        for (n in row.texts().sortedBy { it.top }) {
-            // Label and value need not start level: one that starts above the other's end is beside it.
-            lines.lastOrNull()?.takeIf { n.top < it.first().bottom }?.add(n) ?: lines.add(mutableListOf(n))
-        }
+        val lines = row.texts().byLine()
         if (lines.size < 2 || lines.first().size != 1 || lines.drop(1).any { it.size != 2 }) return null
-        val words = lines.map { line -> line.sortedBy { it.left }.map { said(it, row) } }
+        val words = lines.map { line -> line.map { said(it, row) } }
         val card = Card(words[0][0], words.drop(1).map { it[0] to it[1] })
         val block = "[[card ${card.title}: " + card.rows.joinToString(" | ") { "${it.first} = ${it.second}" } + "]]"
         return block.takeIf { (parts(it).singleOrNull() as? Part.Drawn)?.value == card }
+    }
+
+    /** Top to bottom, and each line left to right. Beside a tall text the others may start lower: above its end is still the same line. */
+    private fun List<ScreenNode>.byLine(): List<List<ScreenNode>> {
+        val lines = ArrayList<MutableList<ScreenNode>>()
+        for (n in sortedBy { it.top }) lines.lastOrNull()?.takeIf { n.top < it.first().bottom }?.add(n) ?: lines.add(mutableListOf(n))
+        return lines.map { line -> line.sortedBy { it.left } }
     }
 
     private fun ScreenNode.isUsers() = flatten().any { it.description?.startsWith("You: ") == true }
@@ -123,7 +126,7 @@ object ScreenParser {
 
     /** A rich row's text. Nodes on one line are a list marker and its item, or the cells of a table row. */
     private fun richText(row: ScreenNode, list: ScreenNode): String = table(row)
-        ?: row.texts().sortedWith(compareBy({ it.top }, { it.left })).groupBy { it.top }.values.joinToString("\n") { line ->
+        ?: row.texts().byLine().joinToString("\n") { line ->
             val words = line.map { said(it, row) }
             val marker = words.first()
             // A marker touches its item; table cells stand well apart.
@@ -142,11 +145,7 @@ object ScreenParser {
     private fun table(row: ScreenNode): String? {
         if (row.buttons(COPY_TABLE).isEmpty()) return null
         val cells = row.texts()
-        val lines = ArrayList<MutableList<ScreenNode>>()
-        for (c in cells.sortedBy { it.top }) {
-            // Beside a tall cell the others may start lower: above its end is still the same line.
-            lines.lastOrNull()?.takeIf { c.top < it.first().bottom }?.add(c) ?: lines.add(mutableListOf(c))
-        }
+        val lines = cells.byLine()
         val lefts = cells.map { it.left }.distinct().sorted()
         val grid = lines.map { line -> lefts.map { left -> line.filter { it.left == left }.joinToString("\n") { said(it, row) } } }
         if (grid.size < 2 || grid.drop(1).any { it[0].isEmpty() }) return null // without its first cell a line may belong to the one above

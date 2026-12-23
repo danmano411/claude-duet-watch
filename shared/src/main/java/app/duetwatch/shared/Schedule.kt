@@ -13,14 +13,14 @@ data class Event(val start: OffsetDateTime, val end: OffsetDateTime, val title: 
 /** [events] by start; the last may end on the next day. */
 data class Day(val date: LocalDate, val events: List<Event>)
 
-private val ITEM = Regex("""(\d\d?:\d\d)-(\d\d?:\d\d) (.+)""")
+private val ITEM = Regex("""(\d\d?:\d\d) ?[-–] ?(\d\d?:\d\d) (.+)""")
 internal val WALL_TIME = DateTimeFormatter.ofPattern("H:mm")
 private const val PLACE = " @ "
 
 /** `[[schedule 2026-12-28 -05:00: 09:30-10:45 CS 2110 @ Room 4 | 14:00-15:00 Review]]`, one day. */
 fun parseSchedule(b: Block): Day? = runCatching {
     val (day, zone) = b.head.split(' ').also { require(it.size == 2) }
-    val date = LocalDate.parse(day)
+    val date = LocalDate.parse(day).also { require(it.year in YEARS) }
     val offset = ZoneOffset.of(zone)
     Day(date, b.items.map { event(it, date, offset) }.sorted())
 }.getOrNull()

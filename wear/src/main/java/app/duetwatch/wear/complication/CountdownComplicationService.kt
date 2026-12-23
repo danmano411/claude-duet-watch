@@ -28,12 +28,13 @@ import app.duetwatch.wear.ROUTE_CONVERSATION
 import app.duetwatch.wear.tile.readState
 import java.time.Instant
 
-/** The countdowns in Duet's stored messages that have not ended at [now], soonest first. */
+/** The countdowns in Duet's stored messages that have not ended at [now], soonest first, one for each moment. */
 fun PhoneState.countdownsAhead(now: Instant): List<Countdown> = messages
     .filterNot { it.fromUser }
     .flatMap { parts(it.text) }
     .mapNotNull { (it as? Part.Drawn)?.value as? Countdown }
     .filter { it.target.toInstant() > now }
+    .distinctBy { it.target.toInstant() }
     .sortedBy { it.target.toInstant() }
 
 /**

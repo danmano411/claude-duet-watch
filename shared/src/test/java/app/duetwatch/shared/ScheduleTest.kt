@@ -47,12 +47,18 @@ class ScheduleTest {
         assertEquals(listOf("Lunch @ Sam's" to "Midtown", "Mail sam@example.com" to null), events.map { it.title to it.place })
     }
 
+    @Test fun aDashMayBeLongOrHaveSpaces() {
+        val events = parse("[[schedule 2026-12-28 -05:00: 09:00 - 10:00 a | 10:00\u201311:00 b]]")!!.events
+        assertEquals(listOf("a", "b"), events.map { it.title })
+    }
+
     @Test fun aMalformedScheduleStaysText() {
         for (body in listOf(
             ": 09:00-10:00 a", // no day
             " 2026-12-28: 09:00-10:00 a", // no offset
             " 2026-02-30 -05:00: 09:00-10:00 a",
             " 2026-12-28 -25:00: 09:00-10:00 a",
+            " +300000000-12-31 -05:00: 09:00-10:00 a",
             " 2026-12-28 -05:00: 09:00 a", // no end
             " 2026-12-28 -05:00: 09:00-10:00", // no title
             " 2026-12-28 -05:00: 09:00-10:60 a",

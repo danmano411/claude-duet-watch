@@ -14,9 +14,9 @@ One to three answers to tap, each at most 25 characters. No head.
 
     [[chips: Tuesday | Thursday | Neither]]
 
-A tap sends the label to Duet. Chips can be tapped only while their answer is the last thing in the conversation.
+A tap sends the label to Duet. Chips can be tapped only while their answer is the last thing in the conversation, and not once Duet has written again more than 10 minutes later. A message never has more than three.
 
-Duet writes the label and can act for you, so a label that could read as permission ("Yes", "Send it", "ok" and the like, anything with a non-English letter, or only emoji) is never offered as a tap. One "Open on phone" chip stands in its place.
+Duet writes the label and can act for you, so a label that could read as permission or an order ("Yes", "Send it", "Turn it off", "ok" and the like, anything with a letter other than a to z once its accent is off, or only emoji) is not offered as a tap. One "Open on phone" chip stands in its place. This is a list of English words and a few rules, so it catches the common ways to say yes, not every one. The note to Duet is the other half: it says never to ask for a go-ahead on the watch.
 
 ## schedule
 

@@ -1,22 +1,31 @@
 package app.duetwatch.wear.tile
 
+import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Countdown
 import app.duetwatch.shared.Part
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Progress
 import app.duetwatch.shared.blockLabel
-import app.duetwatch.shared.daysFrom
+import app.duetwatch.shared.drawings
 import app.duetwatch.shared.parts
+import app.duetwatch.shared.prose
 import app.duetwatch.shared.proseText
+import app.duetwatch.shared.replyChips
 import app.duetwatch.shared.turnAround
 import java.time.Instant
 
 /** Characters kept for the tile; the layout ellipsizes to 3 lines, this only keeps the proto small. */
 const val TILE_MAX_CHARS = 160
 
-/** Newest message from Duet (not from the user), cut to [TILE_MAX_CHARS], or null if there is none. */
+/** Newest message from Duet to read out: not one that is only the reply chips to the one before it. */
+private fun PhoneState.newestToRead(): ChatMessage? {
+    val newest = messages.lastOrNull { !it.fromUser } ?: return null
+    return messages.turnAround(newest.id).lastOrNull { it.replyChips == null || it.prose.isNotBlank() || it.drawings.isNotEmpty() } ?: newest
+}
+
+/** [newestToRead], cut to [TILE_MAX_CHARS], or null if there is none. */
 fun PhoneState.latestDuetText(now: Instant = Instant.now(), is24Hour: Boolean = false): String? {
-    val text = messages.lastOrNull { !it.fromUser }?.proseText(now, is24Hour)?.trim().orEmpty()
+    val text = newestToRead()?.proseText(now, is24Hour)?.trim().orEmpty()
     if (text.isEmpty()) return null
     if (text.length <= TILE_MAX_CHARS) return text
     // Do not split a surrogate pair.
@@ -33,10 +42,10 @@ private fun PhoneState.newestMeter(now: Instant): Part.Drawn? {
     }
 }
 
-/** When a countdown's line stops being true: at its end, or at midnight if it names the day. */
+/** When a countdown's line stops being true: at its end, and at midnight, for the day it names or does not. */
 private fun Countdown.staleAt(now: Instant): Instant {
     val midnight = now.atOffset(target.offset).toLocalDate().plusDays(1).atStartOfDay().toInstant(target.offset)
-    return if (daysFrom(now) == 0L) target.toInstant() else minOf(midnight, target.toInstant())
+    return target.toInstant().takeIf { it > now && it < midnight } ?: midnight
 }
 
 /**
@@ -51,6 +60,9 @@ fun tileLine(state: PhoneState?, readFailed: Boolean, now: Instant = Instant.now
     state == null -> TileLine("No messages yet", true)
     !state.listenerEnabled || !state.duetPackageSet -> TileLine("Finish setup on phone", true)
     else -> state.newestMeter(now)?.let { TileLine(blockLabel(it, now, is24Hour), false, (it.value as? Countdown)?.staleAt(now)) }
-        ?: state.latestDuetText(now, is24Hour)?.let { TileLine(it, false) }
+        ?: state.latestDuetText(now, is24Hour)?.let { text ->
+            val countdowns = state.newestToRead()!!.drawings.mapNotNull { it.value as? Countdown }
+            TileLine(text, false, countdowns.minOfOrNull { it.staleAt(now) })
+        }
         ?: TileLine("No messages yet", true)
 }

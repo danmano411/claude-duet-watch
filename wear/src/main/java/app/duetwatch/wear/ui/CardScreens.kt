@@ -101,6 +101,13 @@ fun ProgressScreen(values: List<Progress>, openAt: Int, arrived: String) = Pages
 /** 12.0 is "12", 2.5 is "2.5". */
 private fun plain(n: Double) = BigDecimal.valueOf(n).stripTrailingZeros().toPlainString()
 
+/** Watches from API 36 keep an app on screen when they doze, so it has to ask whether they do. */
+@Composable
+internal fun rememberAwake(): Boolean {
+    val ambient = if (Build.VERSION.SDK_INT >= 36) rememberAmbientModeManager() else null
+    return ambient == null || ambient.currentAmbientMode is AmbientMode.Interactive
+}
+
 /** The time left, large. It runs only while the screen is seen and the watch is awake. */
 @Composable
 fun CountdownScreen(values: List<Countdown>, openAt: Int, arrived: String) {

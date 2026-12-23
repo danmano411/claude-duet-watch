@@ -30,7 +30,9 @@ class TripsTest {
     }
 
     @Test fun oneBadLegSpoilsTheLine() {
-        for (bad in listOf("ATL > JFK", "ATL 09:30 > JFK 11:45", "ATL 2026-12-28T09:30 > JFK 2026-12-28T11:45", "ATL 2026-12-28T09:30Z"))
+        for (bad in listOf("ATL > JFK", "ATL 09:30 > JFK 11:45", "ATL 2026-12-28T09:30 > JFK 2026-12-28T11:45", "ATL 2026-12-28T09:30Z",
+            "ATL 2026-12-28T09:30-05:00 > ORD 2026-12-28T11:45-06:00 > JFK 2026-12-28T15:45-05:00", // when does ORD to JFK leave?
+            "A +999999999-12-31T23:59Z > B +999999999-12-31T23:59Z"))
             assertNull(bad, routeOf(out, bad))
     }
 
@@ -74,6 +76,7 @@ class TripsTest {
     @Test fun daysOfOneTurnAreJoinedInTheOrderWritten() {
         val days = mergeStops(listOf(day("A @ 1,2", title = "Sat")!!, day("B @ 1,2", title = "Fri")!!, day("A @ 1,2", "C @ 1,2", title = "Sat")!!))
         assertEquals(listOf("Sat" to listOf("A", "C"), "Fri" to listOf("B")), days.map { d -> d.title to d.stops.map { it.name } })
+        assertEquals(3, mergeStops(listOf(day("Hotel @ 1,2", "Museum @ 3,4", "Hotel @ 1,2")!!)).single().stops.size) // there and back
     }
 
     @Test fun theMapUrlHasDotsInAnyLocale() {

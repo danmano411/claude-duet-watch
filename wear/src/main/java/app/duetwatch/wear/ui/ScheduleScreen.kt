@@ -152,7 +152,8 @@ private fun DayPage(day: Day, arrived: String, now: Instant, onEvent: (Event) ->
     val line = with(density) { style.lineHeight.toDp() }
     val hour = with(density) { ((line + BOX_GAP) * (60 / SHORTEST_MINUTES.toInt())).roundToPx().toDp() }
     val top = line / 2 + FADE_TOP // of midnight's line, so its label is whole
-    val firstHour = (if (isNow) nowMinutes else minutes(first.start.toLocalDateTime())) / 60
+    // Opens at the present, or at the last event once they are all behind.
+    val firstHour = (if (isNow) minOf(nowMinutes, day.events.maxOf { minutes(it.start.toLocalDateTime()) }) else minutes(first.start.toLocalDateTime())) / 60
     val scroll = rememberScrollState(with(density) { hour.roundToPx() } * firstHour)
 
     val measurer = rememberTextMeasurer()
@@ -167,7 +168,8 @@ private fun DayPage(day: Day, arrived: String, now: Instant, onEvent: (Event) ->
 
     val hourPx = with(density) { hour.toPx() }
     // The last step stops short, at the end.
-    val byTheHour = rememberSteps(ceil(scroll.maxValue / hourPx).toInt(), { scroll.value / hourPx }) { scroll.animateScrollTo((it * hourPx).roundToInt()) }
+    val steps = ceil(scroll.maxValue / hourPx).toInt()
+    val byTheHour = rememberSteps(steps, { if (scroll.canScrollForward) scroll.value / hourPx else steps.toFloat() }) { scroll.animateScrollTo((it * hourPx).roundToInt()) }
 
     ScreenScaffold(scroll, timeText = {}) {
         Column(Modifier.fillMaxSize()) {
@@ -296,11 +298,12 @@ private fun Modifier.fadingEnds() = graphicsLayer(compositingStrategy = Composit
     )
 }
 
-/** The present, each minute and whenever the screen comes back: a timer alone stands still while the watch sleeps. */
+/** The present, each minute and whenever the screen comes back or the watch wakes: a timer alone stands still while it sleeps. */
 @Composable
 private fun rememberNow(): State<Instant> {
     val owner = LocalLifecycleOwner.current
-    return produceState(Instant.now(), owner) {
+    val awake = isAwake()
+    return produceState(Instant.now(), owner, awake) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 value = Instant.now()

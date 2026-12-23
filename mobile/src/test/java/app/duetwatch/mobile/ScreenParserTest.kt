@@ -227,6 +227,10 @@ class ScreenParserTest {
         assertEquals("Highs:\nCity, High\nAtlanta, 12\nBoston, 2\nMiami, 25", grown("Boston, 2\nMiami, 25"))
         assertEquals("Highs:\nCity, High\nAtlanta\nBoston, 2\nMiami, 25", grown("Atlanta\nBoston, 2\nMiami, 25", known = block("Atlanta", "Boston; 2")))
         assertEquals(null, grown("Denver, 8\nMiami, 25"))
+        // The other way round: text while only the header had arrived.
+        assertEquals("Highs:\n" + block("Atlanta; 12"), grown("Highs:\n" + block("Atlanta; 12"), known = "City, High"))
+        // Scrolled a little, with nothing new, it stays a table.
+        assertEquals("Highs:\n" + block("Atlanta; 12", "Boston; 2"), grown("Atlanta, 12\nBoston, 2"))
     }
 
     @Test fun twoRepliesThatAreOnlyCodeStayTwoMessages() {
