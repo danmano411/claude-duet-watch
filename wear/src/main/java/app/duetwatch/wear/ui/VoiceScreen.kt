@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -31,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextMeasurer
@@ -106,6 +109,14 @@ fun VoiceScreen(
     // A fresh list per answer, so a new answer opens at its first line (a streaming update keeps the position).
     val listState = remember(answering) { TransformingLazyColumnState() }
     val haptics = LocalHapticFeedback.current
+    // Reply chips come into view with their question, not with the controls under them.
+    val chipsId = answer?.messages?.lastOrNull { it.replyChips != null }?.id
+    val controls = with(LocalDensity.current) { (CONTROL_ROW_HEIGHT + CONTROL_GAP * 2).toPx() }
+    LaunchedEffect(chipsId) {
+        if (chipsId == null) return@LaunchedEffect
+        withFrameNanos {} // laid out by now
+        listState.scrollBy(-controls)
+    }
     LaunchedEffect(listening, answering) { if (listening || answering) haptics.performHapticFeedback(TICK) }
 
     val config = LocalConfiguration.current
