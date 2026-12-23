@@ -20,6 +20,15 @@ class StateLogicTest {
         assertEquals(listOf("a", "b", "c"), s.messages.map { it.id })
     }
 
+    @Test fun theEchoOfAMessageThatEndsWithAWatchSignIsNotASecondMessage() {
+        val sent = msg("w1", "I love my \u231A", true, time = 1_000L, status = Status.SENT)
+        for (echo in listOf("I love my", "I love my \u231A")) { // the setting off, and on
+            val heard = msg("n1", echo, true, time = 1_200L)
+            assertEquals(listOf(sent), PhoneState(messages = listOf(sent)).withIncoming(listOf(heard)).messages)
+            assertEquals(listOf(sent), PhoneState(messages = listOf(heard)).withSent(sent).messages)
+        }
+    }
+
     @Test fun duetsNotSentNoticeFailsOnlyTheSendJustBeforeIt() {
         val old = msg("w1", "first", true, time = 1_000L, status = Status.SENT)
         val recent = msg("w2", "second", true, time = 500_000L, status = Status.SENT)

@@ -27,6 +27,9 @@ import kotlinx.coroutines.tasks.await
 
 private const val ECHO_WINDOW_MILLIS = 2 * 60 * 1000L
 
+// A watch sign the user typed at the end is taken off the echo too, see [WatchInstructions.unmarked].
+private fun echoes(sent: String, echo: String) = echo == sent || echo == WatchInstructions.unmarked(sent)
+
 /**
  * Incoming Duet messages. The user's own echoed messages are dropped when a SENT message with the
  * same text was sent within 2 minutes of the echo's own timestamp (stable across re-posts of the history).
@@ -36,7 +39,7 @@ private const val ECHO_WINDOW_MILLIS = 2 * 60 * 1000L
 fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
     var out = messages
     for (m in incoming) {
-        if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && it.text == m.text && abs(m.timeMillis - it.timeMillis) <= ECHO_WINDOW_MILLIS }) continue
+        if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && echoes(it.text, m.text) && abs(m.timeMillis - it.timeMillis) <= ECHO_WINDOW_MILLIS }) continue
         if (out.none { it.id == m.id }) {
             val key = m.text.letters()
             val list = out
@@ -76,7 +79,7 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
 fun PhoneState.withSent(sent: ChatMessage): PhoneState =
     copy(messages = messages
         .filterNot {
-            it.fromUser && it.status == Status.RECEIVED && it.id != sent.id && it.text == sent.text &&
+            it.fromUser && it.status == Status.RECEIVED && it.id != sent.id && echoes(sent.text, it.text) &&
                 abs(it.timeMillis - sent.timeMillis) <= ECHO_WINDOW_MILLIS
         }
         .appended(sent))
