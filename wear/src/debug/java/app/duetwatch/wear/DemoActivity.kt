@@ -32,6 +32,7 @@ import java.time.temporal.ChronoUnit
  *        schedule | event (its detail) | schedulechat | scheduleanswer (the chips that open it)
  *        card | progress | countdown | ended (the screens behind a chip)
  *        route | places
+ *        table | table2 (two columns) | longtable (five, long cells) | tablechat
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -58,6 +59,10 @@ class DemoActivity : ComponentActivity() {
                         "schedule" -> BlockScreen("schedule", scheduleMessages().drawing("2", "schedule")!!)
                         "event" -> EventScreen((scheduleMessages()[2].drawings.single().value as Day).events.single())
                         "schedulechat" -> ConversationScreen(scheduleMessages(), {}, {}, {}, {}, onLockPhone = null)
+                        "table" -> BlockScreen("table", tableMessages().drawing("2", "table")!!)
+                        "table2" -> BlockScreen("table", tableMessages().drawing("4", "table")!!)
+                        "longtable" -> BlockScreen("table", tableMessages().drawing("5", "table")!!)
+                        "tablechat" -> ConversationScreen(tableMessages(), {}, {}, {}, {}, onLockPhone = null)
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
                 }
@@ -172,6 +177,14 @@ private fun scheduleMessages(): List<ChatMessage> {
         "[[schedule ${today.plusDays(1)} ${now.offset}: 08:00-08:50 Gym | 22:30-01:00 Flight to Atlanta @ Gate B12]]",
     ).mapIndexed { i, text -> ChatMessage("${i + 1}", text, fromUser = i == 0, System.currentTimeMillis(), Status.RECEIVED) }
 }
+
+private fun tableMessages() = listOf(
+    "Compare the weather, what my sport costs and the two phones",
+    "[[table City; High; Low: Atlanta; 12; 3 | Boston; 2; -4 | Miami; 25; 19]]",
+    "[[table City; High; Low: Chicago; -1; -9 | Denver; 8 | San Francisco; 15, warm for the season; 9, with rain in the night]]",
+    "[[table Sport; Cost: Climbing gym; $85 | Tennis; $40 | Swimming; $30 | Running; free | Yoga, twice a week; $120 | Football; $15]]",
+    "[[table ; Pixel Watch 5; Battery; Price; Display: Galaxy Watch7 44 mm; yes, with its own app; 30 hours; $299; 1.5 inch, 480 by 480 | Other; no; 24; $349; 1.4]]",
+).mapIndexed { i, text -> ChatMessage("${i + 1}", text, fromUser = i == 0, System.currentTimeMillis(), Status.RECEIVED) }
 
 private fun laterMessage() = ChatMessage("3", "Never mind", true, System.currentTimeMillis(), Status.SENT)
 
