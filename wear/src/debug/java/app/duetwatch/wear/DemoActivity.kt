@@ -33,6 +33,7 @@ import java.time.temporal.ChronoUnit
  *        card | progress | countdown | ended (the screens behind a chip)
  *        route | places
  *        table | table2 (two columns) | longtable (five, long cells) | tablechat
+ *        graph | biggraph (over several lines, with a way back) | chain
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -63,6 +64,9 @@ class DemoActivity : ComponentActivity() {
                         "table2" -> BlockScreen("table", tableMessages().drawing("4", "table")!!)
                         "longtable" -> BlockScreen("table", tableMessages().drawing("5", "table")!!)
                         "tablechat" -> ConversationScreen(tableMessages(), {}, {}, {}, {}, onLockPhone = null)
+                        "graph" -> BlockScreen("graph", graphMessages("[[graph: Start > Check logs | Check logs > Restart = fails | Check logs > Done = works]]"))
+                        "biggraph" -> BlockScreen("graph", graphMessages(*BIG_GRAPH))
+                        "chain" -> BlockScreen("graph", graphMessages("[[graph: Idea > Plan | Plan > Build | Build > Test = nightly | Test > Build = red | Test > Ship = green | Ship > Rest]]"))
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
                 }
@@ -185,6 +189,15 @@ private fun tableMessages() = listOf(
     "[[table Sport; Cost: Climbing gym; $85 | Tennis; $40 | Swimming; $30 | Running; free | Yoga, twice a week; $120 | Football; $15]]",
     "[[table ; Pixel Watch 5; Battery; Price; Display: Galaxy Watch7 44 mm; yes, with its own app; 30 hours; $299; 1.5 inch, 480 by 480 | Other; no; 24; $349; 1.4]]",
 ).mapIndexed { i, text -> ChatMessage("${i + 1}", text, fromUser = i == 0, System.currentTimeMillis(), Status.RECEIVED) }
+
+private val BIG_GRAPH = arrayOf(
+    "[[graph: Watch does not connect > Bluetooth on? | Bluetooth on? > Turn it on = no | Bluetooth on? > Phone app open? = yes]]",
+    "[[graph: Turn it on > Bluetooth on? | Phone app open? > Open it = no | Phone app open? > Restart both = yes | Open it > Works? | Restart both > Works?]]",
+    "[[graph: Works? > Done = yes | Works? > Pair again = no | Pair again > Works? = once more | Watch does not connect > Pair again = new phone]]",
+)
+
+private fun graphMessages(vararg blocks: String) =
+    blocks.mapIndexed { i, text -> ChatMessage("$i", text, false, System.currentTimeMillis(), Status.RECEIVED) }.drawing("0", "graph")!!
 
 private fun laterMessage() = ChatMessage("3", "Never mind", true, System.currentTimeMillis(), Status.SENT)
 

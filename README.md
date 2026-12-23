@@ -13,6 +13,7 @@ A Wear OS app for a Galaxy Watch7 plus an Android companion app that lets you ta
 - A line such as `[[chips: Tuesday | Thursday]]` in Claude's reply becomes buttons that answer it in one tap. A label that could read as permission is left to the phone. See [docs/blocks.md](docs/blocks.md).
 - A `[[schedule ...]]` line becomes a chip that opens the days of that answer as a timeline: the bezel moves an hour, a swipe changes the day, a tap on an event shows all of it.
 - A `[[table ...]]` line becomes a chip that opens the table, a row per screen: the bezel or a swipe turns to the next row, a tap shows long cells whole. A table with two columns is one list.
+- A `[[graph: ...]]` line becomes a chip that opens boxes and arrows: a drag moves them, the bezel zooms, a double tap shows all of them.
 - There is no Duet API and no login. Messages come from Duet's notifications; an optional, read-only accessibility service can also read Duet's open conversation (step 6 of the phone setup). Nothing ever types or taps in Duet.
 - With Watch-sized replies on (step 9 of the phone setup), the phone app adds a watch sign (⌚) to the end of each watch message it passes to Duet. The watch does not show it.
 - The phone app uses the network for one thing: looking for a newer release of this project and downloading it. The watch app has no network access at all.
@@ -175,7 +176,7 @@ The debug watch build can show its screens with sample data and no phone:
 adb -s WATCH_SERIAL shell am start -n app.duetwatch/app.duetwatch.wear.DemoActivity --es demo answer
 ```
 
-`demo` is one of `prompt`, `listening`, `sending`, `waiting`, `late`, `answer`, `long`, `phone`, `setup`, `failed`, `notconfirmed`, `finish`, `nospeech`, `noinput`, `multi`, `conversation`, `tall`, `cut`, `links`, `chips`, `oldchips`, `schedule`, `event`, `schedulechat`, `scheduleanswer`, `card`, `progress`, `countdown`, `ended`, `route`, `places`, `table`, `table2`, `longtable`, `tablechat`, `empty`.
+`demo` is one of `prompt`, `listening`, `sending`, `waiting`, `late`, `answer`, `long`, `phone`, `setup`, `failed`, `notconfirmed`, `finish`, `nospeech`, `noinput`, `multi`, `conversation`, `tall`, `cut`, `links`, `chips`, `oldchips`, `schedule`, `event`, `schedulechat`, `scheduleanswer`, `card`, `progress`, `countdown`, `ended`, `route`, `places`, `table`, `table2`, `longtable`, `tablechat`, `graph`, `biggraph`, `chain`, `empty`.
 
 ## Troubleshooting
 

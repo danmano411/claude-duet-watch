@@ -53,7 +53,9 @@ fun layers(edges: List<Edge>): Map<String, Int> {
 }
 
 /** A box, a label, or a bend of a line, by its middle. All spots of a row are as high as the row. */
-class Spot internal constructor(val text: String?, val width: Float, internal var height: Float) {
+class Spot internal constructor(val text: String?, val width: Float, height: Float) {
+    var height = height
+        internal set
     var x = 0f
         internal set
     var y = 0f
@@ -67,7 +69,7 @@ data class Route(val spots: List<Spot>, val label: Spot?)
 
 data class GraphLayout(val boxes: Map<String, Spot>, val routes: List<Route>, val width: Float, val height: Float)
 
-private const val SWEEPS = 4
+private const val SWEEPS = 8 // ponytail: boxes settle well before, but lines may still cross
 
 /**
  * Places a graph from the top down: a row for each layer, and one between two layers for the labels.
@@ -91,17 +93,22 @@ fun layout(edges: List<Edge>, gapX: Float, gapY: Float, size: (text: String, onL
     }
 
     val links = routes.flatMap { it.spots.zipWithNext() }.flatMap { (a, b) -> listOf(a to b, b to a) }.groupBy({ it.first }, { it.second })
-    /** Each spot goes under or over the middle of its neighbours in the row [beside], or as near as the others let it. */
+    // Each spot goes under or over the middle of its neighbours in the row [beside]. Those that would
+    // overlap stand side by side round the middle of where they want to be; the others stay straight.
     fun place(row: MutableList<Spot>, beside: List<Spot>) {
         val want = row.associateWith { s -> links.getValue(s).filter { it in beside }.ifEmpty { listOf(s) }.map { it.x }.average().toFloat() }
         row.sortBy { want.getValue(it) }
-        var free = Float.NEGATIVE_INFINITY
-        for (s in row) {
-            s.x = maxOf(want.getValue(s), free + s.width / 2)
-            free = s.x + s.width / 2 + gapX
+        val offsets = row.runningFold(0f) { left, s -> left + s.width + gapX }.zip(row) { left, s -> left + s.width / 2 }
+        val groups = ArrayList<List<Float>>() // where each would have the row begin
+        row.forEachIndexed { i, s ->
+            groups += listOf(want.getValue(s) - offsets[i])
+            while (groups.size > 1 && groups[groups.lastIndex - 1].average() > groups.last().average()) {
+                val last = groups.removeAt(groups.lastIndex)
+                groups[groups.lastIndex] += last
+            }
         }
-        val shift = row.map { want.getValue(it) - it.x }.average().toFloat()
-        row.forEach { it.x += shift }
+        val begins = groups.flatMap { g -> List(g.size) { g.average().toFloat() } }
+        row.forEachIndexed { i, s -> s.x = begins[i] + offsets[i] }
     }
     place(rows[0], emptyList())
     repeat(SWEEPS) {

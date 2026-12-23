@@ -7,11 +7,13 @@ import app.duetwatch.shared.Card
 import app.duetwatch.shared.Countdown
 import app.duetwatch.shared.Day
 import app.duetwatch.shared.Drawing
+import app.duetwatch.shared.Graph
 import app.duetwatch.shared.Progress
 import app.duetwatch.shared.Route
 import app.duetwatch.shared.StopDay
 import app.duetwatch.shared.Table
 import app.duetwatch.shared.mergeDays
+import app.duetwatch.shared.mergeGraphs
 import app.duetwatch.shared.mergeLegs
 import app.duetwatch.shared.mergeStops
 import app.duetwatch.shared.mergeTables
@@ -49,5 +51,6 @@ fun BlockScreen(kind: String, drawing: Drawing, onOpenLink: (String) -> Unit = {
             val table = mergeTables(tables).first { it.at() >= 0 }
             TableScreen(table, openAt = table.at(), arrived)
         }
+        "graph" -> GraphScreen(mergeGraphs(drawing.values.filterIsInstance<Graph>(), drawing.tapped), arrived)
     }
 }
