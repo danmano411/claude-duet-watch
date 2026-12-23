@@ -23,11 +23,18 @@ class ProtocolTest {
         assertEquals(Status.SENT, out[0].status)
     }
 
-    @Test fun appendedKeepsNewest20() {
-        val out = (1..25).fold(emptyList<ChatMessage>()) { l, i -> l.appended(msg("m$i")) }
+    @Test fun appendedKeepsNewest60() {
+        val out = (1..65).fold(emptyList<ChatMessage>()) { l, i -> l.appended(msg("m$i")) }
         assertEquals(Protocol.MAX_MESSAGES, out.size)
         assertEquals("m6", out.first().id)
-        assertEquals("m25", out.last().id)
+        assertEquals("m65", out.last().id)
+    }
+
+    @Test fun longMessagesPushTheOldestOutBeforeTheDataItemIsFull() {
+        val out = (1..60).fold(emptyList<ChatMessage>()) { l, i -> l.appended(msg("m$i", "x".repeat(Protocol.MAX_TEXT_BYTES))) }
+        assertEquals((40..60).map { "m$it" }, out.map { it.id }.takeLast(21))
+        assertEquals(21, out.size) // 21 of 4,200 bytes fit in 90,000
+        assertEquals(true, PhoneState(messages = out).toDataMap().toByteArray().size < 100_000)
     }
 
     @Test fun appendedTruncatesLongTextWithEllipsis() {
@@ -100,9 +107,9 @@ class ProtocolTest {
         assertEquals(Status.RECEIVED, map.toPhoneState().messages[0].status)
     }
 
-    @Test fun twentyMaxLengthMessagesStayUnder100KB() {
+    @Test fun maxLengthMessagesStayUnder100KB() {
         for (ch in listOf("x", "é", "漢", "😀")) {
-            val msgs = (1..20).fold(emptyList<ChatMessage>()) { l, i -> l.appended(msg("m$i", ch.repeat(6000))) }
+            val msgs = (1..60).fold(emptyList<ChatMessage>()) { l, i -> l.appended(msg("m$i", ch.repeat(6000))) }
             assertEquals(ch, true, PhoneState(messages = msgs).toDataMap().toByteArray().size < 100_000)
         }
     }
