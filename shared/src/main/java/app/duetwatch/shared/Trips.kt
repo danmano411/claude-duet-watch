@@ -30,7 +30,9 @@ fun Leg.spoken(is24Hour: Boolean): String {
 
 data class Stop(val name: String, val lat: Double, val lon: Double, val time: LocalTime?)
 
-data class StopDay(val title: String, val stops: List<Stop>)
+data class StopDay(val title: String, val stops: List<Stop>) {
+    val label get() = title + stops.size.let { if (it == 1) ", 1 place" else ", $it places" }
+}
 
 private val LEG = Regex("""(.+) (\S+) > (.+) (\S+)""")
 private val STOP = Regex("""(.+) @ (-?\d+(?:\.\d+)?), ?(-?\d+(?:\.\d+)?)(?: (\d\d?:\d\d))?""")

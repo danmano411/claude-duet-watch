@@ -60,6 +60,12 @@ class TripsTest {
         assertEquals(-1, routeOf("HND 2026-12-29T01:00+09:00 > HNL 2026-12-28T13:00-10:00")!!.legs.single().daysLater)
     }
 
+    @Test fun aDayOfPlacesIsLabelledByItsTitleAndCount() {
+        fun label(text: String) = blockLabel(parts(text).single() as Part.Drawn)
+        assertEquals("Day 1, 1 place", label("[[places Day 1: A @ 1,2]]"))
+        assertEquals("Day 1, 3 places", label("[[places Day 1: A @ 1,2 | B @ 3,4 10:00 | C @ 5,6]]"))
+    }
+
     @Test fun legsOfOneTurnAreJoinedByDeparture() {
         val legs = mergeLegs(listOf(routeOf(on)!!, routeOf(out)!!, routeOf(out)!!))
         assertEquals(listOf("ATL", "JFK"), legs.map { it.from })

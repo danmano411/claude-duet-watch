@@ -19,18 +19,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import app.duetwatch.shared.Leg
+import app.duetwatch.shared.StopDay
 import app.duetwatch.shared.clock
 import app.duetwatch.shared.daysLater
+import app.duetwatch.shared.mapUrl
 import app.duetwatch.shared.remaining
 import app.duetwatch.shared.spoken
 import java.time.OffsetDateTime
@@ -104,4 +113,32 @@ private fun Place(name: String, modifier: Modifier) = BoxWithConstraints(modifie
 private fun Time(time: String, modifier: Modifier, days: String? = null) = FlowRow(modifier, horizontalArrangement = Arrangement.Center) {
     Text(time, maxLines = 1, style = MaterialTheme.typography.labelMedium)
     days?.let { Text(" $it", color = DuetColors.TextSecondary, style = MaterialTheme.typography.labelMedium) }
+}
+
+/** The places by day, opening at the day [openAt]. A tap opens the map on the phone. */
+@Composable
+fun PlacesScreen(days: List<StopDay>, openAt: Int, arrived: String, onOpenLink: (String) -> Unit) {
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    // Before a day's header: the headers and places of the days above it.
+    val listState = rememberTransformingLazyColumnState(days.take(openAt).sumOf { it.stops.size + 1 })
+    val spec = rememberTransformationSpec()
+    ScreenScaffold(listState, contentPadding = screenPadding()) { padding ->
+        TransformingLazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (day in days) {
+                row(spec) { ListHeader { Text(day.title, textAlign = TextAlign.Center) } }
+                for (stop in day.stops) item {
+                    val time = stop.time?.clock(is24Hour)
+                    Button(
+                        onClick = { onOpenLink(stop.mapUrl) },
+                        modifier = Modifier.fillMaxWidth().transformedHeight(this, spec)
+                            .semantics { contentDescription = listOfNotNull(stop.name, time, "Open map on phone").joinToString() },
+                        transformation = SurfaceTransformation(spec),
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        secondaryLabel = time?.let { { Text(it, color = DuetColors.TextSecondary) } },
+                    ) { Text(stop.name, Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+            row(spec) { Muted(arrived) }
+        }
+    }
 }

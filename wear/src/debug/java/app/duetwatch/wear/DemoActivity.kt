@@ -31,7 +31,7 @@ import java.time.temporal.ChronoUnit
  *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | links | chips | oldchips | empty
  *        schedule | event (its detail) | schedulechat | scheduleanswer (the chips that open it)
  *        card | progress | countdown | ended (the screens behind a chip)
- *        route
+ *        route | places
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -53,6 +53,7 @@ class DemoActivity : ComponentActivity() {
                         "countdown" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(95)}]]"))
                         "ended" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(-5)}]]"))
                         "route" -> BlockScreen("route", sampleTrip())
+                        "places" -> BlockScreen("places", samplePlaces())
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
                         "schedule" -> BlockScreen("schedule", scheduleMessages().drawing("2", "schedule")!!)
                         "event" -> EventScreen((scheduleMessages()[2].drawings.single().value as Day).events.single())
@@ -76,6 +77,11 @@ private fun sampleCard() = drawing(
 private fun sampleTrip() = drawing(
     "[[route DL123: ATL ${fromNow(95)} > JFK ${fromNow(230)}]]",
     "[[route Eurostar: London St Pancras 2027-01-03T21:01Z > Amsterdam Centraal 2027-01-04T01:12+01:00]]",
+)
+
+private fun samplePlaces() = drawing(
+    "[[places Day 1: High Museum @ 33.7901,-84.3856 10:00 | Ponce City Market @ 33.7726,-84.3655 | Martin Luther King Jr. National Historical Park @ 33.7550,-84.3723 15:30]]",
+    "[[places Day 2: Botanical Garden @ 33.7899,-84.3725 9:00]]",
 )
 
 private fun fromNow(minutes: Long) = OffsetDateTime.now().plusMinutes(minutes).truncatedTo(ChronoUnit.SECONDS).toString()

@@ -253,7 +253,7 @@ private fun DuetApp(
                 val messages = phone?.messages ?: return@composable // not read yet
                 val drawing = remember(messages) { messages.drawing(id, kind) }
                 if (drawing != null) {
-                    BlockScreen(kind, drawing)
+                    BlockScreen(kind, drawing, onOpenLink = { url -> onPhone { link.openLink(url) } })
                 } else {
                     LaunchedEffect(Unit) { nav.popBackStack(ROUTE_BLOCK, inclusive = true) } // the message has gone
                 }

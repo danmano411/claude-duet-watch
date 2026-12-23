@@ -25,7 +25,8 @@ object WatchInstructions {
         "[[card Flight DL123: Gate = B12 | Seat = 14C]]\n" +
         "[[progress Reading goal: 12 / 30]]\n" +
         "[[countdown Boarding: 2026-12-28T09:30-05:00]]\n" +
-        "[[route DL123: ATL 2026-12-28T09:30-05:00 > JFK 2026-12-28T11:45-05:00]] (one leg per message)"
+        "[[route DL123: ATL 2026-12-28T09:30-05:00 > JFK 2026-12-28T11:45-05:00]] (one leg per message)\n" +
+        "[[places Day 1: High Museum @ 33.7901,-84.3856 10:00 | Ponce City Market @ 33.7726,-84.3655]]"
 
     /** What Duet is given for a message of the user's. */
     fun forDuet(context: Context, text: String) = if (Settings(context).watchReplies) "$text $MARK" else text

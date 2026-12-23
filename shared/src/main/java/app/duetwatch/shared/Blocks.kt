@@ -20,6 +20,7 @@ val KINDS: Map<String, (Block) -> Any?> = mapOf(
     "progress" to ::progress,
     "countdown" to ::countdown,
     "route" to ::route,
+    "places" to ::places,
 )
 
 /** No line break inside, and no brackets of another block. */
@@ -74,6 +75,7 @@ fun blockLabel(part: Part.Drawn, now: Instant = Instant.now(), is24Hour: Boolean
     is Progress -> "${v.label}, ${v.percent}%"
     is Countdown -> "${v.label}, ${v.whenText(now, is24Hour)}"
     is Route -> v.label
+    is StopDay -> v.label
     else -> part.block.kind.replaceFirstChar { it.uppercase() }
 }
 

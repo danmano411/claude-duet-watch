@@ -55,3 +55,11 @@ The legs of a flight or train journey. The head is the carrier and can be left o
     [[route DL123: ATL 2026-12-28T09:30-05:00 > JFK 2026-12-28T11:45-05:00]]
 
 A time on a later date than the departure's has "+1" beside it. While a departure is ahead the screen says how long until it. The legs of one answer are drawn together, by departure. A leg that arrives before it leaves makes the line stay text.
+
+## places
+
+Places to visit. The head names the day; an item is the name, `@`, the latitude and longitude, and a time if there is one.
+
+    [[places Day 1: High Museum @ 33.7901,-84.3856 10:00 | Ponce City Market @ 33.7726,-84.3655]]
+
+A tap on a place opens it in the map on the phone. The lines of one answer with the same head are one day. Coordinates that are not on the globe make the line stay text.
