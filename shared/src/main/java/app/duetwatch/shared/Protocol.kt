@@ -81,10 +81,11 @@ fun ByteArray.toSendRequest(): SendRequest? = try {
 
 /**
  * Dedup by id (existing entry is replaced in place), truncate text to MAX_TEXT_BYTES of UTF-8
- * (ending in an ellipsis), keep the newest MAX_MESSAGES.
+ * (ending in an ellipsis, and marked cut), keep the newest MAX_MESSAGES.
  */
 fun List<ChatMessage>.appended(msg: ChatMessage): List<ChatMessage> {
-    val m = msg.copy(text = msg.text.truncatedUtf8(Protocol.MAX_TEXT_BYTES))
+    val text = msg.text.truncatedUtf8(Protocol.MAX_TEXT_BYTES)
+    val m = msg.copy(text = text, cut = msg.cut || text != msg.text)
     val i = indexOfFirst { it.id == m.id }
     val out = if (i >= 0) toMutableList().also { it[i] = m } else this + m
     return out.takeLast(Protocol.MAX_MESSAGES)

@@ -137,8 +137,14 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
         waiting.forEach { out += added(it, messages[at].timeMillis) }
         waiting.clear()
         val known = messages[next++]
-        // Only a line that itself came from the screen follows the screen's text, as an answer grows.
-        out += if (known.id.startsWith(SCREEN_ID) && line.text.length > known.text.length) known.copy(text = line.text) else known
+        // Only text that came from the screen follows the screen's text, as an answer grows: a line read
+        // off it, or one longer than any notification. A cut message takes the screen's fuller text too.
+        val longer = if (known.cut) {
+            shown[k].length > keys[at].length // letters only: the notification's text is raw, so longer in symbols
+        } else {
+            (known.id.startsWith(SCREEN_ID) || known.text.length > NOTIFICATION_MAX_CHARS) && line.text.length > known.text.length
+        }
+        out += if (longer) known.copy(text = line.text, cut = false) else known
     }
     while (next < messages.size) out += messages[next++]
     if (atEnd) waiting.forEach { out += added(it, now) }

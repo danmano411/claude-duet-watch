@@ -150,6 +150,32 @@ class StateLogicTest {
         assertEquals(listOf("n0", "n1", "w1", "n2"), s.messages.map { it.id })
     }
 
+    // 3,091 characters, and the 1,024 of them that a notification keeps.
+    private val longReply = "All work and no play. ".repeat(141).take(3091)
+    private val longCut = msg("n1", longReply.take(1024), false, time = 100L).copy(cut = true)
+
+    @Test fun screenTextCompletesACutNotification() {
+        val s = PhoneState().withIncoming(listOf(longCut)).withScreen(listOf(ScreenLine(longReply, false)), now = 900L)
+        assertEquals(listOf(longCut.copy(text = longReply, cut = false)), s.messages)
+    }
+
+    @Test fun aReplyTooLongToSyncStaysCut() {
+        val huge = longReply + longReply
+        val screen = listOf(ScreenLine(huge, false))
+        val s = PhoneState().withIncoming(listOf(longCut)).withScreen(screen, now = 900L)
+        assertEquals(listOf(true, '…'), s.messages.single().let { listOf(it.cut, it.text.last()) })
+        assertEquals(s, s.withScreen(screen, now = 950L))
+        assertEquals(true, PhoneState().withScreen(screen, now = 900L).messages.single().cut)
+    }
+
+    // Opening Duet can show the reply only as far as it has been written or laid out.
+    @Test fun aRepairedReplyStillFollowsALongerScreenText() {
+        val s = PhoneState().withIncoming(listOf(longCut))
+            .withScreen(listOf(ScreenLine(longReply.take(2000), false)), now = 900L)
+            .withScreen(listOf(ScreenLine(longReply, false)), now = 950L)
+        assertEquals(listOf(longReply), s.messages.map { it.text })
+    }
+
     @Test fun echoOfWatchMessageAfterSendIsDropped() {
         val s = PhoneState(messages = listOf(msg("w1", "hello", true, status = Status.SENT)))
             .withIncoming(listOf(msg("echo", "hello", true)))
