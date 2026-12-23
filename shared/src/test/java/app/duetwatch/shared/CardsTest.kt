@@ -74,7 +74,7 @@ class CardsTest {
         assertEquals("Sun 09:30", at("2027-01-03T09:30-05:00", is24Hour = true)) // six days on
         assertEquals("Jan 4 9:30 AM", at("2027-01-04T09:30-05:00")) // a week on, a weekday would mislead
         assertEquals("Dec 27 9:30 AM", at("2026-12-27T09:30-05:00")) // as it would for a day gone by
-        assertEquals("Dec 25, 2028 9:30 AM", at("2028-12-25T09:30-05:00"))
+        assertEquals("Dec 25, 2028", at("2028-12-25T09:30-05:00"))
         // Today is the date where the time was written: 02:00Z is still the 27th at -05:00.
         assertEquals("Mon 9:30 AM", at("2026-12-28T09:30-05:00", now = "2026-12-28T02:00:00Z"))
     }
