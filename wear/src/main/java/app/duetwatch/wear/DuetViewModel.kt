@@ -5,7 +5,9 @@ import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
 import app.duetwatch.shared.noPreview
-import app.duetwatch.shared.shownText
+import app.duetwatch.shared.prose
+import app.duetwatch.shared.proseText
+import app.duetwatch.shared.withoutOpenBlock
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -41,7 +43,11 @@ sealed interface UiState {
 
     /** The phone took the message. [late]: no answer within [ANSWER_TIMEOUT_MS], it will land in Messages. */
     data class Waiting(val text: String, val late: Boolean = false) : UiState
-    data class Answer(val text: String) : UiState
+    /** [messages]: Claude's answer to our message, as far as it has arrived. */
+    data class Answer(val messages: List<ChatMessage>) : UiState {
+        /** Their prose: blocks are drawn apart from it. */
+        val text get() = messages.map { it.prose }.filter { it.isNotBlank() }.joinToString("\n\n")
+    }
     data object PhoneNotConnected : UiState
     data object SetupNeeded : UiState
     /** The phone recorded the message as not delivered to Duet. */
@@ -230,26 +236,39 @@ class DuetViewModel(
 
     /**
      * Shows the answer as it grows, in place or by more messages. Each message is read aloud once,
-     * when it settles; what has been read is not read again, however it grows.
+     * when it settles; what has been read is not read again, however it grows. A block still
+     * arriving at the end of one is left off until it settles, and is never read.
      */
     private suspend fun follow(answers: Flow<List<ChatMessage>>, aloud: Boolean) = coroutineScope {
         hushed = false
-        val said = HashMap<String, String>() // id to the text that was read
+        val said = HashMap<String, String>() // id to what was read
         val settling = HashMap<String, Pair<String, Job>>()
-        answers.collect { answer ->
-            _state.value = UiState.Answer(answer.joinToString("\n\n") { it.shownText })
-            val ids = answer.mapTo(HashSet()) { it.id }
+        val settled = HashMap<String, String>() // id to its text once it stopped changing
+        var answer = emptyList<ChatMessage>()
+        fun show() {
+            val shown = answer.map { if (settled[it.id] == it.text) it else it.copy(text = withoutOpenBlock(it.text)) }
+            if (shown.any { it.text.isNotBlank() }) _state.value = UiState.Answer(shown)
+        }
+        answers.collect { now ->
+            answer = now
+            show()
+            val ids = now.mapTo(HashSet()) { it.id }
             // A line read off Duet's screen changes its id when the notification arrives, with fuller text.
             (settling.keys - ids).forEach { settling.remove(it)?.second?.cancel() }
-            for (m in answer) {
-                if (m.noPreview || m.id in said || settling[m.id]?.first == m.text) continue
+            for (m in now) {
+                if (m.noPreview || settling[m.id]?.first == m.text) continue
                 settling[m.id]?.second?.cancel()
                 settling[m.id] = m.text to launch {
                     delay(SPEAK_SETTLE_MS)
-                    val renamed = said.any { (id, text) -> id !in ids && m.text.startsWith(text) }
+                    settled[m.id] = m.text
+                    show()
+                    val closed = m.copy(text = withoutOpenBlock(m.text))
+                    if (m.id in said || closed.prose.isBlank()) return@launch // read already, or only blocks
+                    val words = closed.proseText
+                    val renamed = said.any { (id, text) -> id !in ids && words.startsWith(text) }
                     if (aloud && !hushed && !renamed && voiceScreenShowing) {
-                        speak(m.text, said.isNotEmpty())
-                        said[m.id] = m.text
+                        speak(words, said.isNotEmpty())
+                        said[m.id] = words
                     }
                 }
             }

@@ -36,6 +36,7 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import androidx.wear.input.RemoteInputIntentHelper
 import androidx.wear.input.wearableExtender
+import app.duetwatch.shared.isLive
 import app.duetwatch.wear.ui.ConversationScreen
 import app.duetwatch.wear.ui.DuetTheme
 import app.duetwatch.wear.ui.VoiceScreen
@@ -187,6 +188,15 @@ private fun DuetApp(
     val onPhone: (suspend () -> Boolean) -> Unit = { start -> scope.launch { opened = start() } }
     var locked by remember { mutableStateOf<Boolean?>(null) } // whether the phone confirmed the last lock
 
+    // A tap on a reply chip. Checked against the newest state: what was drawn may be out of date.
+    val reply: (String, String) -> Unit = { id, label ->
+        if (vm.phone.value?.messages.orEmpty().isLive(id)) {
+            vm.hush()
+            nav.show(ROUTE_VOICE)
+            vm.submit(label, spoken = false)
+        }
+    }
+
     LaunchedEffect(launch) { nav.show(launch.route) }
 
     AppScaffold {
@@ -208,6 +218,8 @@ private fun DuetApp(
                     onToggleMute = { speaker.muted = !speaker.muted },
                     onOpenPhone = { onPhone(link::open) },
                     onTap = vm::hush,
+                    thread = phone?.messages.orEmpty(),
+                    onReply = reply,
                 )
             }
             composable(ROUTE_CONVERSATION) {
@@ -221,6 +233,7 @@ private fun DuetApp(
                     onOpenPhone = { onPhone(link::open) },
                     onFinishOnPhone = { id -> onPhone { link.finishOnPhone(id) } },
                     onOpenLink = { url -> onPhone { link.openLink(url) } },
+                    onReply = reply,
                     onLockPhone = if (phone?.canLock == true) ({ scope.launch { locked = link.lock() } }) else null,
                 )
             }
