@@ -27,6 +27,7 @@ Read off Claude Duet in December 2026. This is its layout, not an API, and it ca
 Also on the screen:
 
 - A reply with a heading, list, code or table is several list rows drawn as one bubble.
+- Two such replies in a row are drawn as ONE bubble.
 - A plain bubble has a node at its own left edge. The rows of a rich reply start at the text edge.
 - A word joiner sits before the last word, and isolate characters surround names.
 - "Show more" is a button and "Seen" a read receipt, neither is message text.
