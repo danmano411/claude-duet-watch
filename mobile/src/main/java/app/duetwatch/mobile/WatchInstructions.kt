@@ -21,7 +21,10 @@ object WatchInstructions {
         "The watch can also draw a picture from a line like these. Use one when it shows more than a sentence would. " +
         "Each is a separate message of its own, one line, under 160 characters, in exactly this form:\n" +
         "[[chips: Tuesday | Thursday | Neither]] (up to three answers I can tap)\n" +
-        "[[schedule 2026-12-28 -05:00: 09:30-10:45 CS 2110 @ Room 4 | 14:00-15:00 Review]] (one day per message)"
+        "[[schedule 2026-12-28 -05:00: 09:30-10:45 CS 2110 @ Room 4 | 14:00-15:00 Review]] (one day per message)\n" +
+        "[[card Flight DL123: Gate = B12 | Seat = 14C]]\n" +
+        "[[progress Reading goal: 12 / 30]]\n" +
+        "[[countdown Boarding: 2026-12-28T09:30-05:00]]"
 
     /** What Duet is given for a message of the user's. */
     fun forDuet(context: Context, text: String) = if (Settings(context).watchReplies) "$text $MARK" else text

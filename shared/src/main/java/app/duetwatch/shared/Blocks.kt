@@ -15,6 +15,9 @@ sealed interface Part {
 val KINDS: Map<String, (Block) -> Any?> = mapOf(
     "chips" to ::chips,
     "schedule" to ::parseSchedule,
+    "card" to ::card,
+    "progress" to ::progress,
+    "countdown" to ::countdown,
 )
 
 /** No line break inside, and no brackets of another block. */
@@ -65,6 +68,9 @@ fun blockLabel(part: Part.Drawn): String = when (val v = part.value) {
     is Chips -> (v.labels.size + if (v.openOnPhone) 1 else 0).let { if (it == 1) "1 reply choice" else "$it reply choices" }
     // The weekday tells the chips of several days apart.
     is Day -> v.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US) + v.events.size.let { if (it == 1) ", 1 event" else ", $it events" }
+    is Card -> v.title
+    is Progress -> "${v.label}, ${v.percent}%"
+    is Countdown -> "${v.label}, ${v.clock}"
     else -> part.block.kind.replaceFirstChar { it.uppercase() }
 }
 

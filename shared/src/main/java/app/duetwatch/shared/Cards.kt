@@ -1,0 +1,56 @@
+package app.duetwatch.shared
+
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** A title over 1 to 4 label and value rows. */
+data class Card(val title: String, val rows: List<Pair<String, String>>)
+
+/** [value] is between 0 and [max], which is above 0. */
+data class Progress(val label: String, val value: Double, val max: Double) {
+    /** Rounded down, so 100 means done. */
+    val percent get() = (value * 100 / max).toInt()
+}
+
+data class Countdown(val label: String, val target: OffsetDateTime)
+
+/** `[[card title: label = value | ...]]` */
+fun card(block: Block): Card? {
+    val rows = block.items.map { it.split(" = ") }
+    if (block.head.isEmpty() || rows.size > 4 || rows.any { it.size != 2 }) return null
+    return Card(block.head, rows.map { (label, value) -> label.trim() to value.trim() })
+}
+
+/** `[[progress label: value / max]]` */
+fun progress(block: Block): Progress? {
+    val numbers = block.items.singleOrNull()?.split('/')?.map { it.trim().toDoubleOrNull()?.takeIf(Double::isFinite) }
+    if (block.head.isEmpty() || numbers?.size != 2) return null
+    val value = numbers[0] ?: return null
+    val max = numbers[1]?.takeIf { it > 0 } ?: return null
+    return Progress(block.head, value.coerceIn(0.0, max), max)
+}
+
+/** `[[countdown label: 2026-12-28T09:30-05:00]]`; the offset is required. */
+fun countdown(block: Block): Countdown? {
+    val time = block.items.singleOrNull() ?: return null
+    if (block.head.isEmpty()) return null
+    return runCatching { Countdown(block.head, OffsetDateTime.parse(time)) }.getOrNull()
+}
+
+private val CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+/** The time of day as it was written, in its own offset. */
+val Countdown.clock: String get() = target.format(CLOCK)
+
+/** Time left until [target]: "2 d 3 h", "1 h 05 min", "4:59", "Ended". Part of a second counts as one. */
+fun remaining(target: Instant, now: Instant): String {
+    val s = (target.toEpochMilli() - now.toEpochMilli() + 999).floorDiv(1000L)
+    return when {
+        s <= 0 -> "Ended"
+        s >= 86_400 -> "${s / 86_400} d ${s % 86_400 / 3600} h"
+        s >= 3600 -> "${s / 3600} h ${(s % 3600 / 60).toString().padStart(2, '0')} min"
+        else -> "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+    }
+}
