@@ -306,6 +306,13 @@ class StateLogicTest {
         assertEquals(listOf("my meetings", reply, "thanks", "Any time."), thread.withScreen(screen(">my meetings", reply, ">thanks", "Any time."), now = 900L).texts())
     }
 
+    @Test fun oneSharedLineCarriesALongReplyOnIfItTellsEnough() {
+        assertEquals("List\nMilk\nEggs", stitched("List\nMilk", "Milk\nEggs")) // equal, however short
+        assertEquals("List\nMilk and butter", stitched("List\nMilk and butt", "Milk and butter"))
+        assertEquals(null, stitched("List\nMi", "Mint tea\nEggs"))
+        assertEquals(null, stitched("List\n", "Mint tea"))
+    }
+
     @Test fun aReplyTallerThanTheScreenStaysMarkedCutUntilItsEndIsSeen() {
         val thread = PhoneState(messages = listOf(msg("w1", "plan my week", true), noPreview("n1")))
         val top = thread.withScreen(screen(">plan my week", "Here is the week.\nMonday is full."), atEnd = false, now = 900L)
