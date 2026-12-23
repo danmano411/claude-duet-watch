@@ -70,4 +70,23 @@ class ScheduleTest {
             mergeDays(listOf(Day(day, listOf(a)), Day(LocalDate.parse("2026-12-27"), listOf(other)), Day(day, listOf(b, a)))),
         )
     }
+
+    private fun lanesOf(vararg events: Event) = lanes(events.toList()).map { it.lane to it.lanes }
+
+    @Test fun overlappingEventsShareTheWidth() {
+        assertEquals(listOf(0 to 2, 1 to 2, 0 to 1), lanesOf(at("09:00", "10:00"), at("09:30", "10:30"), at("11:00", "12:00")))
+    }
+
+    @Test fun backToBackEventsHaveTheWholeWidth() {
+        assertEquals(listOf(0 to 1, 0 to 1), lanesOf(at("09:00", "09:15"), at("09:15", "09:30")))
+    }
+
+    @Test fun aFreeLaneIsUsedAgain() {
+        assertEquals(listOf(0 to 2, 1 to 2, 1 to 2), lanesOf(at("09:00", "12:00"), at("09:00", "10:00"), at("10:00", "11:00")))
+    }
+
+    // Drawn as a quarter of an hour, so that it can be read and tapped.
+    @Test fun aVeryShortEventDoesNotLieOverTheNext() {
+        assertEquals(listOf(0 to 2, 1 to 2), lanesOf(at("09:00", "09:05"), at("09:05", "09:30")))
+    }
 }

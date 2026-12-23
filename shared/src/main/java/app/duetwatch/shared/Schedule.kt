@@ -1,6 +1,7 @@
 package app.duetwatch.shared
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -41,3 +42,32 @@ private fun List<Event>.sorted() = sortedBy { it.start.toLocalDateTime() }
 /** One [Day] per date, in order: a long day comes as several blocks, and a repeated one counts once. */
 fun mergeDays(days: List<Day>): List<Day> = days.groupBy { it.date }.toSortedMap()
     .map { (date, same) -> Day(date, same.flatMap { it.events }.distinct().sorted()) }
+
+/** [event] is drawn in column [lane] of [lanes]. */
+data class Lane(val event: Event, val lane: Int, val lanes: Int)
+
+/** An event is drawn at least this long: one line of text, and enough to tap. */
+const val SHORTEST_MINUTES = 15L
+
+val Event.drawnEnd: LocalDateTime
+    get() = maxOf(end.toLocalDateTime(), start.toLocalDateTime().plusMinutes(SHORTEST_MINUTES))
+
+/** Events that overlap, directly or through others, share the width; each takes the first free lane. [events] are sorted. */
+fun lanes(events: List<Event>): List<Lane> = buildList {
+    val group = mutableListOf<Event>()
+    val ends = mutableListOf<LocalDateTime>() // of the last event in each lane of the group
+    val taken = mutableListOf<Int>()
+    fun close() {
+        group.forEachIndexed { i, e -> add(Lane(e, taken[i], ends.size)) }
+        listOf(group, ends, taken).forEach { it.clear() }
+    }
+    for (e in events) {
+        val start = e.start.toLocalDateTime()
+        if (ends.all { it <= start }) close()
+        val free = ends.indexOfFirst { it <= start }
+        if (free < 0) ends += e.drawnEnd else ends[free] = e.drawnEnd
+        taken += if (free < 0) ends.lastIndex else free
+        group += e
+    }
+    close()
+}
