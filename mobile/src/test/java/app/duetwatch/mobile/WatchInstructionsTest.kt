@@ -1,13 +1,24 @@
 package app.duetwatch.mobile
 
+import app.duetwatch.shared.KINDS
+import app.duetwatch.shared.Part
+import app.duetwatch.shared.parts
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchInstructionsTest {
     @Test fun theNoteStaysShortAndNamesTheSign() {
-        assertTrue(WatchInstructions.TEXT.length < 900)
+        assertTrue(WatchInstructions.TEXT.length < 1_500)
         assertTrue("\u231A" in WatchInstructions.TEXT)
         // It is sent as it is, so it must not look like a marked watch message itself.
         assertTrue(!WatchInstructions.TEXT.trimEnd().endsWith("\u231A"))
+    }
+
+    // Duet copies the form of the examples, so each has to be one the watch draws.
+    @Test fun everyExampleInTheNoteParses() {
+        val examples = Regex("""\[\[.*?\]\]""").findAll(WatchInstructions.TEXT).map { it.value }.toList()
+        assertEquals(KINDS.size, examples.size)
+        examples.forEach { assertTrue(it, parts(it).single() is Part.Drawn) }
     }
 }
