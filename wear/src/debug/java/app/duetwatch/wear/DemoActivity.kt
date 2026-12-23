@@ -5,11 +5,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.wear.compose.material3.AppScaffold
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.Day
 import app.duetwatch.shared.NO_PREVIEW
 import app.duetwatch.shared.Status
+import app.duetwatch.shared.drawing
+import app.duetwatch.shared.drawings
+import app.duetwatch.wear.ui.BlockScreen
 import app.duetwatch.wear.ui.ConversationScreen
 import app.duetwatch.wear.ui.DuetTheme
+import app.duetwatch.wear.ui.EventScreen
 import app.duetwatch.wear.ui.VoiceScreen
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 
 /**
  * Debug builds only: shows one screen with fixed sample data, no phone needed.
@@ -18,6 +25,7 @@ import app.duetwatch.wear.ui.VoiceScreen
  *
  * demo = prompt | listening | sending | waiting | late | answer | long | phone | setup | failed |
  *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | links | chips | oldchips | empty
+ *        schedule | event (its detail) | schedulechat | scheduleanswer (the chips that open it)
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -35,6 +43,9 @@ class DemoActivity : ComponentActivity() {
                         "chips" -> ConversationScreen(chipMessages(), {}, {}, {}, {}, onLockPhone = null)
                         "oldchips" -> ConversationScreen(chipMessages() + laterMessage(), {}, {}, {}, {}, onLockPhone = null)
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
+                        "schedule" -> BlockScreen("schedule", scheduleMessages().drawing("2", "schedule")!!)
+                        "event" -> EventScreen((scheduleMessages()[2].drawings.single().value as Day).events.single())
+                        "schedulechat" -> ConversationScreen(scheduleMessages(), {}, {}, {}, {}, onLockPhone = null)
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
                 }
@@ -62,6 +73,7 @@ private fun sampleState(demo: String): UiState = when (demo) {
     "a6" -> answer("You have two things this afternoon: a design review at 2:30 in room 4B, and a call with Sam at 4 about the renewal.")
     "long" -> answer(LONG_ANSWER)
     "multi" -> answer(MULTI_ANSWER) // several messages, as the view model joins them
+    "scheduleanswer" -> UiState.Answer(scheduleMessages().drop(1))
     "phone" -> UiState.PhoneNotConnected
     "setup" -> UiState.SetupNeeded
     "failed" -> UiState.SendFailed
@@ -116,6 +128,18 @@ private fun chipMessages() = listOf(
     ChatMessage("1", "When should we meet?", true, System.currentTimeMillis() - 60_000L, Status.SENT),
     ChatMessage("2", "Sam is free on two days. Which one?\n[[chips: Tuesday | Thursday | Send it]]", false, System.currentTimeMillis() - 30_000L, Status.RECEIVED),
 )
+
+/** Today, in two lines, and tomorrow, somewhere where it is past ten: there is always a "now" line among the events. */
+private fun scheduleMessages(): List<ChatMessage> {
+    val now = OffsetDateTime.now(ZoneOffset.UTC).let { it.withOffsetSameInstant(ZoneOffset.ofHours(10 - it.hour)) }
+    val today = now.toLocalDate()
+    return listOf(
+        "How do my next two days look?",
+        "[[schedule $today ${now.offset}: 09:30-10:45 CS 2110 @ Room 4 | 10:30-11:30 Call with Sam | 12:00-12:15 Stand-up | 12:15-12:30 Mail]]",
+        "[[schedule $today ${now.offset}: 13:00-15:00 Design review with the platform team and Priya @ Building 2]]",
+        "[[schedule ${today.plusDays(1)} ${now.offset}: 08:00-08:50 Gym | 22:30-01:00 Flight to Atlanta @ Gate B12]]",
+    ).mapIndexed { i, text -> ChatMessage("${i + 1}", text, fromUser = i == 0, System.currentTimeMillis(), Status.RECEIVED) }
+}
 
 private fun laterMessage() = ChatMessage("3", "Never mind", true, System.currentTimeMillis(), Status.SENT)
 
