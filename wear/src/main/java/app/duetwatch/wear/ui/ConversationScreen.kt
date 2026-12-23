@@ -40,8 +40,11 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.Chips
 import app.duetwatch.shared.Status
-import app.duetwatch.shared.shownText
+import app.duetwatch.shared.isLive
+import app.duetwatch.shared.prose
+import app.duetwatch.shared.replyChips
 import app.duetwatch.shared.links
 import app.duetwatch.wear.R
 
@@ -68,6 +71,7 @@ fun ConversationScreen(
     onFinishOnPhone: (messageId: String) -> Unit,
     onLockPhone: (() -> Unit)?, // null: the phone app is not set up to lock
     onOpenLink: (url: String) -> Unit = {},
+    onReply: (messageId: String, label: String) -> Unit = { _, _ -> },
 ) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
@@ -114,6 +118,8 @@ fun ConversationScreen(
                     onFinishOnPhone = { onFinishOnPhone(m.id) },
                     onOpenPhone = onOpenPhone,
                     onOpenLink = onOpenLink,
+                    chipsLive = messages.isLive(m.id),
+                    onReply = { label -> onReply(m.id, label) },
                     modifier = Modifier
                         .transformedHeight(this, spec)
                         .graphicsLayer { with(spec) { applyContainerTransformation(scrollProgress) } },
@@ -138,11 +144,15 @@ private fun MessageItem(
     onFinishOnPhone: () -> Unit,
     onOpenPhone: () -> Unit,
     onOpenLink: (String) -> Unit,
+    chipsLive: Boolean,
+    onReply: (label: String) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
     // Where a message stops short, its last word may be half a URL, which would open somewhere else.
-    val links = remember(m.text, m.cut) { links(if (m.cut) m.shownText.dropLastWhile { !it.isWhitespace() } else m.shownText) }
+    val prose = remember(m) { m.prose }
+    val chips = remember(m) { m.replyChips }
+    val links = remember(prose, m.cut) { links(if (m.cut) prose.dropLastWhile { !it.isWhitespace() } else prose) }
     val side = if (m.fromUser) Alignment.End else Alignment.Start
     Column(modifier.fillMaxWidth(), horizontalAlignment = side) {
         if (showTime) {
@@ -154,20 +164,23 @@ private fun MessageItem(
                 modifier = Modifier.fillMaxWidth().padding(vertical = META_GAP),
             )
         }
-        Box(
-            Modifier
-                .widthIn(max = maxBubbleWidth)
-                .background(if (m.fromUser) OutgoingColor else IncomingColor, bubbleShape(m.fromUser))
-                .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
-        ) {
-            Text(
-                m.shownText,
-                color = DuetColors.Text,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (prose.isNotBlank() || chips == null) { // a message that is only chips has no bubble
+            Box(
+                Modifier
+                    .widthIn(max = maxBubbleWidth)
+                    .background(if (m.fromUser) OutgoingColor else IncomingColor, bubbleShape(m.fromUser))
+                    .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
+            ) {
+                Text(
+                    prose,
+                    color = DuetColors.Text,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
         if (m.cut) PhoneLabel("Rest is on the phone", onOpenPhone)
         if (links.isNotEmpty()) ChipRow(links.map { it.label }, R.drawable.ic_phone, TextOverflow.StartEllipsis) { onOpenLink(links[it].url) }
+        if (chips != null) ReplyChips(chips, chipsLive, onReply, onOpenPhone)
         if (m.fromUser && m.status == Status.NEEDS_PHONE) {
             // Opens the hand-off to Duet on the phone again.
             PhoneLabel("Finish on phone", onFinishOnPhone)
@@ -195,15 +208,32 @@ private fun PhoneLabel(text: String, onClick: () -> Unit) {
     )
 }
 
+/**
+ * One-tap replies, greyed out unless [live]. The chip to the phone, where a label was dropped,
+ * sends nothing, so it always works.
+ */
+@Composable
+internal fun ReplyChips(chips: Chips, live: Boolean, onReply: (label: String) -> Unit, onOpenPhone: () -> Unit) {
+    if (chips.labels.isNotEmpty()) ChipRow(chips.labels, icon = null, enabled = live) { onReply(chips.labels[it]) }
+    if (chips.openOnPhone) ChipRow(listOf("Open on phone"), R.drawable.ic_phone) { onOpenPhone() }
+}
+
 /** One small button per label, under a bubble. A host is cut at its start ([overflow]): its end says whose it is. [onClick] gets the label's place in the list. */
 @Composable
-fun ChipRow(labels: List<String>, @DrawableRes icon: Int, overflow: TextOverflow = TextOverflow.Ellipsis, onClick: (Int) -> Unit) {
+fun ChipRow(
+    labels: List<String>,
+    @DrawableRes icon: Int?,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+    enabled: Boolean = true,
+    onClick: (Int) -> Unit,
+) {
     Column(Modifier.padding(top = META_GAP)) {
         labels.forEachIndexed { i, label ->
             CompactButton(
                 onClick = { onClick(i) },
+                enabled = enabled,
                 colors = ButtonDefaults.filledTonalButtonColors(),
-                icon = { Icon(painterResource(icon), contentDescription = null, tint = DuetColors.Accent) },
+                icon = icon?.let { { Icon(painterResource(it), contentDescription = null, tint = DuetColors.Accent) } },
                 label = { Text(label, maxLines = 1, overflow = overflow) },
             )
         }

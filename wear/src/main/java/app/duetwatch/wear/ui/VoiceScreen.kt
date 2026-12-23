@@ -52,6 +52,9 @@ import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.isLive
+import app.duetwatch.shared.replyChips
 import app.duetwatch.wear.R
 import app.duetwatch.wear.UiState
 
@@ -91,8 +94,10 @@ fun VoiceScreen(
     onToggleMute: () -> Unit,
     onOpenPhone: () -> Unit,
     onTap: () -> Unit,
+    thread: List<ChatMessage> = emptyList(), // the phone's messages: whether the answer's chips are still live
+    onReply: (messageId: String, label: String) -> Unit = { _, _ -> },
 ) {
-    val answer = (state as? UiState.Answer)?.text
+    val answer = state as? UiState.Answer
     val answering = answer != null
     val listening = state is UiState.Listening
     val sending = state is UiState.Sending // a send in flight always finishes, so new input waits
@@ -136,7 +141,19 @@ fun VoiceScreen(
             ) {
                 if (answer != null) {
                     item(key = "answer") {
-                        AnswerItem(answer, slot = statusHeight, fill = answerFill, top = screenHeight * ANSWER_TOP_FRACTION)
+                        AnswerItem(slot = statusHeight, fill = answerFill) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(top = screenHeight * ANSWER_TOP_FRACTION),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                val text = answer.text
+                                if (text.isNotEmpty()) AnswerText(text, Modifier)
+                                // Those of the newest message that has any.
+                                answer.messages.lastOrNull { it.replyChips != null }?.let { m ->
+                                    ReplyChips(m.replyChips!!, thread.isLive(m.id), { onReply(m.id, it) }, onOpenPhone)
+                                }
+                            }
+                        }
                     }
                 } else {
                     item(key = "status") {
@@ -244,8 +261,8 @@ private fun newestWords(measurer: TextMeasurer, text: String, style: TextStyle, 
  * visible in the fade.
  */
 @Composable
-private fun AnswerItem(text: String, slot: Dp, fill: Dp, top: Dp) {
-    Layout({ AnswerText(text, Modifier.padding(top = top)) }) { measurables, constraints ->
+private fun AnswerItem(slot: Dp, fill: Dp, content: @Composable () -> Unit) {
+    Layout(content) { measurables, constraints ->
         val p = measurables.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
         val height = if (p.height <= slot.roundToPx()) slot.roundToPx() else maxOf(p.height, fill.roundToPx())
         layout(p.width, height) { p.place(0, 0) }

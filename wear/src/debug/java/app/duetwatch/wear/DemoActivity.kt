@@ -17,7 +17,7 @@ import app.duetwatch.wear.ui.VoiceScreen
  *     adb shell am start -n app.duetwatch/app.duetwatch.wear.DemoActivity --es demo answer
  *
  * demo = prompt | listening | sending | waiting | late | answer | long | phone | setup | failed |
- *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | links | empty
+ *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | links | chips | oldchips | empty
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -32,6 +32,8 @@ class DemoActivity : ComponentActivity() {
                         "tall" -> ConversationScreen(sampleMessages().dropLast(2) + tallNewest(), {}, {}, {}, {}, onLockPhone = null)
                         "cut" -> ConversationScreen(sampleMessages().dropLast(2) + cutNewest(), {}, {}, {}, {}, onLockPhone = null)
                         "links" -> ConversationScreen(linkMessages(), {}, {}, {}, {}, onLockPhone = null)
+                        "chips" -> ConversationScreen(chipMessages(), {}, {}, {}, {}, onLockPhone = null)
+                        "oldchips" -> ConversationScreen(chipMessages() + laterMessage(), {}, {}, {}, {}, onLockPhone = null)
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
@@ -55,11 +57,11 @@ private fun sampleState(demo: String): UiState = when (demo) {
     "q12" -> UiState.Sending(Q12)
     "q40" -> UiState.Listening(Q40, 0.6f)
     "q40late" -> UiState.Waiting(Q40, late = true)
-    "a2" -> UiState.Answer("Your next meeting is at 2:30.")
-    "answer" -> UiState.Answer("You have two things: a design review at 2:30 and a call with Sam at 4.")
-    "a6" -> UiState.Answer("You have two things this afternoon: a design review at 2:30 in room 4B, and a call with Sam at 4 about the renewal.")
-    "long" -> UiState.Answer(LONG_ANSWER)
-    "multi" -> UiState.Answer(MULTI_ANSWER) // several messages, as the view model joins them
+    "a2" -> answer("Your next meeting is at 2:30.")
+    "answer" -> answer("You have two things: a design review at 2:30 and a call with Sam at 4.")
+    "a6" -> answer("You have two things this afternoon: a design review at 2:30 in room 4B, and a call with Sam at 4 about the renewal.")
+    "long" -> answer(LONG_ANSWER)
+    "multi" -> answer(MULTI_ANSWER) // several messages, as the view model joins them
     "phone" -> UiState.PhoneNotConnected
     "setup" -> UiState.SetupNeeded
     "failed" -> UiState.SendFailed
@@ -69,6 +71,8 @@ private fun sampleState(demo: String): UiState = when (demo) {
     "nospeech" -> UiState.NoSpeech
     else -> UiState.Idle
 }
+
+private fun answer(text: String) = UiState.Answer(listOf(ChatMessage("a", text, false, 0L, Status.RECEIVED)))
 
 private val LONG_ANSWER = """
     Here's the short version of your afternoon.
@@ -106,6 +110,14 @@ private fun linkMessages() = listOf(
         false, System.currentTimeMillis(), Status.RECEIVED,
     ),
 )
+
+// "Send it" reads as permission, so it is not offered: "Open on phone" stands in for it.
+private fun chipMessages() = listOf(
+    ChatMessage("1", "When should we meet?", true, System.currentTimeMillis() - 60_000L, Status.SENT),
+    ChatMessage("2", "Sam is free on two days. Which one?\n[[chips: Tuesday | Thursday | Send it]]", false, System.currentTimeMillis() - 30_000L, Status.RECEIVED),
+)
+
+private fun laterMessage() = ChatMessage("3", "Never mind", true, System.currentTimeMillis(), Status.SENT)
 
 private fun sampleMessages(): List<ChatMessage> {
     val now = System.currentTimeMillis()

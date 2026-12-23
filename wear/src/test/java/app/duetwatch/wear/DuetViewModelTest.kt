@@ -71,6 +71,8 @@ class DuetViewModelTest {
         it.copy(messages = it.messages.appended(ChatMessage(id, text, false, 0, Status.RECEIVED)))
     }
 
+    private fun answer(vm: DuetViewModel) = (vm.state.value as? UiState.Answer)?.text
+
     private fun TestScope.say(vm: DuetViewModel, text: String) {
         vm.listen()
         vm.onSpeech(text)
@@ -303,7 +305,7 @@ class DuetViewModelTest {
         assertEquals(UiState.Waiting("hello"), vm.state.value)
         incoming("a1", "the real answer")
         runCurrent()
-        assertEquals(UiState.Answer("the real answer"), vm.state.value)
+        assertEquals("the real answer", answer(vm))
     }
 
     @Test fun firstNewIncomingMessageIsTheAnswerAndIsSpoken() = runTest {
@@ -315,7 +317,7 @@ class DuetViewModelTest {
         assertEquals(UiState.Waiting("hello"), vm.state.value)
         incoming("new", "hi there")
         runCurrent()
-        assertEquals(UiState.Answer("hi there"), vm.state.value)
+        assertEquals("hi there", answer(vm))
         assertFalse(vm.state.value.keepsScreenOn)
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
         assertEquals(listOf("hi there"), spoken)
@@ -326,16 +328,16 @@ class DuetViewModelTest {
         say(vm, "hello")
         incoming("a", "Hel")
         runCurrent()
-        assertEquals(UiState.Answer("Hel"), vm.state.value)
+        assertEquals("Hel", answer(vm))
         advanceTimeBy(SPEAK_SETTLE_MS / 2)
         incoming("a", "Hello there") // same id, text updated in place
         runCurrent()
-        assertEquals(UiState.Answer("Hello there"), vm.state.value)
+        assertEquals("Hello there", answer(vm))
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
         assertEquals(listOf("Hello there"), spoken)
         incoming("a", "Hello there, and more")
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
-        assertEquals(UiState.Answer("Hello there, and more"), vm.state.value)
+        assertEquals("Hello there, and more", answer(vm))
         assertEquals(1, spoken.size)
     }
 
@@ -346,7 +348,7 @@ class DuetViewModelTest {
             incoming(id, text)
             advanceTimeBy(1_000)
         }
-        assertEquals(UiState.Answer("Monday.\n\nTuesday.\n\nWednesday."), vm.state.value)
+        assertEquals("Monday.\n\nTuesday.\n\nWednesday.", answer(vm))
         advanceTimeBy(SPEAK_SETTLE_MS)
         assertEquals(listOf("Monday.", "Tuesday.", "Wednesday."), spoken)
         assertEquals(listOf(false, true, true), queued) // the later ones wait for the one being read
@@ -362,7 +364,7 @@ class DuetViewModelTest {
         mine("typed", "something else", Status.RECEIVED)
         incoming("b", "about something else")
         runCurrent()
-        assertEquals(UiState.Answer("hi"), vm.state.value)
+        assertEquals("hi", answer(vm))
     }
 
     // A line read off Duet's screen takes the notification's id when that arrives.
@@ -373,7 +375,7 @@ class DuetViewModelTest {
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
         phone.update { s -> s.copy(messages = s.messages.map { if (it.id == "s1") it.copy(id = "n1", text = "hi there, friend") else it }) }
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
-        assertEquals(UiState.Answer("hi there, friend"), vm.state.value)
+        assertEquals("hi there, friend", answer(vm))
         assertEquals(listOf("hi there"), spoken)
     }
 
@@ -392,11 +394,69 @@ class DuetViewModelTest {
         say(vm, "hello")
         phone.update { it.copy(messages = it.messages.appended(ChatMessage("n", NO_PREVIEW, false, 0, Status.RECEIVED, cut = true))) }
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
-        assertEquals(UiState.Answer("Long message"), vm.state.value)
+        assertEquals("Long message", answer(vm))
         assertTrue(spoken.isEmpty())
         incoming("n", "Here is all of it.")
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
         assertEquals(listOf("Here is all of it."), spoken)
+    }
+
+    @Test fun chipsAreShownAsChipsAndReadAsTheirLabel() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("a", "Which day? [[chips: Tuesday | Thursday]]")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals("Which day?", answer(vm))
+        assertEquals(listOf("Which day?\n2 reply choices"), spoken)
+    }
+
+    @Test fun aMessageThatIsOnlyChipsIsNotReadOut() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("a", "[[chips: Tuesday | Thursday]]")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals("", answer(vm))
+        assertTrue(spoken.isEmpty())
+        incoming("b", "Or say another.")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("Or say another."), spoken)
+        assertEquals(listOf(false), queued)
+    }
+
+    @Test fun aBlockStillArrivingIsNeitherShownNorRead() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("a", "[[chips: Tu")
+        runCurrent()
+        assertEquals(UiState.Waiting("hello"), vm.state.value)
+        incoming("a", "[[chips: Tuesday]]")
+        incoming("b", "Which day? [[chips: Fri")
+        runCurrent()
+        assertEquals("Which day?", answer(vm))
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("Which day?"), spoken)
+    }
+
+    // It never closed, so it is ordinary text: shown, but its raw start is still not read out.
+    @Test fun aBlockThatStaysOpenIsShownOnceItSettles() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("a", "Type this: [[")
+        runCurrent()
+        assertEquals("Type this:", answer(vm))
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals("Type this: [[", answer(vm))
+        assertEquals(listOf("Type this:"), spoken)
+    }
+
+    @Test fun anAnswerWithChipsThatChangesItsIdIsNotReadAgain() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("s1", "Which day? [[chips: Tuesday]]")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        phone.update { s -> s.copy(messages = s.messages.map { if (it.id == "s1") it.copy(id = "n1") else it }) }
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(1, spoken.size)
     }
 
     @Test fun aTapStopsTheReadingAndWhatWasStillToBeRead() = runTest {
@@ -412,7 +472,7 @@ class DuetViewModelTest {
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
         assertEquals(listOf("stopSpeaking"), calls)
         assertEquals(listOf("Monday."), spoken)
-        assertEquals(UiState.Answer("Monday.\n\nTuesday.\n\nWednesday."), vm.state.value)
+        assertEquals("Monday.\n\nTuesday.\n\nWednesday.", answer(vm))
     }
 
     @Test fun aMessageAfterTheTimeoutLeavesTheHandOverStanding() = runTest {
@@ -431,7 +491,7 @@ class DuetViewModelTest {
         runCurrent()
         incoming("new", "hi there")
         advanceTimeBy(SPEAK_SETTLE_MS + 1)
-        assertEquals(UiState.Answer("hi there"), vm.state.value)
+        assertEquals("hi there", answer(vm))
         assertTrue(spoken.isEmpty())
     }
 
@@ -484,6 +544,17 @@ class DuetViewModelTest {
         assertEquals(UiState.Listening(), vm.state.value)
     }
 
+    @Test fun aSecondSubmitWhileSendingDoesNothing() = runTest {
+        echo = null
+        val vm = vm()
+        vm.submit("Tuesday", spoken = false)
+        runCurrent()
+        vm.submit("Tuesday", spoken = false) // a second tap on a chip
+        runCurrent()
+        assertEquals(UiState.Sending("Tuesday"), vm.state.value)
+        assertEquals(1, sent.size)
+    }
+
     @Test fun noSystemInputShowsAnError() = runTest {
         voiceAvailable = false
         keyboardAvailable = false
@@ -518,7 +589,7 @@ class DuetViewModelTest {
     @Test fun screenStaysOnOnlyWhileSomethingIsLive() {
         val on = listOf(UiState.Listening(), UiState.Sending("a"), UiState.Waiting("a"))
         val off = listOf(
-            UiState.Idle, UiState.Waiting("a", late = true), UiState.Answer("a"), UiState.PhoneNotConnected,
+            UiState.Idle, UiState.Waiting("a", late = true), UiState.Answer(emptyList()), UiState.PhoneNotConnected,
             UiState.SetupNeeded, UiState.SendFailed, UiState.NotConfirmed, UiState.NeedsPhone, UiState.PhoneLocked, UiState.NoSpeech,
             UiState.NoInput,
         )
