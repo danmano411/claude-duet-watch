@@ -107,7 +107,9 @@ class ScreenParserTest {
     private fun richRows() = arrayOf(row(1068, text("PROBEC", 98, 1145, right = 274)), listRow, codeRow, divider, tableRow, lastRow)
 
     @Test fun theRowsOfOneRichReplyAreOneMessage() {
-        assertEquals(listOf(ScreenLine(rich, false)), linesOf(*richRows(), moreAbove = false))
+        val line = linesOf(*richRows(), moreAbove = false).single()
+        assertEquals(rich to false, line.text to line.fromUser)
+        assertEquals(listOf("PROBEC", "Colors", "Code:", "City", "That"), line.rows.map { it.trimStart('\u2063').takeWhile { c -> c.isLetter() || c == ':' } })
     }
 
     @Test fun aLongCodeLineDoesNotMakeTheReplyLookLikeTheUsers() {
@@ -150,7 +152,7 @@ class ScreenParserTest {
         val first = row(0, text("end of one", 98, 10))
         val second = row(200, text("and more", 98, 220))
         val whole = bubble(700, 1184, node("thanks", left = 746, right = 1119), top = 900)
-        assertEquals(listOf(ScreenLine("end of one\nand more", false, cutTop = true)), linesOf(first, second))
+        assertEquals(listOf(ScreenLine("end of one\nand more", false, cutTop = true, rows = listOf("end of one", "and more"))), linesOf(first, second))
         assertEquals(listOf(ScreenLine("thanks", true)), linesOf(first, second, whole))
     }
 

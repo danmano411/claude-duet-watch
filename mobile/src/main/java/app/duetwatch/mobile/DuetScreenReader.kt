@@ -10,9 +10,10 @@ import kotlinx.coroutines.launch
 
 /**
  * One message as Duet's conversation screen shows it. [cutTop]: the row runs off the top of the
- * screen, so [text] is only the end of the message.
+ * screen, so [text] is only the end of the message. [rows]: the list rows that make up [text];
+ * Duet draws two rich messages in a row as one bubble, so a line can hold more than one.
  */
-data class ScreenLine(val text: String, val fromUser: Boolean, val cutTop: Boolean = false)
+data class ScreenLine(val text: String, val fromUser: Boolean, val cutTop: Boolean = false, val rows: List<String> = listOf(text))
 
 /** The messages Duet's conversation shows, top to bottom. [atEnd]: the list is scrolled to its newest message. */
 data class Screen(val lines: List<ScreenLine>, val atEnd: Boolean)

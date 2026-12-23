@@ -50,7 +50,8 @@ object ScreenParser {
             val cut = list.moreAbove && rows.first().top <= list.top
             if (cut && i < blocks.lastIndex) return@mapIndexedNotNull null
             if (isRich(rows.first(), list)) {
-                ScreenLine(rows.joinToString("\n") { richText(it, list) }, fromUser = false, cutTop = cut)
+                val texts = rows.map { richText(it, list) }
+                ScreenLine(texts.joinToString("\n"), fromUser = false, cutTop = cut, rows = texts)
             } else {
                 val row = rows.single()
                 val texts = row.texts()

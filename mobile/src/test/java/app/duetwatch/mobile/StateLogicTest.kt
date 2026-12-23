@@ -326,4 +326,83 @@ class StateLogicTest {
         repeat(3) { s = s.withIncoming(listOf(echo, msg("d1", "answer", false, time = 5_000_000L))) }
         assertEquals(listOf("w1", "d1"), s.messages.map { it.id })
     }
+
+    private fun richLine(vararg rows: String) = ScreenLine(rows.joinToString("\n"), false, rows = rows.toList())
+
+    private val firstRows = arrayOf("Monday plan for the whole team", "\u2022 design review in room four at half past two")
+    private val secondRows = arrayOf("Tuesday plan for the whole team", "\u2022 call with Sam about the contract renewal at four")
+    private val thirdRows = arrayOf("Wednesday plan for the whole team", "\u2022 nothing at all, so the whole day stays free")
+
+    // As the notification words a message: no bullets.
+    private fun notified(rows: Array<String>) = rows.joinToString("\n").replace("\u2022 ", "")
+
+    private fun full(rows: Array<String>) = rows.joinToString("\n")
+
+    @Test fun aNotificationWithTheSameWordsKeepsTheFullerTextAndAStreamingAnswerStillGrows() {
+        val screen = "Run this:\n\u2022 first\n\u2063Code:\n\u2063ls"
+        val read = PhoneState().withScreen(listOf(ScreenLine(screen, false)), now = 90L)
+        val s = read.withIncoming(listOf(msg("n1", "Run this:\nfirst", false, time = 100L)))
+        assertEquals(listOf("n1" to screen), s.messages.map { it.id to it.text })
+        assertEquals(s, s.withIncoming(listOf(msg("n1", "Run this:\nfirst", false, time = 100L))))
+        // Updated in place: more words, or only the full stop, come through.
+        val start = PhoneState().withIncoming(listOf(msg("n2", "It is three", false)))
+        assertEquals("It is three.", start.withIncoming(listOf(msg("n2", "It is three.", false))).messages.single().text)
+        assertEquals("It is three o'clock", start.withIncoming(listOf(msg("n2", "It is three o'clock", false))).messages.single().text)
+    }
+
+    @Test fun screenAndNotificationInAnyOrderEndWithTheFullestText() {
+        val screen = "Colors to pick from\n\u2022 red\n\u2063Code:\n\u2063ls"
+        val line = listOf(ScreenLine(screen, false))
+        val note = listOf(msg("n1", "Colors to pick from\nred", false, time = 100L))
+        val a = PhoneState().withScreen(line, now = 90L).withIncoming(note).withScreen(line, now = 110L).withIncoming(note)
+        val b = PhoneState().withIncoming(note).withScreen(line, now = 110L).withIncoming(note).withScreen(line, now = 120L)
+        for (s in listOf(a, b)) assertEquals(listOf("n1" to screen), s.messages.map { it.id to it.text })
+    }
+
+    @Test fun twoRichMessagesDrawnAsOneBubbleStayTwo() {
+        val thread = PhoneState().withIncoming(listOf(
+            msg("n1", notified(firstRows), false, time = 100L), msg("n2", notified(secondRows), false, time = 101L),
+        ))
+        val s = thread.withScreen(listOf(richLine(*firstRows, *secondRows)), now = 200L)
+        assertEquals(listOf("n1" to full(firstRows), "n2" to full(secondRows)), s.messages.map { it.id to it.text })
+        assertEquals(s, s.withScreen(listOf(richLine(*firstRows, *secondRows)), now = 300L))
+    }
+
+    @Test fun twoKnownOnlyByTheirPreviewsAreEachCompleted() {
+        val thread = PhoneState().withIncoming(listOf(
+            msg("n1", "Monday plan for the whole team\ndesign review in room", false, time = 100L),
+            msg("n2", "Tuesday plan for the whole team\ncall with Sam about", false, time = 101L),
+        ))
+        val s = thread.withScreen(listOf(richLine(*firstRows, *secondRows)), now = 200L)
+        assertEquals(listOf("n1" to full(firstRows), "n2" to full(secondRows)), s.messages.map { it.id to it.text })
+    }
+
+    @Test fun threeRichMessagesDrawnAsOneBubbleStayThree() {
+        val thread = PhoneState().withIncoming(listOf(firstRows, secondRows, thirdRows).mapIndexed { i, r -> msg("n$i", notified(r), false, time = 100L + i) })
+        val s = thread.withScreen(listOf(richLine(*firstRows, *secondRows, *thirdRows)), now = 200L)
+        assertEquals(listOf(full(firstRows), full(secondRows), full(thirdRows)), s.messages.map { it.text })
+    }
+
+    @Test fun codeAtTheEndOfAMessageStaysWithIt() {
+        val code = "\u2063Code:\n\u2063ls"
+        val thread = PhoneState().withIncoming(listOf(
+            msg("n1", notified(firstRows), false, time = 100L), msg("n2", notified(secondRows), false, time = 101L),
+        ))
+        val s = thread.withScreen(listOf(richLine(*firstRows, code, *secondRows)), now = 200L)
+        assertEquals(listOf(full(firstRows) + "\n" + code, full(secondRows)), s.messages.map { it.text })
+    }
+
+    @Test fun aKnownMessageWithANewOneBehindItStaysOneLineAndLosesNothing() {
+        val thread = PhoneState().withIncoming(listOf(msg("n1", notified(firstRows), false, time = 100L)))
+        val s = thread.withScreen(listOf(richLine(*firstRows, *secondRows)), now = 200L)
+        assertEquals(listOf("n1" to full(firstRows) + "\n" + full(secondRows)), s.messages.map { it.id to it.text })
+    }
+
+    @Test fun aListItemThatEqualsAnUnrelatedLaterMessageDoesNotSplitTheList() {
+        val rows = arrayOf("Count along with me, starting from the very bottom", "one", "two")
+        val thread = PhoneState(messages = listOf(
+            msg("n1", full(rows), false, time = 100L), msg("w1", "say a number", true, time = 200L), msg("n2", "one", false, time = 300L),
+        ))
+        assertEquals(thread, thread.withScreen(listOf(richLine(*rows)), atEnd = false, now = 400L))
+    }
 }
