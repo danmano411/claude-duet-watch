@@ -7,8 +7,12 @@ import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import androidx.core.os.BundleCompat
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.NO_PREVIEW
 import app.duetwatch.shared.Status
 import java.security.MessageDigest
+
+// Android cuts each notification text to Notification.MAX_CHARSEQUENCE_LENGTH (hidden, 1024 on Android 15).
+internal const val NOTIFICATION_MAX_CHARS = 1024
 
 object NotificationParser {
     data class Parsed(val messages: List<ChatMessage>, val replyAction: Notification.Action?)
@@ -55,8 +59,11 @@ object NotificationParser {
         MessageDigest.getInstance("SHA-256").digest(parts.joinToString("|").toByteArray())
             .take(8).joinToString("") { "%02x".format(it) }
 
-    private fun chat(id: String, time: Long, text: String, fromUser: Boolean) =
-        ChatMessage(id = id, text = if (fromUser) WatchInstructions.unmarked(text) else text, fromUser = fromUser, timeMillis = time, status = Status.RECEIVED)
+    private fun chat(id: String, time: Long, text: String, fromUser: Boolean) = ChatMessage(
+        id = id, text = if (fromUser) WatchInstructions.unmarked(text) else text,
+        fromUser = fromUser, timeMillis = time, status = Status.RECEIVED,
+        cut = text.length >= NOTIFICATION_MAX_CHARS || (!fromUser && text == NO_PREVIEW),
+    )
 
     @Suppress("DEPRECATION")
     private fun replyAction(n: Notification): Notification.Action? =

@@ -1,13 +1,14 @@
 package app.duetwatch.wear.tile
 
 import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.shownText
 
 /** Characters kept for the tile; the layout ellipsizes to 3 lines, this only keeps the proto small. */
 const val TILE_MAX_CHARS = 160
 
 /** Newest message from Duet (not from the user), cut to [TILE_MAX_CHARS], or null if there is none. */
 fun PhoneState.latestDuetText(): String? {
-    val text = messages.lastOrNull { !it.fromUser }?.text?.trim().orEmpty()
+    val text = messages.lastOrNull { !it.fromUser }?.shownText?.trim().orEmpty()
     if (text.isEmpty()) return null
     if (text.length <= TILE_MAX_CHARS) return text
     // Do not split a surrogate pair.

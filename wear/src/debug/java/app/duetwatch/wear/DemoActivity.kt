@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.wear.compose.material3.AppScaffold
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.NO_PREVIEW
 import app.duetwatch.shared.Status
 import app.duetwatch.wear.ui.ConversationScreen
 import app.duetwatch.wear.ui.DuetTheme
@@ -16,7 +17,7 @@ import app.duetwatch.wear.ui.VoiceScreen
  *     adb shell am start -n app.duetwatch/app.duetwatch.wear.DemoActivity --es demo answer
  *
  * demo = prompt | listening | sending | waiting | late | answer | long | phone | setup | failed |
- *        notconfirmed | finish | nospeech | noinput | conversation | tall | empty
+ *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | empty
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -29,6 +30,7 @@ class DemoActivity : ComponentActivity() {
                     when (demo) {
                         "conversation" -> ConversationScreen(sampleMessages(), {}, {}, {}, {}, onLockPhone = {})
                         "tall" -> ConversationScreen(sampleMessages().dropLast(2) + tallNewest(), {}, {}, {}, {}, onLockPhone = null)
+                        "cut" -> ConversationScreen(sampleMessages().dropLast(2) + cutNewest(), {}, {}, {}, {}, onLockPhone = null)
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
@@ -56,6 +58,7 @@ private fun sampleState(demo: String): UiState = when (demo) {
     "answer" -> UiState.Answer("You have two things: a design review at 2:30 and a call with Sam at 4.")
     "a6" -> UiState.Answer("You have two things this afternoon: a design review at 2:30 in room 4B, and a call with Sam at 4 about the renewal.")
     "long" -> UiState.Answer(LONG_ANSWER)
+    "multi" -> UiState.Answer(MULTI_ANSWER) // several messages, as the view model joins them
     "phone" -> UiState.PhoneNotConnected
     "setup" -> UiState.SetupNeeded
     "failed" -> UiState.SendFailed
@@ -79,6 +82,20 @@ private val LONG_ANSWER = """
 private fun tallNewest() = listOf(
     ChatMessage("8", "Plan my afternoon", true, System.currentTimeMillis() - 60_000L, Status.SENT),
     ChatMessage("9", LONG_ANSWER, false, System.currentTimeMillis(), Status.RECEIVED),
+)
+
+private val MULTI_ANSWER = listOf(
+    "Monday: design review at 2:30 in room 4B.",
+    "Tuesday: call with Sam at 4 about the renewal.",
+    "Wednesday is free.",
+).joinToString("\n\n")
+
+// Far shorter than a real cut reply, so the line under it is in the screenshot.
+private fun cutNewest() = listOf(
+    ChatMessage("7a", "Summarise my inbox", true, System.currentTimeMillis() - 120_000L, Status.SENT),
+    ChatMessage("7b", NO_PREVIEW, false, System.currentTimeMillis() - 90_000L, Status.RECEIVED, cut = true),
+    ChatMessage("8", "What did the review say?", true, System.currentTimeMillis() - 60_000L, Status.SENT),
+    ChatMessage("9", "Three things to fix before Friday. First, the onboarding flow still", false, System.currentTimeMillis(), Status.RECEIVED, cut = true),
 )
 
 private fun sampleMessages(): List<ChatMessage> {

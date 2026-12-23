@@ -37,6 +37,7 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Status
+import app.duetwatch.shared.shownText
 import app.duetwatch.wear.R
 
 // Tune on the watch.
@@ -47,7 +48,7 @@ private val BUBBLE_PADDING_H = 12.dp
 private val BUBBLE_PADDING_V = 8.dp
 private val ITEM_GAP = 4.dp
 private val META_GAP = 2.dp // timestamp/status to bubble
-private val STATUS_TOUCH_PADDING = 10.dp // makes the small "Finish on phone" label a usable target
+private val STATUS_TOUCH_PADDING = 10.dp // makes a small tappable label a usable target
 private const val TIME_GAP_MS = 10 * 60 * 1000L // show a timestamp when messages are further apart
 private val IncomingColor = DuetColors.Surface
 private val OutgoingColor = DuetColors.AccentMuted
@@ -105,6 +106,7 @@ fun ConversationScreen(
                     showTime = previous == null || m.timeMillis - previous.timeMillis > TIME_GAP_MS,
                     maxBubbleWidth = screenWidth * BUBBLE_MAX_WIDTH_FRACTION,
                     onFinishOnPhone = { onFinishOnPhone(m.id) },
+                    onOpenPhone = onOpenPhone,
                     modifier = Modifier
                         .transformedHeight(this, spec)
                         .graphicsLayer { with(spec) { applyContainerTransformation(scrollProgress) } },
@@ -122,7 +124,7 @@ fun ConversationScreen(
 }
 
 @Composable
-private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, onFinishOnPhone: () -> Unit, modifier: Modifier) {
+private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, onFinishOnPhone: () -> Unit, onOpenPhone: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val side = if (m.fromUser) Alignment.End else Alignment.Start
     Column(modifier.fillMaxWidth(), horizontalAlignment = side) {
@@ -142,21 +144,15 @@ private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, o
                 .padding(horizontal = BUBBLE_PADDING_H, vertical = BUBBLE_PADDING_V),
         ) {
             Text(
-                m.text,
+                m.shownText,
                 color = DuetColors.Text,
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        if (m.cut) PhoneLabel("Rest is on the phone", onOpenPhone)
         if (m.fromUser && m.status == Status.NEEDS_PHONE) {
-            // Tappable: opens the hand-off to Duet on the phone again.
-            Text(
-                "Finish on phone",
-                color = DuetColors.Accent,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier
-                    .clickable(onClickLabel = "Open on phone", onClick = onFinishOnPhone)
-                    .padding(horizontal = STATUS_TOUCH_PADDING, vertical = STATUS_TOUCH_PADDING),
-            )
+            // Opens the hand-off to Duet on the phone again.
+            PhoneLabel("Finish on phone", onFinishOnPhone)
         } else if (m.fromUser && (m.status == Status.FAILED || m.status == Status.HELD)) {
             Text(
                 if (m.status == Status.HELD) "Sends when phone unlocks" else "Not sent",
@@ -166,6 +162,19 @@ private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, o
             )
         }
     }
+}
+
+/** A small tappable line under a bubble that leads to the phone. */
+@Composable
+private fun PhoneLabel(text: String, onClick: () -> Unit) {
+    Text(
+        text,
+        color = DuetColors.Accent,
+        style = MaterialTheme.typography.labelSmall,
+        modifier = Modifier
+            .clickable(onClickLabel = "Open on phone", onClick = onClick)
+            .padding(horizontal = STATUS_TOUCH_PADDING, vertical = STATUS_TOUCH_PADDING),
+    )
 }
 
 private fun bubbleShape(fromUser: Boolean) = if (fromUser) {

@@ -1,6 +1,7 @@
 package app.duetwatch.mobile
 
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.NO_PREVIEW
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
@@ -148,6 +149,120 @@ class StateLogicTest {
         ))
         // Same places as before, now under the notification's ids, and only the new answer after the question.
         assertEquals(listOf("n0", "n1", "w1", "n2"), s.messages.map { it.id })
+    }
+
+    // 3,091 characters, and the 1,024 of them that a notification keeps.
+    private val longReply = "All work and no play. ".repeat(141).take(3091)
+    private val longCut = msg("n1", longReply.take(1024), false, time = 100L).copy(cut = true)
+
+    @Test fun screenTextCompletesACutNotification() {
+        val s = PhoneState().withIncoming(listOf(longCut)).withScreen(listOf(ScreenLine(longReply, false)), now = 900L)
+        assertEquals(listOf(longCut.copy(text = longReply, cut = false)), s.messages)
+    }
+
+    @Test fun aReplyTooLongToSyncStaysCut() {
+        val huge = longReply + longReply
+        val screen = listOf(ScreenLine(huge, false))
+        val s = PhoneState().withIncoming(listOf(longCut)).withScreen(screen, now = 900L)
+        assertEquals(listOf(true, '…'), s.messages.single().let { listOf(it.cut, it.text.last()) })
+        assertEquals(s, s.withScreen(screen, now = 950L))
+        assertEquals(true, PhoneState().withScreen(screen, now = 900L).messages.single().cut)
+    }
+
+    // Opening Duet can show the reply only as far as it has been written or laid out.
+    @Test fun aRepairedReplyStillFollowsALongerScreenText() {
+        val s = PhoneState().withIncoming(listOf(longCut))
+            .withScreen(listOf(ScreenLine(longReply.take(2000), false)), now = 900L)
+            .withScreen(listOf(ScreenLine(longReply, false)), now = 950L)
+        assertEquals(listOf(longReply), s.messages.map { it.text })
+    }
+
+    @Test fun aCutNotificationKeepsTheFullerText() {
+        var s = PhoneState().withScreen(listOf(ScreenLine(longReply, false)), now = 50L)
+        repeat(2) { // Android posts the history again with every new message
+            s = s.withIncoming(listOf(longCut))
+            assertEquals(listOf(longCut.copy(text = longReply, cut = false)), s.messages)
+        }
+    }
+
+    @Test fun aRepostedCutNotificationKeepsATruncatedReplyAsItIs() {
+        val full = PhoneState().withScreen(listOf(ScreenLine(longReply + longReply, false)), now = 50L)
+        val once = full.withIncoming(listOf(longCut))
+        assertEquals(full.messages.single().text, once.messages.single().text)
+        assertEquals(true, once.messages.single().cut)
+        assertEquals(once, once.withIncoming(listOf(longCut)))
+    }
+
+    @Test fun anEditedShorterMessageStillReplacesTheOldOne() {
+        val s = PhoneState(messages = listOf(msg("n1", longReply, false, time = 100L)))
+        // The user's own message, not cut, is taken as it now stands.
+        val mine = msg("w1", longReply, true, time = 100L)
+        val shorter = mine.copy(text = longReply.take(500))
+        assertEquals(listOf(shorter), PhoneState(messages = listOf(mine)).withIncoming(listOf(shorter)).messages)
+        // Cut, but it starts differently: a rewritten message, not the start of the old one.
+        val rewritten = longCut.copy(text = "Changed. " + longCut.text.drop(9))
+        assertEquals(listOf(rewritten), s.withIncoming(listOf(rewritten)).messages)
+    }
+
+    // Duet's notification holds only the first sentences of a longer reply, and does not say so.
+    private val answer = longReply.take(1200)
+
+    @Test fun screenTextCompletesAPreview() {
+        val preview = msg("n1", answer.take(141), false, time = 100L)
+        val s = PhoneState().withIncoming(listOf(preview)).withScreen(listOf(ScreenLine(answer, false)), now = 900L)
+        assertEquals(listOf(preview.copy(text = answer)), s.messages)
+        assertEquals(s, s.withIncoming(listOf(preview)))
+    }
+
+    @Test fun aShortPreviewMatchesTheScreenTextInEitherOrder() {
+        val preview = msg("n1", answer.take(65), false, time = 100L) // under 80 letters
+        val asked = msg("w2", "and then?", true, time = 200L, status = Status.SENT)
+        val line = listOf(ScreenLine(answer, false))
+        // Not the newest message, so it cannot pass for an answer still being written.
+        val first = PhoneState(messages = listOf(preview, asked)).withScreen(line, now = 900L)
+        assertEquals(listOf(preview.copy(text = answer), asked), first.messages)
+        val second = PhoneState().withScreen(line, now = 50L).withIncoming(listOf(preview))
+        assertEquals(listOf(preview.copy(text = answer)), second.messages)
+    }
+
+    @Test fun aShortAnswerIsNotMergedWithALongerOneThatStartsTheSame() {
+        val thread = PhoneState(messages = listOf(msg("n1", "Sure.", false, time = 100L), msg("w1", "go on", true, time = 200L)))
+        val other = "Sure, but first tell me which of the two calendars you meant."
+        assertEquals(listOf("Sure.", "go on", other), thread.withScreen(listOf(ScreenLine(other, false)), now = 900L).messages.map { it.text })
+        val read = PhoneState().withScreen(listOf(ScreenLine(other, false)), now = 50L).withIncoming(listOf(msg("n2", "Sure.", false, time = 300L)))
+        assertEquals(listOf(other, "Sure."), read.messages.map { it.text })
+    }
+
+    private fun noPreview(id: String, time: Long = 100L) = msg(id, NO_PREVIEW, false, time).copy(cut = true)
+
+    @Test fun newMessageTakesTheTextOfTheLineAtItsPlace() {
+        val thread = PhoneState(messages = listOf(
+            msg("w1", "plan my week", true, time = 50L, status = Status.SENT),
+            noPreview("n1"),
+            msg("w2", "thanks", true, time = 200L, status = Status.SENT),
+        ))
+        val screen = listOf(ScreenLine("plan my week", true), ScreenLine(answer, false), ScreenLine("thanks", true))
+        val s = thread.withScreen(screen, now = 900L)
+        assertEquals(listOf("w1" to "plan my week", "n1" to answer, "w2" to "thanks"), s.messages.map { it.id to it.text })
+        assertEquals(false, s.messages[1].cut)
+        // The notification is posted again: it never replaces what the screen showed.
+        assertEquals(s, s.withIncoming(listOf(noPreview("n1"))))
+    }
+
+    @Test fun twoNewMessagesInARowEachTakeTheirOwnLine() {
+        val thread = PhoneState(messages = listOf(msg("w1", "plan my week", true), noPreview("n1"), noPreview("n2")))
+        val s = thread.withScreen(listOf(ScreenLine("plan my week", true), ScreenLine("Monday.", false), ScreenLine("Tuesday.", false)), now = 900L)
+        assertEquals(listOf("plan my week", "Monday.", "Tuesday."), s.messages.map { it.text })
+        // With nothing before it, the newest one is still the line at the bottom of the screen.
+        val alone = PhoneState(messages = listOf(noPreview("n1"))).withScreen(listOf(ScreenLine(answer, false)), now = 900L)
+        assertEquals(listOf("n1" to answer), alone.messages.map { it.id to it.text })
+    }
+
+    @Test fun newMessageTakesNoLineFromElsewhereInTheThread() {
+        val thread = PhoneState(messages = listOf(msg("w1", "plan my week", true), noPreview("n1")))
+        // Scrolled up: old lines with no neighbour in common.
+        val old = listOf(ScreenLine("a question from last week", true), ScreenLine("An old answer.", false))
+        assertEquals(thread, thread.withScreen(old, atEnd = false, now = 900L))
     }
 
     @Test fun echoOfWatchMessageAfterSendIsDropped() {

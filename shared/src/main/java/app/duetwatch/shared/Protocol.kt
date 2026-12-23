@@ -14,8 +14,10 @@ object Protocol {
     // starts from a background service). Handled by mobile's TrampolineActivity.
     const val URI_OPEN = "duetwatch://open"
     const val URI_SHARE = "duetwatch://share" // + "?id=<id of a NEEDS_PHONE message>"
-    const val MAX_MESSAGES = 20
-    const val MAX_TEXT_BYTES = 4000           // UTF-8, so 20 messages stay under the 100 KB DataItem limit
+    const val MAX_MESSAGES = 60               // Duet answers in several short messages
+    const val MAX_TEXT_BYTES = 4000           // UTF-8, per message
+    const val MAX_THREAD_BYTES = 90_000       // text plus MESSAGE_BYTES each: under the 100 KB DataItem limit
+    const val MESSAGE_BYTES = 200             // what a message takes besides its text
 }
 
 private const val MESSAGES = "messages"
@@ -28,6 +30,7 @@ private const val TEXT = "text"
 private const val FROM_USER = "fromUser"
 private const val TIME = "time"
 private const val STATUS = "status"
+private const val CUT = "cut"
 
 fun PhoneState.toDataMap(): DataMap = DataMap().apply {
     putDataMapArrayList(MESSAGES, ArrayList(messages.map { m ->
@@ -37,6 +40,7 @@ fun PhoneState.toDataMap(): DataMap = DataMap().apply {
             putBoolean(FROM_USER, m.fromUser)
             putLong(TIME, m.timeMillis)
             putString(STATUS, m.status.name)
+            putBoolean(CUT, m.cut)
         }
     }))
     putBoolean(LISTENER, listenerEnabled)
@@ -53,6 +57,7 @@ fun DataMap.toPhoneState(): PhoneState = PhoneState(
             fromUser = m.getBoolean(FROM_USER),
             timeMillis = m.getLong(TIME),
             status = Status.entries.firstOrNull { it.name == m.getString(STATUS) } ?: Status.RECEIVED,
+            cut = m.getBoolean(CUT), // absent from an older phone app: false
         )
     },
     listenerEnabled = getBoolean(LISTENER),
@@ -78,13 +83,19 @@ fun ByteArray.toSendRequest(): SendRequest? = try {
 
 /**
  * Dedup by id (existing entry is replaced in place), truncate text to MAX_TEXT_BYTES of UTF-8
- * (ending in an ellipsis), keep the newest MAX_MESSAGES.
+ * (ending in an ellipsis, and marked cut), keep the newest MAX_MESSAGES, fewer when their text
+ * would pass MAX_THREAD_BYTES.
  */
 fun List<ChatMessage>.appended(msg: ChatMessage): List<ChatMessage> {
-    val m = msg.copy(text = msg.text.truncatedUtf8(Protocol.MAX_TEXT_BYTES))
+    val text = msg.text.truncatedUtf8(Protocol.MAX_TEXT_BYTES)
+    val m = msg.copy(text = text, cut = msg.cut || text != msg.text)
     val i = indexOfFirst { it.id == m.id }
     val out = if (i >= 0) toMutableList().also { it[i] = m } else this + m
-    return out.takeLast(Protocol.MAX_MESSAGES)
+    var bytes = 0
+    return out.takeLast(Protocol.MAX_MESSAGES).takeLastWhile {
+        bytes += it.text.toByteArray().size + Protocol.MESSAGE_BYTES
+        bytes <= Protocol.MAX_THREAD_BYTES
+    }
 }
 
 /** Cuts on a code point boundary so an emoji is never split. */
