@@ -219,6 +219,12 @@ class ScreenParserTest {
         assertEquals("City, High\nAtlanta, 12\nor so", read(tableOf(listOf("City", "High"), listOf("Atlanta", "12"), listOf(null, "or so"))))
     }
 
+    // Its middle is then level with the header, which would be taken for the button's caption and left out.
+    @Test fun aTableWhoseCopyButtonIsCutOffByTheTopEdgeIsReadAsText() {
+        val cut = row(0, button("Copy table", 1026, 1182, 0, 42), text("City", 99, 10), text("High", 533, 10), text("Atlanta", 99, 136), text("12", 533, 136), text("Boston", 99, 262), text("2", 533, 262))
+        assertEquals(false, "[[table" in linesOf(cut, moreAbove = true).joinToString { it.text })
+    }
+
     @Test fun aReplyWithATableStillGrowsPastTheScreen() {
         fun block(vararg rows: String) = "[[table City; High: ${rows.joinToString(" | ")}]]"
         fun grown(shown: String, known: String = block("Atlanta; 12", "Boston; 2")) = stitched("Highs:\n$known", shown)

@@ -125,7 +125,7 @@ object ScreenParser {
         ?.let { m -> m.groupValues[1].filterNot { it in INVISIBLE }.trim() }
 
     /** A rich row's text. Nodes on one line are a list marker and its item, or the cells of a table row. */
-    private fun richText(row: ScreenNode, list: ScreenNode): String = table(row)
+    private fun richText(row: ScreenNode, list: ScreenNode): String = table(row, list)
         ?: row.texts().byLine().joinToString("\n") { line ->
             val words = line.map { said(it, row) }
             val marker = words.first()
@@ -142,8 +142,9 @@ object ScreenParser {
      * A table as a `[[table ...]]` block, each cell in the column whose left it has. Null, and the row
      * is read as text, unless the block parses back to exactly the cells read.
      */
-    private fun table(row: ScreenNode): String? {
-        if (row.buttons(COPY_TABLE).isEmpty()) return null
+    private fun table(row: ScreenNode, list: ScreenNode): String? {
+        val copy = row.buttons(COPY_TABLE).firstOrNull() ?: return null
+        if (list.moreAbove && copy.top <= list.top) return null // cut off by the top edge: the header may be gone
         val cells = row.texts()
         val lines = cells.byLine()
         val lefts = cells.map { it.left }.distinct().sorted()
