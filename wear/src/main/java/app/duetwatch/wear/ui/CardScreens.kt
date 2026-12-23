@@ -151,7 +151,7 @@ private fun Pages(count: Int, openAt: Int, page: @Composable (Int) -> Unit) {
         return
     }
     val state = rememberPagerState(initialPage = openAt) { count }
-    VerticalPagerScaffold(pagerState = state) { VerticalPager(state) { page(it) } }
+    VerticalPagerScaffold(pagerState = state) { VerticalPager(state, rotaryScrollableBehavior = rememberPageSteps(state)) { page(it) } }
 }
 
 /** Kept clear of the round edge and of a ring along it. */

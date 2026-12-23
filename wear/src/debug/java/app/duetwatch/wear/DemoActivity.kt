@@ -48,7 +48,7 @@ class DemoActivity : ComponentActivity() {
                         "chips" -> ConversationScreen(chipMessages(), {}, {}, {}, {}, onLockPhone = null)
                         "oldchips" -> ConversationScreen(chipMessages() + laterMessage(), {}, {}, {}, {}, onLockPhone = null)
                         "card" -> BlockScreen("card", sampleCard())
-                        "progress" -> BlockScreen("progress", drawing("[[progress Reading goal: 12 / 30]]"))
+                        "progress" -> BlockScreen("progress", drawing("[[progress Reading goal: 12 / 30]]", "[[progress Steps: 8200 / 10000]]"))
                         "countdown" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(95)}]]"))
                         "ended" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(-5)}]]"))
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)

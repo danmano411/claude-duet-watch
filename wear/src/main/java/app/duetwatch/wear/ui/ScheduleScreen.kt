@@ -58,8 +58,6 @@ import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
-import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
-import androidx.wear.compose.foundation.rotary.RotarySnapLayoutInfoProvider
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.AnimatedPage
 import androidx.wear.compose.material3.Dialog
@@ -167,6 +165,10 @@ private fun DayPage(day: Day, arrived: String, now: Instant, onEvent: (Event) ->
     val boxesLeft = screenWidth * HOURS_MARGIN_FRACTION + with(density) { labels.maxOf { it.size.width }.toDp() } + HOURS_GAP
     val boxesWidth = screenWidth * (1 - CONTENT_MARGIN_FRACTION) - boxesLeft
 
+    val hourPx = with(density) { hour.toPx() }
+    // The last step stops short, at the end.
+    val byTheHour = rememberSteps(ceil(scroll.maxValue / hourPx).toInt(), { scroll.value / hourPx }) { scroll.animateScrollTo((it * hourPx).roundToInt()) }
+
     ScreenScaffold(scroll, timeText = {}) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(top = screenHeight * HEADER_TOP_FRACTION), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -179,7 +181,7 @@ private fun DayPage(day: Day, arrived: String, now: Instant, onEvent: (Event) ->
                     .fillMaxWidth()
                     .fadingEnds()
                     .requestFocusOnHierarchyActive()
-                    .rotaryScrollable(hourSnap(scroll, with(density) { hour.toPx() }), remember { FocusRequester() })
+                    .rotaryScrollable(byTheHour, remember { FocusRequester() })
                     .verticalScroll(scroll),
             ) {
                 Box(
@@ -283,20 +285,6 @@ internal fun EventScreen(e: Event) {
         }
     }
 }
-
-/** One detent of the bezel is one hour, from wherever a finger left the timeline to the next full one. */
-@Composable
-private fun hourSnap(scroll: ScrollState, hour: Float) = RotaryScrollableDefaults.snapBehavior(
-    scroll,
-    remember(scroll, hour) {
-        object : RotarySnapLayoutInfoProvider {
-            override val averageItemSize = hour
-            override val currentItemIndex get() = (scroll.value / hour).roundToInt()
-            override val currentItemOffset get() = scroll.value - currentItemIndex * hour
-            override val totalItemCount get() = ceil(scroll.maxValue / hour).toInt() + 1 // the last one stops short, at the end
-        }
-    },
-)
 
 private fun Modifier.fadingEnds() = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
     drawContent()
