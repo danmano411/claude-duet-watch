@@ -150,8 +150,9 @@ Watch Settings > Apps > Choose default apps > Digital assistant app, then pick D
 
 ## Tile and complication
 
-- Tile: on the watch face, swipe to the tiles, scroll to the end, tap Add tile, choose Duet Watch. It shows the latest Duet message (up to 3 lines) and a mic button. Tap the text to open the conversation, tap the mic to open the voice screen. It updates when the phone publishes new messages, never on a timer. It says "No messages yet" when there is nothing, "Finish setup on phone" when notification access or the Duet app is not set up, and "Can't reach phone" when the watch cannot read the phone's data.
+- Tile: on the watch face, swipe to the tiles, scroll to the end, tap Add tile, choose Duet Watch. It shows the latest Duet message (up to 3 lines) and a mic button. Tap the text to open the conversation, tap the mic to open the voice screen. When Duet's newest answer has a progress or a countdown, it shows that in short instead, such as "Reading goal, 40%". It updates when the phone publishes new messages, and when a countdown it shows ends. It says "No messages yet" when there is nothing, "Finish setup on phone" when notification access or the Duet app is not set up, and "Can't reach phone" when the watch cannot read the phone's data.
 - Complication: long press the watch face, tap Customize, pick a complication slot, choose Duet Watch. It supports small image and monochrome image slots: a small image slot shows the app icon, a monochrome slot shows a mic. Tapping it opens the voice screen. If a slot does not list Duet Watch, try another slot.
+- Countdown complication: in a short text slot, choose Duet countdown. It shows the time left to the soonest countdown still ahead in the conversation, then "--". The watch counts down by itself, with the phone away too. Tapping it opens the conversation.
 
 ## Test without Duet
 
