@@ -24,6 +24,10 @@ class LatestMessageTest {
 
     @Test fun onlyUserMessagesHasNoText() = assertNull(PhoneState(messages = listOf(msg("1", "hi", true))).latestDuetText())
 
+    @Test fun chipsInAMessageOfTheirOwnDoNotHideTheAnswer() = assertEquals(
+        "Which day?", PhoneState(messages = listOf(msg("1", "Which day?", false), msg("2", "[[chips: Tue | Fri]]", false))).latestDuetText(),
+    )
+
     @Test fun blankIsNoText() = assertNull(PhoneState(messages = listOf(msg("1", "  \n", false))).latestDuetText())
 
     @Test fun aBlockIsItsLabelOnTheTile() {

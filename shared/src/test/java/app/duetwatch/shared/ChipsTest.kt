@@ -43,9 +43,16 @@ class ChipsTest {
         "Si", "S\u00ED", "Oui", "Ja", "Da", "Hai", "Sim", "Tuesday ok", "Then go ahead", "Please go",
     )
 
+    @Test fun anOrderIsDropped() = dropped(
+        "Turn it off", "Turn off the alarm", "Sounds great", "Looks right", "Works for me", "Do that", "Continue", "Authorize",
+        "Make the payment", "Charge my card", "Check out", "Discard it", "Trash it", "Clear all", "Forward it", "Unsubscribe",
+        "Call Sam", "Move lunch", "Please reply to Sam", "Set it for 6",
+    )
+
     @Test fun lookAlikesAreDropped() = dropped(
         "\uFF39\uFF45\uFF53", // full width
         "s\u200Bend", "yes\u200Bplease", "se\u00ADnd it", "\u2060ok",
+        "No\uDB40\uDC59\uDB40\uDC45\uDB40\uDC53", // "YES" in tag characters, which no font draws
         "S\u00E9nd", "Y\u0435s", // an accent, a Cyrillic e
         "\u0443\u0435\u0455", // all Cyrillic
         "\uD835\uDC18\uD835\uDC1E\uD835\uDC2C", // mathematical bold
@@ -61,7 +68,8 @@ class ChipsTest {
     @Test fun choicesAreKept() {
         val kept = listOf(
             "Tuesday", "Yesterday", "Neither", "Okra", "No", "Not now", "Thursday \uD83D\uDC4D", "Go back", "3 pm",
-            "Caf\u00E9", "The second one", "Postpone",
+            "Caf\u00E9", "The second one", "Postpone", "Keep it", "Phone call", "Morning run", "Take the train", "Left", "Right",
+            "Later", "Never mind", "Something else", "No thanks", "Ramen",
         )
         assertTrue(kept.filter(::isGoAhead).toString(), kept.none(::isGoAhead))
     }

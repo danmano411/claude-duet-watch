@@ -33,7 +33,7 @@ The last line allows the watch app to install its own updates. Then do the [Phon
 
 After that first install, both apps follow the newest published release here by themselves.
 
-- The phone app looks a few times a day, and when you tap Check now in its Updates row. It downloads the new phone app and installs it over itself. Android has to allow Duet Watch to install apps, once: the Allow button in the Updates row opens that switch.
+- The phone app looks a few times a day, and when you tap Check now in its Updates row. It downloads the new phone app and installs it over itself. Android has to allow Duet Watch to install apps, once: the Allow button in the Updates row opens that switch. Google Play Protect may stop a new version with "App scan recommended", because it has not seen it before: tap Scan app, then Install.
 - The phone asks the watch app which version it runs. If a newer one is out, the phone downloads it, sends it over the watch link, and the watch app installs it over itself. The Updates row says which version the watch has, whether it is allowed to install (the `appops` line above), and whether it installed what it was sent. A watch app older than 0.2.0 cannot do this and needs one install by hand.
 - Android only accepts an update signed with the same key as the installed app. Builds from this repository's release workflow share one key; a build of your own has yours, so it never updates from here: the phone app's Updates row reports its own refused install, and says the watch "has not installed" what it was sent. It tries again at the next check.
 

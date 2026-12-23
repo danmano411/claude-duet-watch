@@ -91,6 +91,16 @@ class BlocksTest {
         assertEquals(false, emptyList<ChatMessage>().isLive("b"))
     }
 
+    @Test fun chipsAreNotLiveOnceClaudeWritesAgainMuchLater() {
+        fun later(minutes: Long) = listOf(msg("a"), msg("b").copy(timeMillis = msg("a").timeMillis + minutes * 60_000))
+        assertEquals(listOf(true, true), listOf(later(10).isLive("a"), later(11).isLive("b")))
+        assertEquals(false, later(11).isLive("a"))
+    }
+
+    @Test fun aMessageHasAtMostThreeChips() = assertEquals(
+        Chips(listOf("a", "b", "c"), openOnPhone = true), msg("m", "[[chips: a | b]] [[chips: b | c | d]]").replyChips,
+    )
+
     @Test fun aBlockStillArrivingIsLeftOff() {
         assertEquals("Which day?", withoutOpenBlock("Which day?\n[[chips: Tue | Th"))
         assertEquals("Which day?", withoutOpenBlock("Which day? · [[chips: Tue]"))

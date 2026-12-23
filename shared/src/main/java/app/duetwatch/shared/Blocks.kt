@@ -14,7 +14,7 @@ val KINDS: Map<String, (Block) -> Any?> = mapOf(
 )
 
 /** No line break inside, and no brackets of another block. */
-private val BLOCK = Regex("""\[\[([a-z]+)((?:(?!\[\[|\]\]).)*)\]\]""")
+private val BLOCK = Regex("""\[\[([a-z]++)((?:(?!\[\[|\]\]).)*)\]\]""")
 
 /** Duet's screen puts a word joiner before the last word and isolates around names. */
 private val MARKS = Regex("[\\u2060\\u2068\\u2069]")
@@ -72,17 +72,21 @@ val ChatMessage.prose: String
         return parts.filterIsInstance<Part.Prose>().joinToString("\n") { it.text }
     }
 
-/** The reply chips of this message, all its chips blocks together; null if it has none. */
+/** The reply chips of this message, all its chips blocks together and no more than three; null if it has none. */
 val ChatMessage.replyChips: Chips?
     get() {
         val all = ownParts.mapNotNull { (it as? Part.Drawn)?.value as? Chips }
-        return if (all.isEmpty()) null else Chips(all.flatMap { it.labels }, all.any { it.openOnPhone })
+        val labels = all.flatMap { it.labels }.distinct()
+        return if (all.isEmpty()) null else Chips(labels.take(MAX_CHIPS), all.any { it.openOnPhone } || labels.size > MAX_CHIPS)
     }
 
-/** Whether the chips of [id] may still be tapped: its turn is the last thing in the thread. */
+/** Longer apart than this, two messages of Claude's in a row are not one answer: the question is an old one. */
+private const val SAME_ANSWER_MILLIS = 10 * 60_000L
+
+/** Whether the chips of [id] may still be tapped: the answer they belong to is the last thing in the thread. */
 fun List<ChatMessage>.isLive(id: String): Boolean {
     val last = lastOrNull() ?: return false
-    return turnAround(id).any { it.id == last.id }
+    return turnAround(id).any { it.id == last.id } && last.timeMillis - first { it.id == id }.timeMillis <= SAME_ANSWER_MILLIS
 }
 
 private val OPEN_BLOCK = Regex("""\[\[(?:[a-z][^\[\]\n]*\]?)?$""")
