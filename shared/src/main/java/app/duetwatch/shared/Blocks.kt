@@ -61,3 +61,16 @@ fun blockLabel(part: Part.Drawn): String = when (val v = part.value) {
     is Chips -> (v.labels.size + if (v.openOnPhone) 1 else 0).let { if (it == 1) "1 reply choice" else "$it reply choices" }
     else -> part.block.kind.replaceFirstChar { it.uppercase() }
 }
+
+/** [shownText] for speech and the tile: the prose, with [blockLabel] where each block stood. */
+val ChatMessage.proseText: String
+    get() {
+        val parts = if (fromUser) emptyList() else parts(text)
+        if (parts.none { it is Part.Drawn }) return shownText
+        return parts.joinToString("\n") {
+            when (it) {
+                is Part.Prose -> it.text
+                is Part.Drawn -> blockLabel(it)
+            }
+        }
+    }

@@ -69,4 +69,15 @@ class BlocksTest {
         assertEquals("3 reply choices", label("[[chips: Tuesday | Thursday | Neither]]"))
         assertEquals("2 reply choices", label("[[chips: Send it | Yes | Neither]]")) // two dropped, one "Open on phone"
     }
+
+    @Test fun proseTextPutsTheLabelWhereABlockStood() {
+        assertEquals("Which day?\n2 reply choices\nTell me.", msg("a", "Which day? · [[chips: Tue | Thu]] · Tell me.").proseText)
+        assertEquals("1 reply choice", msg("a", "[[chips: Tue]]").proseText)
+    }
+
+    @Test fun proseTextLeavesEverythingElseAlone() {
+        assertEquals(" plain · text ", msg("a", " plain · text ").proseText)
+        assertEquals("[[chips: a]]", msg("a", "[[chips: a]]", fromUser = true).proseText) // only Claude's are split
+        assertEquals("Long message", msg("a", NO_PREVIEW, cut = true).proseText)
+    }
 }
