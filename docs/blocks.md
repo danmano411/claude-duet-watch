@@ -73,3 +73,11 @@ Two to five columns and up to 20 rows. The head is the column headers, an item i
 A chip opens the table a row per screen, or as a list when it has two columns. Table lines of one answer with the same header are one table. A missing cell is drawn as a dash, and only the first header may be empty.
 
 A table Duet draws itself, read off its screen, is kept in this form too, unless its cells would break it (`;`, `|`, `]]`).
+
+## graph
+
+Up to 20 boxes and the arrows between them. No head. An item is one arrow, `from > to`, and after ` = ` its label; the boxes are the names.
+
+    [[graph: Start > Check logs | Check logs > Restart = fails | Check logs > Done = works]]
+
+A chip opens the graph, drawn from the top down: a drag moves it, the bezel zooms, a double tap shows all of it. The graph lines of one answer are one graph; the same name is the same box.
