@@ -105,14 +105,14 @@ class ScreenParserTest {
 
     private val rich = "PROBEC\nColors\n\u2022 red\n\u2022 blue\n1. one\n" +
         "\u2063Code:\n\u2063line1\n\u2063line2\n" +
-        "City, High, Low\nAtlanta, 12, 3\nThat is all, Sam."
+        "[[table City; High; Low: Atlanta; 12; 3]]\nThat is all, Sam."
 
     private fun richRows() = arrayOf(row(1068, text("PROBEC", 98, 1145, right = 274)), listRow, codeRow, divider, tableRow, lastRow)
 
     @Test fun theRowsOfOneRichReplyAreOneMessage() {
         val line = linesOf(*richRows(), moreAbove = false).single()
         assertEquals(rich to false, line.text to line.fromUser)
-        assertEquals(listOf("PROBEC", "Colors", "Code:", "City", "That"), line.rows.map { it.trimStart('\u2063').takeWhile { c -> c.isLetter() || c == ':' } })
+        assertEquals(listOf("PROBEC", "Colors", "Code:", "table", "That"), line.rows.map { it.trimStart('\u2063', '[').takeWhile { c -> c.isLetter() || c == ':' } })
     }
 
     @Test fun aLongCodeLineDoesNotMakeTheReplyLookLikeTheUsers() {
@@ -177,8 +177,56 @@ class ScreenParserTest {
     @Test fun aRichReplyFromBothPathsIsOneMessage() {
         val screen = linesOf(*richRows(), moreAbove = false)
         val fromNotification = listOf(ChatMessage("n1", notified, false, 100L, Status.RECEIVED))
-        assertEquals(1, PhoneState().withScreen(screen, now = 90L).withIncoming(fromNotification).messages.size)
-        assertEquals(1, PhoneState().withIncoming(fromNotification).withScreen(screen, now = 110L).messages.size)
+        // The screen's wording, with the table as a block, is kept in either order, and when posted again.
+        for (s in listOf(
+            PhoneState().withScreen(screen, now = 90L).withIncoming(fromNotification),
+            PhoneState().withIncoming(fromNotification).withScreen(screen, now = 110L),
+        )) {
+            assertEquals(listOf("n1" to rich), s.messages.map { it.id to it.text })
+            assertEquals(s, s.withIncoming(fromNotification).withScreen(screen, now = 120L))
+        }
+    }
+
+    /** A table as measured, its columns starting at 99, 533 and 868; null: Duet has no text node for an empty cell. */
+    private fun tableOf(vararg cells: List<String?>, lefts: List<Int> = listOf(99, 533, 868)) = row(
+        100,
+        text("Table", 98, 137, right = 1026, bottom = 189), button("Copy table", 1026, 1182, 86, 242),
+        *cells.flatMapIndexed { i, line -> line.mapIndexedNotNull { c, t -> t?.let { text(it, lefts[c], 223 + 126 * i) } } }.toTypedArray(),
+    )
+
+    private fun read(table: ScreenNode) = linesOf(table, moreAbove = false).single().text
+
+    @Test fun aCellIsPutInItsColumnByWhereItStarts() {
+        assertEquals("[[table City; High: Atlanta; 12]]", read(tableOf(listOf("City", "High"), listOf("Atlanta", "\u206012"))))
+        assertEquals("[[table City; High; Low: Atlanta; ; 3]]", read(tableOf(listOf("City", "High", "Low"), listOf("Atlanta", null, "3"))))
+        assertEquals("[[table ; Plan A; Plan B: Price; 5; 8]]", read(tableOf(listOf(null, "Plan A", "Plan B"), listOf("Price", "5", "8"))))
+        // Beside a cell of two lines the others may stand lower.
+        val tall = row(
+            100, button("Copy table", 1026, 1182, 86, 242), text("City", 99, 223), text("High", 533, 223),
+            text("San Francisco", 99, 349, bottom = 469), text("15", 533, 379), text("Boston", 99, 535), text("2", 533, 535),
+        )
+        assertEquals("[[table City; High: San Francisco; 15 | Boston; 2]]", read(tall))
+    }
+
+    @Test fun aTableTheBlockCannotHoldStaysText() {
+        for (cell in listOf("a; b", "a | b", "a ]] b", "[[a", "two\nlines")) {
+            assertEquals("City, High\nAtlanta, $cell", read(tableOf(listOf("City", "High"), listOf("Atlanta", cell))))
+        }
+        assertEquals("City: main, High\nAtlanta, 12", read(tableOf(listOf("City: main", "High"), listOf("Atlanta", "12"))))
+        assertEquals("City, High", read(tableOf(listOf("City", "High")))) // its rows are still to come
+        // Cells that do not stand under their headers, and a line that may be the rest of the one above.
+        assertEquals("City, High\nAtlanta, 12", read(row(100, button("Copy table", 1026, 1182, 86, 242), text("City", 99, 223), text("High", 533, 223), text("Atlanta", 99, 349), text("12", 560, 349))))
+        assertEquals("City, High\nAtlanta, 12\nor so", read(tableOf(listOf("City", "High"), listOf("Atlanta", "12"), listOf(null, "or so"))))
+    }
+
+    @Test fun aReplyWithATableStillGrowsPastTheScreen() {
+        fun block(vararg rows: String) = "[[table City; High: ${rows.joinToString(" | ")}]]"
+        fun grown(shown: String, known: String = block("Atlanta; 12", "Boston; 2")) = stitched("Highs:\n$known", shown)
+        assertEquals("Highs:\n" + block("Atlanta; 12", "Boston; 2", "Miami; 25") + "\nWarm.", grown(block("Atlanta; 12", "Boston; 2", "Miami; 25") + "\nWarm."))
+        // Cut off above its header a table is read as text, and the message goes on as text.
+        assertEquals("Highs:\nCity, High\nAtlanta, 12\nBoston, 2\nMiami, 25", grown("Boston, 2\nMiami, 25"))
+        assertEquals("Highs:\nCity, High\nAtlanta\nBoston, 2\nMiami, 25", grown("Atlanta\nBoston, 2\nMiami, 25", known = block("Atlanta", "Boston; 2")))
+        assertEquals(null, grown("Denver, 8\nMiami, 25"))
     }
 
     @Test fun twoRepliesThatAreOnlyCodeStayTwoMessages() {

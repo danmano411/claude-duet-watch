@@ -3,11 +3,15 @@ package app.duetwatch.mobile
 import android.content.Context
 import android.util.Log
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.NO_CELL
+import app.duetwatch.shared.Part
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Protocol
 import app.duetwatch.shared.Status
+import app.duetwatch.shared.Table
 import app.duetwatch.shared.appended
 import app.duetwatch.shared.noPreview
+import app.duetwatch.shared.parts
 import app.duetwatch.shared.toDataMap
 import app.duetwatch.shared.toPhoneState
 import kotlin.math.abs
@@ -91,10 +95,10 @@ private const val MIN_PREVIEW = 40 // Duet previews a long reply with its first 
 
 // Duet's screen shows rendered text and its notification the raw text, so compare letters and digits only.
 // The notification leaves code blocks out, so they do not count, unless there is nothing else.
-// A card read off the screen is one sentence in the notification, which lacks only the block's kind word.
+// Of a card or a table read off the screen the notification lacks only the block's kind word.
 private fun String.letters(): String {
     val prose = lineSequence().filterNot { it.startsWith(ScreenParser.CODE_MARK) }.joinToString("")
-    return prose.replace("[[card ", "").filter { it.isLetterOrDigit() }.ifEmpty { filter { it.isLetterOrDigit() } }
+    return prose.replace("[[card ", "").replace("[[table ", "").filter { it.isLetterOrDigit() }.ifEmpty { filter { it.isLetterOrDigit() } }
 }
 
 /**
@@ -256,15 +260,24 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
  * An answer that has grown taller than the screen: [known] is what was read while its top was
  * still showing, [shown] its paragraphs that are on screen now. Returns [known] carried on with
  * [shown] where the end of one is the start of the other (the last shared paragraph may have
- * grown), or null when they do not overlap, or only by the first letters of one line.
+ * grown), or null when they do not overlap, or only by the first letters of one line. A table that
+ * has run off the top is text on screen, as its header is gone, so then the table in [known] becomes text too.
  */
-internal fun stitched(known: String, shown: String): String? {
+internal fun stitched(known: String, shown: String): String? =
+    overlapped(known, shown) ?: overlapped(known.lines().joinToString("\n", transform = ::withoutTable), shown)
+
+private fun withoutTable(line: String): String {
+    val table = (parts(line).singleOrNull() as? Part.Drawn)?.value as? Table ?: return line
+    return (listOf(table.headers) + table.rows).joinToString("\n") { row -> row.filterNot { it.isEmpty() || it == NO_CELL }.joinToString(", ") }
+}
+
+private fun overlapped(known: String, shown: String): String? {
     val a = known.split("\n")
     val b = shown.split("\n")
     for (k in a.indices) {
         val n = a.size - k
         val telling = n > 1 || a[k].length >= MIN_OVERLAP || (a[k] == b[0] && a[k].isNotEmpty())
-        if (n <= b.size && telling && (0 until n).all { i -> if (i == n - 1) b[i].startsWith(a[k + i]) else b[i] == a[k + i] }) {
+        if (n <= b.size && telling && (0 until n).all { i -> if (i == n - 1) b[i].startsWith(a[k + i].removeSuffix("]]")) else b[i] == a[k + i] }) {
             return (a.take(k) + b).joinToString("\n")
         }
     }

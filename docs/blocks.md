@@ -71,3 +71,5 @@ Two to five columns and up to 20 rows. The head is the column headers, an item i
     [[table City; High; Low: Atlanta; 12; 3 | Boston; 2; -4]]
 
 A chip opens the table a row per screen, or as a list when it has two columns. Table lines of one answer with the same header are one table. A missing cell is drawn as a dash, and only the first header may be empty.
+
+A table Duet draws itself, read off its screen, is kept in this form too, unless its cells would break it (`;`, `|`, `]]`).

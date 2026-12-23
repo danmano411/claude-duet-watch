@@ -1,7 +1,9 @@
 package app.duetwatch.mobile
 
 import app.duetwatch.shared.Card
+import app.duetwatch.shared.NO_CELL
 import app.duetwatch.shared.Part
+import app.duetwatch.shared.Table
 import app.duetwatch.shared.parts
 
 /**
@@ -11,7 +13,7 @@ import app.duetwatch.shared.parts
  * The conversation is the list on a screen that has a message box. Each message is a
  * row with its text nested inside a bubble; date lines are bare text directly in the list. The
  * user's bubbles hug the right edge and Claude's the left. A reply with a heading, list, code or
- * table is several rows drawn as one bubble. A card Duet draws is kept as a [[card ...]] block.
+ * table is several rows drawn as one bubble. A card or a table is kept as a [[card ...]] or [[table ...]] block.
  */
 object ScreenParser {
     /** Starts every line of a code block, its "Code:" header too. Not seen on screen. */
@@ -120,8 +122,8 @@ object ScreenParser {
         ?.let { m -> m.groupValues[1].filterNot { it in INVISIBLE }.trim() }
 
     /** A rich row's text. Nodes on one line are a list marker and its item, or the cells of a table row. */
-    private fun richText(row: ScreenNode, list: ScreenNode): String =
-        row.texts().sortedWith(compareBy({ it.top }, { it.left })).groupBy { it.top }.values.joinToString("\n") { line ->
+    private fun richText(row: ScreenNode, list: ScreenNode): String = table(row)
+        ?: row.texts().sortedWith(compareBy({ it.top }, { it.left })).groupBy { it.top }.values.joinToString("\n") { line ->
             val words = line.map { said(it, row) }
             val marker = words.first()
             // A marker touches its item; table cells stand well apart.
@@ -132,6 +134,27 @@ object ScreenParser {
                 else -> "${marker.removeSuffix(".")}. ${words.drop(1).joinToString(" ")}"
             }
         }
+
+    /**
+     * A table as a `[[table ...]]` block, each cell in the column whose left it has. Null, and the row
+     * is read as text, unless the block parses back to exactly the cells read.
+     */
+    private fun table(row: ScreenNode): String? {
+        if (row.buttons(COPY_TABLE).isEmpty()) return null
+        val cells = row.texts()
+        val lines = ArrayList<MutableList<ScreenNode>>()
+        for (c in cells.sortedBy { it.top }) {
+            // Beside a tall cell the others may start lower: above its end is still the same line.
+            lines.lastOrNull()?.takeIf { c.top < it.first().bottom }?.add(c) ?: lines.add(mutableListOf(c))
+        }
+        val lefts = cells.map { it.left }.distinct().sorted()
+        val grid = lines.map { line -> lefts.map { left -> line.filter { it.left == left }.joinToString("\n") { said(it, row) } } }
+        if (grid.size < 2 || grid.drop(1).any { it[0].isEmpty() }) return null // without its first cell a line may belong to the one above
+        val rows = grid.drop(1)
+        val block = "[[table ${grid[0].joinToString("; ")}: ${rows.joinToString(" | ") { it.joinToString("; ") }}]]"
+        val read = Table(grid[0], rows.map { cs -> cs.map { it.ifEmpty { NO_CELL } } })
+        return block.takeIf { (parts(it).singleOrNull() as? Part.Drawn)?.value == read }
+    }
 
     /** One text node as the message words it. Code is marked: Duet's notification leaves it out. */
     private fun said(node: ScreenNode, row: ScreenNode): String {
