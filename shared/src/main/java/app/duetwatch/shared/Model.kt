@@ -9,6 +9,7 @@ data class ChatMessage(
     val fromUser: Boolean,
     val timeMillis: Long,
     val status: Status,
+    val cut: Boolean = false, // only the start is here: the rest is on the phone
 )
 
 data class PhoneState(

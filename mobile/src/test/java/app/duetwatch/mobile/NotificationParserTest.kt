@@ -123,6 +123,11 @@ class NotificationParserTest {
         assertTrue(NotificationParser.parse("k", fgs).messages.isEmpty())
     }
 
+    @Test fun aMessageAtAndroidsLimitIsMarkedCut() {
+        val n = chat(Triple("x".repeat(1023), 1L, duet), Triple("x".repeat(1024), 2L, duet)).build()
+        assertEquals(listOf(false, true), NotificationParser.parse("k", n).messages.map { it.cut })
+    }
+
     @Test fun ownMessagesStillRecognisedAfterParcellingWithBitmapAvatar() {
         val bitmap = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
         val self = Person.Builder().setName("Me").setKey("me").setIcon(Icon.createWithBitmap(bitmap)).build()

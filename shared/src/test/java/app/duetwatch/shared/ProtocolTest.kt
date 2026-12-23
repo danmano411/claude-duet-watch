@@ -62,6 +62,14 @@ class ProtocolTest {
         assertEquals(s, s.toDataMap().toPhoneState())
     }
 
+    @Test fun cutSurvivesARoundTripAndIsFalseWhenAbsent() {
+        val s = PhoneState(messages = listOf(msg("a").copy(cut = true)))
+        val map = s.toDataMap()
+        assertEquals(s, map.toPhoneState())
+        map.getDataMapArrayList("messages")!![0].remove("cut") // as an older phone app writes it
+        assertEquals(false, map.toPhoneState().messages[0].cut)
+    }
+
     @Test fun emptyPhoneStateRoundTrip() {
         assertEquals(PhoneState(), PhoneState().toDataMap().toPhoneState())
     }

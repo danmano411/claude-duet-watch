@@ -28,6 +28,7 @@ private const val TEXT = "text"
 private const val FROM_USER = "fromUser"
 private const val TIME = "time"
 private const val STATUS = "status"
+private const val CUT = "cut"
 
 fun PhoneState.toDataMap(): DataMap = DataMap().apply {
     putDataMapArrayList(MESSAGES, ArrayList(messages.map { m ->
@@ -37,6 +38,7 @@ fun PhoneState.toDataMap(): DataMap = DataMap().apply {
             putBoolean(FROM_USER, m.fromUser)
             putLong(TIME, m.timeMillis)
             putString(STATUS, m.status.name)
+            putBoolean(CUT, m.cut)
         }
     }))
     putBoolean(LISTENER, listenerEnabled)
@@ -53,6 +55,7 @@ fun DataMap.toPhoneState(): PhoneState = PhoneState(
             fromUser = m.getBoolean(FROM_USER),
             timeMillis = m.getLong(TIME),
             status = Status.entries.firstOrNull { it.name == m.getString(STATUS) } ?: Status.RECEIVED,
+            cut = m.getBoolean(CUT), // absent from an older phone app: false
         )
     },
     listenerEnabled = getBoolean(LISTENER),
