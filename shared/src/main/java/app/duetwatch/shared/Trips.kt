@@ -1,5 +1,6 @@
 package app.duetwatch.shared
 
+import java.net.URLEncoder
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
@@ -71,4 +72,6 @@ fun mergeLegs(routes: List<Route>): List<Leg> = routes.flatMap { it.legs }.disti
 fun mergeStops(days: List<StopDay>): List<StopDay> = days.groupBy { it.title }
     .map { (title, same) -> StopDay(title, same.flatMap { it.stops }.distinct()) }
 
-val Stop.mapUrl: String get() = "https://www.google.com/maps/search/?api=1&query=" + String.format(Locale.US, "%.6f,%.6f", lat, lon)
+/** A search for the name around the place: Duet knows coordinates by heart, and they can be a few streets off. */
+val Stop.mapUrl: String get() = "https://www.google.com/maps/search/${URLEncoder.encode(name, "UTF-8").replace("+", "%20")}/" +
+    String.format(Locale.US, "@%.6f,%.6f,15z", lat, lon)

@@ -81,8 +81,8 @@ class TripsTest {
         try {
             Locale.setDefault(Locale.GERMANY)
             assertEquals(
-                "https://www.google.com/maps/search/?api=1&query=33.790100,-84.385600",
-                Stop("x", 33.7901, -84.3856, null).mapUrl,
+                "https://www.google.com/maps/search/High%20Museum%20%26%20Caf%C3%A9/@33.790100,-84.385600,15z",
+                Stop("High Museum & Café", 33.7901, -84.3856, null).mapUrl,
             )
         } finally {
             Locale.setDefault(before)
