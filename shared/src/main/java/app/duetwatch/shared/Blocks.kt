@@ -1,5 +1,8 @@
 package app.duetwatch.shared
 
+import java.time.format.TextStyle
+import java.util.Locale
+
 /** One line of a message that the watch draws: `[[<kind> <head>: <item> | <item>]]`, the head optional. */
 data class Block(val kind: String, val head: String, val items: List<String>)
 
@@ -60,7 +63,8 @@ fun List<ChatMessage>.turnAround(id: String): List<ChatMessage> {
 /** What stands for a block where it cannot be drawn: on a chip, in speech, on the tile, for TalkBack. */
 fun blockLabel(part: Part.Drawn): String = when (val v = part.value) {
     is Chips -> (v.labels.size + if (v.openOnPhone) 1 else 0).let { if (it == 1) "1 reply choice" else "$it reply choices" }
-    is Day -> v.events.size.let { if (it == 1) "Schedule, 1 event" else "Schedule, $it events" }
+    // The weekday tells the chips of several days apart.
+    is Day -> v.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US) + v.events.size.let { if (it == 1) ", 1 event" else ", $it events" }
     else -> part.block.kind.replaceFirstChar { it.uppercase() }
 }
 
