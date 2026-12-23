@@ -132,10 +132,10 @@ fun PlacesScreen(days: List<StopDay>, openAt: Int, arrived: String, onOpenLink: 
                         onClick = { onOpenLink(stop.mapUrl) },
                         modifier = Modifier.fillMaxWidth().transformedHeight(this, spec)
                             .semantics { contentDescription = listOfNotNull(stop.name, time, "Open map on phone").joinToString() },
-                        transformation = SurfaceTransformation(spec),
+                        transformation = SurfaceTransformation(spec), // the texts are silent: the description says it all
                         colors = ButtonDefaults.filledTonalButtonColors(),
-                        secondaryLabel = time?.let { { Text(it, color = DuetColors.TextSecondary) } },
-                    ) { Text(stop.name, Modifier.fillMaxWidth(), textAlign = TextAlign.Start, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        secondaryLabel = time?.let { { Text(it, Modifier.clearAndSetSemantics {}, color = DuetColors.TextSecondary) } },
+                    ) { Text(stop.name, Modifier.fillMaxWidth().clearAndSetSemantics {}, textAlign = TextAlign.Start, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
             }
             row(spec) { Muted(arrived) }
