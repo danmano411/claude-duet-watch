@@ -46,6 +46,8 @@ class ChipsTest {
     @Test fun anOrderIsDropped() = dropped(
         "Turn it off", "Turn off the alarm", "Sounds great", "Looks right", "Works for me", "Do that", "Continue", "Authorize",
         "Make the payment", "Charge my card", "Check out", "Discard it", "Trash it", "Clear all", "Forward it", "Unsubscribe",
+        "Shut it off", "Get rid of it", "I'll take it", "Go with it", "Of course", "Grant access", "Good idea", "Count me in",
+        "That's right", "Wipe it", "Donate $20", "Save changes", "Get tickets", "Why not", "Make it so", "Tell Sam",
         "Call Sam", "Move lunch", "Please reply to Sam", "Set it for 6",
     )
 
@@ -69,6 +71,7 @@ class ChipsTest {
         val kept = listOf(
             "Tuesday", "Yesterday", "Neither", "Okra", "No", "Not now", "Thursday \uD83D\uDC4D", "Go back", "3 pm",
             "Caf\u00E9", "The second one", "Postpone", "Keep it", "Phone call", "Morning run", "Take the train", "Left", "Right",
+            "Not sure", "I'm not sure", "Tell me more", "Skip it", "Leave it", "This weekend", "Later this week", "Not this one", "Both",
             "Later", "Never mind", "Something else", "No thanks", "Ramen",
         )
         assertTrue(kept.filter(::isGoAhead).toString(), kept.none(::isGoAhead))

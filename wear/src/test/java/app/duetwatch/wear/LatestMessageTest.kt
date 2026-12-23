@@ -28,6 +28,11 @@ class LatestMessageTest {
         "Which day?", PhoneState(messages = listOf(msg("1", "Which day?", false), msg("2", "[[chips: Tue | Fri]]", false))).latestDuetText(),
     )
 
+    @Test fun chipsAloneDoNotBringBackAnOlderAnswer() = assertEquals(
+        "2 reply choices",
+        PhoneState(messages = listOf(msg("1", "Old.", false), msg("2", "And now?", true), msg("3", "[[chips: Tue | Fri]]", false))).latestDuetText(),
+    )
+
     @Test fun blankIsNoText() = assertNull(PhoneState(messages = listOf(msg("1", "  \n", false))).latestDuetText())
 
     @Test fun aBlockIsItsLabelOnTheTile() {
