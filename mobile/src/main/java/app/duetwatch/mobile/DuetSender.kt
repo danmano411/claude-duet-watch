@@ -49,7 +49,7 @@ class DuetSender(private val context: Context) {
     private fun reply(action: Notification.Action, text: String) {
         val input = action.freeFormInput() ?: throw PendingIntent.CanceledException()
         val intent = Intent()
-        RemoteInput.addResultsToIntent(arrayOf(input), intent, Bundle().apply { putCharSequence(input.resultKey, text) })
+        RemoteInput.addResultsToIntent(arrayOf(input), intent, Bundle().apply { putCharSequence(input.resultKey, WatchInstructions.forDuet(context, text)) })
         RemoteInput.setResultsSource(intent, RemoteInput.SOURCE_FREE_FORM_INPUT)
         // Opt in as the sender (API 34+) in case the target is an activity.
         val options = if (Build.VERSION.SDK_INT >= 34) {

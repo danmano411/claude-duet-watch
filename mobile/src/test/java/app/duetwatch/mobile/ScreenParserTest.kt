@@ -32,6 +32,16 @@ class ScreenParserTest {
         assertEquals(true, lines.atEnd)
     }
 
+    // Duet's screen puts a word joiner before the last word, which here is the watch sign.
+    @Test fun theWatchSignIsTakenOffTheUsersBubblesOnly() {
+        val lines = linesOf(
+            bubble(700, 1184, node("thanks \u2060\u231A", left = 746, right = 1119), top = 300),
+            bubble(52, 600, node("Nice \u231A", left = 98, right = 400), top = 900),
+            moreAbove = false,
+        )
+        assertEquals(listOf("thanks", "Nice \u231A"), lines.map { it.text })
+    }
+
     @Test fun aListThatCanStillScrollDownIsNotAtItsNewestMessage() {
         val list = node(scrollable = true, moreBelow = true, kids = arrayOf(bubble(52, 600, node("An old answer", left = 98, right = 400))))
         assertEquals(Screen(listOf(ScreenLine("An old answer", false)), atEnd = false), ScreenParser.parse(node(kids = arrayOf(list, box))))

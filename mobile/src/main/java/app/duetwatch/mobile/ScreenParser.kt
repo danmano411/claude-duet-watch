@@ -34,7 +34,9 @@ object ScreenParser {
             val rightGap = list.right - texts.maxOf { it.right }
             // A lone character next to other text is a marker on the bubble, not part of the message.
             val words = texts.filter { it.text!!.trim().length > 1 }.ifEmpty { texts }
-            ScreenLine(words.joinToString("\n") { it.text!!.trim() }, fromUser = leftGap > rightGap, cutTop = cut)
+            val text = words.joinToString("\n") { it.text!!.trim() }
+            val fromUser = leftGap > rightGap
+            ScreenLine(if (fromUser) WatchInstructions.unmarked(text) else text, fromUser, cutTop = cut)
         }
     }
 

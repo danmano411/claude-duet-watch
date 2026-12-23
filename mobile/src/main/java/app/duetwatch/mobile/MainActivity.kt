@@ -85,6 +85,8 @@ private fun Checklist() {
     var watches by remember { mutableIntStateOf(-1) }
     var watchError by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
+    var watchReplies by remember { mutableStateOf(settings.watchReplies) }
+    var noteSent by remember { mutableIntStateOf(settings.instructionsSent) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         accessOn = ListenerRepair.accessGranted(context)
@@ -134,6 +136,32 @@ private fun Checklist() {
                     )
                 }
             }
+        }
+
+        // The app only opens Duet with the note: the user sends it.
+        val sendNote = {
+            chosen?.let {
+                if (context.shareToDuet(it, WatchInstructions.TEXT)) {
+                    settings.instructionsSent = WatchInstructions.VERSION
+                    noteSent = WatchInstructions.VERSION
+                }
+            }
+            Unit
+        }
+        Item("Watch-sized replies", if (watchReplies) "On" else "Off", true,
+            when {
+                !watchReplies -> "Duet answers messages from the watch in short pieces that fit. Opens Duet with a note for you to send."
+                noteSent < WatchInstructions.VERSION -> "Duet may not have the current note. Send it again."
+                else -> "Messages from the watch reach Duet with a \u231A at the end, and the note asks it to answer those in short pieces."
+            },
+            if (watchReplies) "Turn off" else "Turn on",
+            enabled = watchReplies || chosen != null,
+            second = if (watchReplies && chosen != null) "Send note again" else null,
+            onSecond = sendNote,
+        ) {
+            watchReplies = !watchReplies
+            settings.watchReplies = watchReplies
+            if (watchReplies) sendNote()
         }
 
         // Optional, so "Off" is not shown as a problem.
@@ -195,14 +223,21 @@ private fun Checklist() {
 }
 
 @Composable
-private fun Item(title: String, value: String, ok: Boolean, hint: String, button: String, onClick: () -> Unit) {
+private fun Item(
+    title: String, value: String, ok: Boolean, hint: String, button: String,
+    enabled: Boolean = true, second: String? = null, onSecond: () -> Unit = {}, onClick: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth().background(Panel, Shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(value, color = if (ok) Color.White else Accent)
         }
         Text(hint, color = Muted, style = MaterialTheme.typography.bodySmall)
-        Button(onClick, shape = Shape, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)) { Text(button) }
+        val colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick, enabled = enabled, shape = Shape, colors = colors) { Text(button) }
+            if (second != null) Button(onSecond, shape = Shape, colors = colors) { Text(second) }
+        }
     }
 }
 

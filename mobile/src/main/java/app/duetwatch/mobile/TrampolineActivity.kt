@@ -69,28 +69,35 @@ class TrampolineActivity : Activity() {
         }
         when (r) {
             Route.Open -> if (!launchDuet(pkg)) toast("Could not open the Duet app.")
-            is Route.Share -> {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.text).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try {
-                    startActivity(send)
-                } catch (e: ActivityNotFoundException) {
-                    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Duet message", r.text))
-                    if (launchDuet(pkg)) toast("Copied. Paste it in Duet.") else toast("Could not open the Duet app.")
-                }
-            }
+            is Route.Share -> shareToDuet(pkg, WatchInstructions.forDuet(this, r.text))
             Route.Ignore, Route.Missing -> Unit
         }
     }
-
-    private fun launchDuet(pkg: String): Boolean {
-        val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return false
-        return try {
-            startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (e: ActivityNotFoundException) {
-            false
-        }
-    }
-
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 }
+
+/**
+ * Opens Duet's share screen with [text], for the user to send there. An app that takes no shares is
+ * opened with the text on the clipboard. False when the text got to neither. Call from an activity.
+ */
+fun Context.shareToDuet(pkg: String, text: String): Boolean {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return try {
+        startActivity(send)
+        true
+    } catch (e: ActivityNotFoundException) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Duet message", text))
+        launchDuet(pkg).also { toast(if (it) "Copied. Paste it in Duet." else "Could not open the Duet app.") }
+    }
+}
+
+private fun Context.launchDuet(pkg: String): Boolean {
+    val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return false
+    return try {
+        startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    }
+}
+
+private fun Context.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
