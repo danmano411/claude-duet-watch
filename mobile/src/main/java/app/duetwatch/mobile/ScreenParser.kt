@@ -35,13 +35,15 @@ object ScreenParser {
 
     private fun lines(list: ScreenNode, edge: Int): List<ScreenLine> {
         // Top to bottom, whichever way round the list hands over its rows. A row without text is a
-        // spacer or a divider. One block is one message: a row, or all the rows of one rich reply.
+        // spacer or a divider; at the top edge it can also be all that is left of a rich reply's row,
+        // and what follows is then not the start. One block is one message: a row, or all the rows of
+        // one rich reply.
         val blocks = ArrayList<MutableList<ScreenNode>>()
         var open: MutableList<ScreenNode>? = null // the rich reply the next row may belong to
         for (row in list.children.sortedBy { it.top }) {
             when {
                 row.text != null -> open = null // bare text directly in the list is a date line
-                row.texts().isEmpty() -> Unit
+                row.texts().isEmpty() && !(list.moreAbove && row.top <= list.top && isRich(row, list, edge)) -> Unit
                 isRich(row, list, edge) -> open?.add(row) ?: mutableListOf(row).also { blocks += it; open = it }
                 else -> { blocks += mutableListOf(row); open = null }
             }
@@ -53,7 +55,7 @@ object ScreenParser {
             val cut = list.moreAbove && rows.first().top <= list.top
             if (cut && i < blocks.lastIndex) return@mapIndexedNotNull null
             if (isRich(rows.first(), list, edge)) {
-                val texts = rows.map { richText(it, list) }
+                val texts = rows.map { richText(it, list) }.filter { it.isNotEmpty() }.ifEmpty { return@mapIndexedNotNull null }
                 ScreenLine(texts.joinToString("\n"), fromUser = false, cutTop = cut, rows = texts)
             } else {
                 val row = rows.single()
@@ -78,7 +80,7 @@ object ScreenParser {
     private fun isRich(row: ScreenNode, list: ScreenNode, edge: Int): Boolean {
         val nodes = row.flatten()
         return !row.isUsers() && nodes.none { it.description == CARD } &&
-            row.texts().minOf { it.left } - list.left < (list.right - list.left) / 5 &&
+            (row.texts().minOfOrNull { it.left } ?: list.left) - list.left < (list.right - list.left) / 5 &&
             nodes.none { it.left - list.left in 1..edge }
     }
 

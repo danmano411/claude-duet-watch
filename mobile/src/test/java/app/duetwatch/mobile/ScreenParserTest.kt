@@ -159,6 +159,18 @@ class ScreenParserTest {
         assertEquals(listOf(ScreenLine("thanks", true)), linesOf(first, second, whole))
     }
 
+    @Test fun aRichReplyWithOnlyThePaddingOfItsFirstRowLeftIsNotTakenForAWholeOne() {
+        val padding = node(top = 0)
+        val table = row(200, text("Atlanta", 98, 220), text("12", 533, 220))
+        val whole = bubble(700, 1184, node("thanks", left = 746, right = 1119), top = 900)
+        assertEquals(listOf(ScreenLine("thanks", true)), linesOf(padding, table, whole))
+        assertEquals(true, linesOf(padding, table).single().cutTop)
+        // Padding of the user's own message says nothing about the reply after it.
+        val mine = node(top = 0, description = "You: \u2068hi\u2069")
+        assertEquals(listOf("Atlanta, 12", "thanks"), linesOf(mine, table, whole).map { it.text })
+        assertEquals(listOf("thanks"), linesOf(padding, whole).map { it.text })
+    }
+
     // The same reply as Duet's notification words it: no bullets, no code, no headers.
     private val notified = "PROBEC\nColors\nred\nblue\n1. one\nCity, High, Low\nAtlanta, 12, 3\nThat is all, Sam."
 

@@ -242,6 +242,49 @@ class StateLogicTest {
         assertEquals(listOf(other, "Sure."), read.messages.map { it.text })
     }
 
+    private fun screen(vararg lines: String) = lines.map { ScreenLine(it.removePrefix(">"), fromUser = it.startsWith(">")) }
+
+    private fun PhoneState.texts() = messages.map { it.text }
+
+    @Test fun duetOpenOnWhatItShowedBeforeGivesTheNewReplyNoOldText() {
+        val old = "The design review is at 2:30 in room 4B."
+        for (first in listOf(old, "The design review.")) { // known whole, or by a short preview
+            val thread = PhoneState(messages = listOf(
+                msg("w1", "when is the review", true), msg("n1", first, false), msg("w2", "plan my week", true), noPreview("n2"),
+            ))
+            val stale = thread.withScreen(screen(">when is the review", old), now = 900L)
+            assertEquals(listOf("when is the review", old, "plan my week", NO_PREVIEW), stale.texts())
+            val drawn = stale.withScreen(screen(">when is the review", old, ">plan my week", answer), now = 950L)
+            assertEquals(listOf("when is the review", old, "plan my week", answer), drawn.texts())
+            assertEquals(false, drawn.messages.last().cut)
+        }
+    }
+
+    @Test fun aShortNewestReplyNeverTakesTheTextOfAnOlderOneThatStartsTheSame() {
+        val thread = PhoneState(messages = listOf(
+            msg("w1", "move the review", true), msg("n1", "Done. The review is at 3 now.", false), msg("w2", "and tell Sam", true), msg("n2", "Done.", false),
+        ))
+        val above = screen(">move the review", "Done. The review is at 3 now.")
+        assertEquals(thread, thread.withScreen(above, atEnd = false, now = 900L))
+        assertEquals(thread, thread.withScreen(above, atEnd = true, now = 900L))
+    }
+
+    @Test fun aPreviewOfOneShortSentenceIsFoundByTheMessagesAroundIt() {
+        val reply = "Here are your meetings tomorrow.\n\u2022 9:30 design review"
+        val thread = PhoneState(messages = listOf(
+            msg("w1", "my meetings", true), msg("n1", "Here are your meetings tomorrow.", false), msg("w2", "thanks", true), msg("n2", "Any time.", false),
+        ))
+        assertEquals(listOf("my meetings", reply, "thanks", "Any time."), thread.withScreen(screen(">my meetings", reply, ">thanks", "Any time."), now = 900L).texts())
+    }
+
+    @Test fun aReplyTallerThanTheScreenStaysMarkedCutUntilItsEndIsSeen() {
+        val thread = PhoneState(messages = listOf(msg("w1", "plan my week", true), noPreview("n1")))
+        val top = thread.withScreen(screen(">plan my week", "Here is the week.\nMonday is full."), atEnd = false, now = 900L)
+        assertEquals("Here is the week.\nMonday is full." to true, top.messages.last().let { it.text to it.cut })
+        val end = top.withScreen(listOf(ScreenLine("Monday is full.\nTuesday is free.", false, cutTop = true)), now = 950L)
+        assertEquals("Here is the week.\nMonday is full.\nTuesday is free." to false, end.messages.last().let { it.text to it.cut })
+    }
+
     private fun noPreview(id: String, time: Long = 100L) = msg(id, NO_PREVIEW, false, time).copy(cut = true)
 
     @Test fun newMessageTakesTheTextOfTheLineAtItsPlace() {
@@ -346,6 +389,14 @@ class StateLogicTest {
     private fun notified(rows: Array<String>) = rows.joinToString("\n").replace("\u2022 ", "")
 
     private fun full(rows: Array<String>) = rows.joinToString("\n")
+
+    @Test fun theSecondOfTwoRepliesInOneBubbleIsNotAddedToTheFirstWhenItGoesOnBelowTheScreen() {
+        val thread = PhoneState(messages = listOf(msg("w1", "plan", true), msg("n1", notified(firstRows), false), msg("n2", notified(secondRows), false)))
+        val s = thread.withScreen(listOf(ScreenLine("plan", true), richLine(*firstRows, secondRows[0])), atEnd = false, now = 900L)
+        assertEquals(listOf("plan", full(firstRows), notified(secondRows)), s.messages.map { it.text })
+        val down = s.withScreen(listOf(ScreenLine("plan", true), richLine(*firstRows, *secondRows)), now = 950L)
+        assertEquals(listOf("plan", full(firstRows), full(secondRows)), down.messages.map { it.text })
+    }
 
     @Test fun aNotificationWithTheSameWordsKeepsTheFullerTextAndAStreamingAnswerStillGrows() {
         val screen = "Run this:\n\u2022 first\n\u2063Code:\n\u2063ls"
