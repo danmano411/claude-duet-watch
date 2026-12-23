@@ -16,7 +16,7 @@ import app.duetwatch.wear.ui.VoiceScreen
  *     adb shell am start -n app.duetwatch/app.duetwatch.wear.DemoActivity --es demo answer
  *
  * demo = prompt | listening | sending | waiting | late | answer | long | phone | setup | failed |
- *        notconfirmed | finish | nospeech | noinput | conversation | tall | empty
+ *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | empty
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -29,6 +29,7 @@ class DemoActivity : ComponentActivity() {
                     when (demo) {
                         "conversation" -> ConversationScreen(sampleMessages(), {}, {}, {}, {}, onLockPhone = {})
                         "tall" -> ConversationScreen(sampleMessages().dropLast(2) + tallNewest(), {}, {}, {}, {}, onLockPhone = null)
+                        "cut" -> ConversationScreen(sampleMessages().dropLast(2) + cutNewest(), {}, {}, {}, {}, onLockPhone = null)
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
@@ -79,6 +80,12 @@ private val LONG_ANSWER = """
 private fun tallNewest() = listOf(
     ChatMessage("8", "Plan my afternoon", true, System.currentTimeMillis() - 60_000L, Status.SENT),
     ChatMessage("9", LONG_ANSWER, false, System.currentTimeMillis(), Status.RECEIVED),
+)
+
+// Far shorter than a real cut reply, so the line under it is in the screenshot.
+private fun cutNewest() = listOf(
+    ChatMessage("8", "What did the review say?", true, System.currentTimeMillis() - 60_000L, Status.SENT),
+    ChatMessage("9", "Three things to fix before Friday. First, the onboarding flow still", false, System.currentTimeMillis(), Status.RECEIVED, cut = true),
 )
 
 private fun sampleMessages(): List<ChatMessage> {
