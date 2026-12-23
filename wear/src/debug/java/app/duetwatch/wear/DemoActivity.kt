@@ -102,7 +102,7 @@ private fun cutNewest() = listOf(
 private fun linkMessages() = listOf(
     ChatMessage("1", "Where is the agenda?", true, System.currentTimeMillis() - 60_000L, Status.SENT),
     ChatMessage(
-        "2", "The agenda is at https://docs.example.com/agenda and the room map at https://www.example.org/map.",
+        "2", "The agenda is at https://docs.example.com/agenda and the room map at https://docs.example.com.other-site.net/map.",
         false, System.currentTimeMillis(), Status.RECEIVED,
     ),
 )

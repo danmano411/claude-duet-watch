@@ -167,7 +167,7 @@ private fun MessageItem(
             )
         }
         if (m.cut) PhoneLabel("Rest is on the phone", onOpenPhone)
-        if (links.isNotEmpty()) ChipRow(links.map { it.label }, R.drawable.ic_phone) { onOpenLink(links[it].url) }
+        if (links.isNotEmpty()) ChipRow(links.map { it.label }, R.drawable.ic_phone, TextOverflow.StartEllipsis) { onOpenLink(links[it].url) }
         if (m.fromUser && m.status == Status.NEEDS_PHONE) {
             // Opens the hand-off to Duet on the phone again.
             PhoneLabel("Finish on phone", onFinishOnPhone)
@@ -195,16 +195,16 @@ private fun PhoneLabel(text: String, onClick: () -> Unit) {
     )
 }
 
-/** One small button per label, under a bubble. [onClick] gets the label's place in the list. */
+/** One small button per label, under a bubble. A host is cut at its start ([overflow]): its end says whose it is. [onClick] gets the label's place in the list. */
 @Composable
-fun ChipRow(labels: List<String>, @DrawableRes icon: Int, onClick: (Int) -> Unit) {
+fun ChipRow(labels: List<String>, @DrawableRes icon: Int, overflow: TextOverflow = TextOverflow.Ellipsis, onClick: (Int) -> Unit) {
     Column(Modifier.padding(top = META_GAP)) {
         labels.forEachIndexed { i, label ->
             CompactButton(
                 onClick = { onClick(i) },
                 colors = ButtonDefaults.filledTonalButtonColors(),
                 icon = { Icon(painterResource(icon), contentDescription = null, tint = DuetColors.Accent) },
-                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(label, maxLines = 1, overflow = overflow) },
             )
         }
     }

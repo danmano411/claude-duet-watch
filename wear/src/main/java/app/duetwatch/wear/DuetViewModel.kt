@@ -239,12 +239,13 @@ class DuetViewModel(
         answers.collect { answer ->
             _state.value = UiState.Answer(answer.joinToString("\n\n") { it.shownText })
             val ids = answer.mapTo(HashSet()) { it.id }
+            // A line read off Duet's screen changes its id when the notification arrives, with fuller text.
+            (settling.keys - ids).forEach { settling.remove(it)?.second?.cancel() }
             for (m in answer) {
                 if (m.noPreview || m.id in said || settling[m.id]?.first == m.text) continue
                 settling[m.id]?.second?.cancel()
                 settling[m.id] = m.text to launch {
                     delay(SPEAK_SETTLE_MS)
-                    // A line read off Duet's screen changes its id when the notification arrives.
                     val renamed = said.any { (id, text) -> id !in ids && m.text.startsWith(text) }
                     if (aloud && !hushed && !renamed && voiceScreenShowing) {
                         speak(m.text, said.isNotEmpty())

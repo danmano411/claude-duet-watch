@@ -12,6 +12,7 @@ class LinksTest {
             links("See (https://www.example.com/a?b=1)."),
         )
         assertEquals(listOf("https://a.io", "https://b.io/x"), links("https://a.io, then https://b.io/x!? done").map { it.url })
+        assertEquals(listOf("https://a.io/Duet_(music)"), links("(see https://a.io/Duet_(music)).").map { it.url })
     }
 
     @Test fun theLabelIsWhereTheLinkOpens() {

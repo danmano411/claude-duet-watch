@@ -171,7 +171,7 @@ The debug watch build can show its screens with sample data and no phone:
 adb -s WATCH_SERIAL shell am start -n app.duetwatch/app.duetwatch.wear.DemoActivity --es demo answer
 ```
 
-`demo` is one of `prompt`, `listening`, `sending`, `waiting`, `late`, `answer`, `long`, `phone`, `setup`, `failed`, `notconfirmed`, `finish`, `nospeech`, `noinput`, `conversation`, `tall`, `links`, `empty`.
+`demo` is one of `prompt`, `listening`, `sending`, `waiting`, `late`, `answer`, `long`, `phone`, `setup`, `failed`, `notconfirmed`, `finish`, `nospeech`, `noinput`, `multi`, `conversation`, `tall`, `cut`, `links`, `empty`.
 
 ## Troubleshooting
 
