@@ -1,0 +1,72 @@
+package app.duetwatch.shared
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class BlocksTest {
+    private fun drawn(vararg items: String) =
+        Part.Drawn(Block("chips", "", items.toList()), Chips(items.toList(), openOnPhone = false))
+
+    private fun prose(text: String) = assertEquals(listOf(Part.Prose(text)), parts(text))
+
+    private fun msg(id: String, text: String = id, fromUser: Boolean = false, cut: Boolean = false) =
+        ChatMessage(id, text, fromUser, timeMillis = 1L, status = Status.RECEIVED, cut = cut)
+
+    @Test fun aBlockAloneIsOnePart() {
+        assertEquals(listOf(drawn("Tuesday", "Thursday", "Neither")), parts("[[chips: Tuesday | Thursday | Neither]]"))
+    }
+
+    @Test fun severalBlocksSitBetweenTheProseInOrder() {
+        assertEquals(
+            listOf(Part.Prose("Pick a day."), drawn("Tuesday"), Part.Prose("Or a time:"), drawn("9", "10"), Part.Prose("Thanks.")),
+            parts("Pick a day.\n[[chips: Tuesday]]\nOr a time: [[chips: 9|10]] Thanks."),
+        )
+    }
+
+    // Duet's notification joins lines with " · ".
+    @Test fun theDotWhereALineBrokeIsNotProse() {
+        assertEquals(listOf(Part.Prose("Which day?"), drawn("Tuesday"), drawn("Friday")), parts("Which day? · [[chips: Tuesday]] · [[chips: Friday]]"))
+    }
+
+    // Duet's screen puts a word joiner before the last word, and isolates around names.
+    @Test fun theScreensInvisibleMarksAreNotPartOfABlock() {
+        assertEquals(listOf(drawn("Sam", "Neither")), parts("\u2060[[chips: \u2068Sam\u2069 | \u2060Neither]]"))
+    }
+
+    @Test fun whatCannotBeDrawnStaysText() {
+        prose("[[chart: a | b]]") // unknown kind
+        prose("[[chips: a | | b]]") // an empty item
+        prose("[[chips: ]]")
+        prose("[[chips:a]]")
+        prose("[[chips a | b]]")
+        prose("[[chips: a | b | c | d]]") // too many for chips
+        prose("[[chips: a | b") // no end
+        prose("[[chips: a |\nb]]") // a line break inside
+        prose("[[Chips: a]]")
+    }
+
+    @Test fun bracketsInOrdinaryTextAreLeftAlone() {
+        prose("In bash, [[ -f x ]] tests a file.")
+        assertEquals(listOf(Part.Prose("Type [[ then:"), drawn("a")), parts("Type [[ then: [[chips: a]]"))
+    }
+
+    @Test fun blankTextHasNoParts() {
+        assertEquals(emptyList<Part>(), parts(" \n "))
+    }
+
+    @Test fun theTurnIsTheRunOfClaudesMessagesAroundOne() {
+        val thread = listOf(msg("a"), msg("u", fromUser = true), msg("b"), msg("c"), msg("v", fromUser = true), msg("d"))
+        assertEquals(listOf("b", "c"), thread.turnAround("b").map { it.id })
+        assertEquals(listOf("b", "c"), thread.turnAround("c").map { it.id })
+        assertEquals(listOf("d"), thread.turnAround("d").map { it.id })
+        assertEquals(emptyList<ChatMessage>(), thread.turnAround("u"))
+        assertEquals(emptyList<ChatMessage>(), thread.turnAround("gone"))
+    }
+
+    @Test fun aLabelCountsTheChoicesAsDrawn() {
+        fun label(text: String) = blockLabel(parts(text).single() as Part.Drawn)
+        assertEquals("1 reply choice", label("[[chips: Tuesday]]"))
+        assertEquals("3 reply choices", label("[[chips: Tuesday | Thursday | Neither]]"))
+        assertEquals("2 reply choices", label("[[chips: Send it | Yes | Neither]]")) // two dropped, one "Open on phone"
+    }
+}
