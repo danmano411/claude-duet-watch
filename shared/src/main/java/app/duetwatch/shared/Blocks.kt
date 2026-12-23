@@ -1,5 +1,9 @@
 package app.duetwatch.shared
 
+import java.time.Instant
+import java.time.format.TextStyle
+import java.util.Locale
+
 /** One line of a message that the watch draws: `[[<kind> <head>: <item> | <item>]]`, the head optional. */
 data class Block(val kind: String, val head: String, val items: List<String>)
 
@@ -11,6 +15,10 @@ sealed interface Part {
 /** What each kind makes of a block; null: malformed, and the line stays text. */
 val KINDS: Map<String, (Block) -> Any?> = mapOf(
     "chips" to ::chips,
+    "schedule" to ::parseSchedule,
+    "card" to ::card,
+    "progress" to ::progress,
+    "countdown" to ::countdown,
 )
 
 /** No line break inside, and no brackets of another block. */
@@ -57,8 +65,13 @@ fun List<ChatMessage>.turnAround(id: String): List<ChatMessage> {
 }
 
 /** What stands for a block where it cannot be drawn: on a chip, in speech, on the tile, for TalkBack. */
-fun blockLabel(part: Part.Drawn): String = when (val v = part.value) {
+fun blockLabel(part: Part.Drawn, now: Instant = Instant.now(), is24Hour: Boolean = false): String = when (val v = part.value) {
     is Chips -> (v.labels.size + if (v.openOnPhone) 1 else 0).let { if (it == 1) "1 reply choice" else "$it reply choices" }
+    // The weekday tells the chips of several days apart.
+    is Day -> v.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US) + v.events.size.let { if (it == 1) ", 1 event" else ", $it events" }
+    is Card -> v.title
+    is Progress -> "${v.label}, ${v.percent}%"
+    is Countdown -> "${v.label}, ${v.whenText(now, is24Hour)}"
     else -> part.block.kind.replaceFirstChar { it.uppercase() }
 }
 
@@ -80,6 +93,21 @@ val ChatMessage.replyChips: Chips?
         return if (all.isEmpty()) null else Chips(labels.take(MAX_CHIPS), all.any { it.openOnPhone } || labels.size > MAX_CHIPS)
     }
 
+/** The blocks of this message that have a screen of their own: all but the reply chips. */
+val ChatMessage.drawings: List<Part.Drawn>
+    get() = ownParts.filterIsInstance<Part.Drawn>().filter { it.value !is Chips }
+
+/** What one screen draws. [tapped]: the place in [values] to open at; [arrivedAt]: when the newest of them came. */
+data class Drawing(val values: List<Any>, val tapped: Int, val arrivedAt: Long)
+
+/** All blocks of [kind] in the turn of message [id], opened at its [nth]; null if that message has gone, or has none any more. */
+fun List<ChatMessage>.drawing(id: String, kind: String, nth: Int = 0): Drawing? {
+    val drawn = turnAround(id).flatMap { m -> m.drawings.filter { it.block.kind == kind }.map { m to it.value } }
+    val own = drawn.indices.filter { drawn[it].first.id == id }
+    val tapped = own.getOrNull(nth) ?: own.lastOrNull()
+    return if (tapped == null) null else Drawing(drawn.map { it.second }, tapped, drawn.maxOf { it.first.timeMillis })
+}
+
 /** Longer apart than this, two messages of Claude's in a row are not one answer: the question is an old one. */
 private const val SAME_ANSWER_MILLIS = 10 * 60_000L
 
@@ -97,15 +125,23 @@ fun withoutOpenBlock(text: String): String {
     return text.substring(0, open.range.first).trimEnd { it.isWhitespace() || it == '·' }
 }
 
-/** [shownText] for speech and the tile: the prose, with [blockLabel] where each block stood. */
-val ChatMessage.proseText: String
-    get() {
-        val parts = ownParts
-        if (parts.none { it is Part.Drawn }) return shownText
-        return parts.joinToString("\n") {
-            when (it) {
-                is Part.Prose -> it.text
-                is Part.Drawn -> blockLabel(it)
-            }
+/** A card says all of itself, as Duet's own sentence for one does: "Flight DL123: Gate B12, Seat 14C." */
+private fun sentence(card: Card): String {
+    val all = card.title + ": " + card.rows.joinToString { (label, value) -> "$label $value" }
+    return if (all.last() in ".!?") all else "$all."
+}
+
+/** [shownText] for speech and the tile: the prose, with [blockLabel] (a card: its sentence) where each block stood. */
+fun ChatMessage.proseText(now: Instant = Instant.now(), is24Hour: Boolean = false): String {
+    val parts = ownParts
+    if (parts.none { it is Part.Drawn }) return shownText
+    return parts.joinToString("\n") {
+        when (it) {
+            is Part.Prose -> it.text
+            is Part.Drawn -> (it.value as? Card)?.let(::sentence) ?: blockLabel(it, now, is24Hour)
         }
     }
+}
+
+/** [proseText] as of now. */
+val ChatMessage.proseText: String get() = proseText()

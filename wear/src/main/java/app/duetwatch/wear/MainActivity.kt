@@ -5,7 +5,9 @@ import android.app.RemoteInput
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.util.Log
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -36,7 +38,9 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import androidx.wear.input.RemoteInputIntentHelper
 import androidx.wear.input.wearableExtender
+import app.duetwatch.shared.drawing
 import app.duetwatch.shared.isLive
+import app.duetwatch.wear.ui.BlockScreen
 import app.duetwatch.wear.ui.ConversationScreen
 import app.duetwatch.wear.ui.DuetTheme
 import app.duetwatch.wear.ui.VoiceScreen
@@ -46,6 +50,7 @@ import kotlinx.coroutines.launch
 const val EXTRA_ROUTE = "route"
 const val ROUTE_VOICE = "voice"
 const val ROUTE_CONVERSATION = "conversation"
+private const val ROUTE_BLOCK = "block/{messageId}/{kind}/{nth}"
 private const val INPUT_KEY = "text"
 private const val TAG = "DuetWatch"
 
@@ -90,6 +95,7 @@ class MainActivity : ComponentActivity() {
             speak = speaker::speak,
             stopSpeaking = speaker::stop,
             scope = lifecycleScope,
+            is24Hour = { DateFormat.is24HourFormat(this) },
         )
         lifecycleScope.launch {
             vm.state.collect {
@@ -197,6 +203,8 @@ private fun DuetApp(
         }
     }
 
+    val openBlock: (String, String, Int) -> Unit = { id, kind, nth -> nav.navigate("block/${Uri.encode(id)}/$kind/$nth") { launchSingleTop = true } }
+
     LaunchedEffect(launch) { nav.show(launch.route) }
 
     AppScaffold {
@@ -220,6 +228,7 @@ private fun DuetApp(
                     onTap = vm::hush,
                     thread = phone?.messages.orEmpty(),
                     onReply = reply,
+                    onOpenBlock = openBlock,
                 )
             }
             composable(ROUTE_CONVERSATION) {
@@ -235,7 +244,20 @@ private fun DuetApp(
                     onOpenLink = { url -> onPhone { link.openLink(url) } },
                     onReply = reply,
                     onLockPhone = if (phone?.canLock == true) ({ scope.launch { locked = link.lock() } }) else null,
+                    onOpenBlock = openBlock,
                 )
+            }
+            composable(ROUTE_BLOCK) { entry ->
+                val id = entry.arguments?.getString("messageId").orEmpty()
+                val kind = entry.arguments?.getString("kind").orEmpty()
+                val nth = entry.arguments?.getString("nth")?.toIntOrNull() ?: 0
+                val messages = phone?.messages ?: return@composable // not read yet
+                val drawing = remember(messages) { messages.drawing(id, kind, nth) }
+                if (drawing != null) {
+                    BlockScreen(kind, drawing)
+                } else {
+                    LaunchedEffect(Unit) { nav.popBackStack(ROUTE_BLOCK, inclusive = true) } // the message has gone
+                }
             }
         }
         val openStyle = OpenOnPhoneDialogDefaults.curvedTextStyle

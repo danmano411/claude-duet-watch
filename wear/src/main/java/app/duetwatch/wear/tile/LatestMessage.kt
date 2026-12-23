@@ -1,18 +1,31 @@
 package app.duetwatch.wear.tile
 
+import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.Countdown
+import app.duetwatch.shared.Part
 import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.Progress
+import app.duetwatch.shared.blockLabel
+import app.duetwatch.shared.drawings
+import app.duetwatch.shared.parts
 import app.duetwatch.shared.prose
 import app.duetwatch.shared.proseText
 import app.duetwatch.shared.replyChips
 import app.duetwatch.shared.turnAround
+import java.time.Instant
 
 /** Characters kept for the tile; the layout ellipsizes to 3 lines, this only keeps the proto small. */
 const val TILE_MAX_CHARS = 160
 
-/** Newest message from Duet (not from the user, nor only the reply chips to the one before), cut to [TILE_MAX_CHARS], or null if there is none. */
-fun PhoneState.latestDuetText(): String? {
+/** Newest message from Duet to read out: not one that is only the reply chips to the one before it. */
+private fun PhoneState.newestToRead(): ChatMessage? {
     val newest = messages.lastOrNull { !it.fromUser } ?: return null
-    val text = (messages.turnAround(newest.id).lastOrNull { it.replyChips == null || it.prose.isNotBlank() } ?: newest).proseText?.trim().orEmpty()
+    return messages.turnAround(newest.id).lastOrNull { it.replyChips == null || it.prose.isNotBlank() || it.drawings.isNotEmpty() } ?: newest
+}
+
+/** [newestToRead], cut to [TILE_MAX_CHARS], or null if there is none. */
+fun PhoneState.latestDuetText(now: Instant = Instant.now(), is24Hour: Boolean = false): String? {
+    val text = newestToRead()?.proseText(now, is24Hour)?.trim().orEmpty()
     if (text.isEmpty()) return null
     if (text.length <= TILE_MAX_CHARS) return text
     // Do not split a surrogate pair.
@@ -20,13 +33,36 @@ fun PhoneState.latestDuetText(): String? {
     return text.substring(0, end) + "…"
 }
 
-/** What the tile shows. [notice] lines are not messages and are drawn dimmer. */
-data class TileLine(val text: String, val notice: Boolean)
+/** The progress, or countdown still running, that Duet's newest turn ends on; null if it has neither. */
+private fun PhoneState.newestMeter(now: Instant): Part.Drawn? {
+    val last = messages.lastOrNull { !it.fromUser } ?: return null
+    return messages.turnAround(last.id).flatMap { parts(it.text) }.filterIsInstance<Part.Drawn>().lastOrNull {
+        val value = it.value
+        value is Progress || (value is Countdown && value.target.toInstant() > now)
+    }
+}
+
+/** When a countdown's line stops being true: at its end, and at midnight, for the day it names or does not. */
+private fun Countdown.staleAt(now: Instant): Instant {
+    val midnight = now.atOffset(target.offset).toLocalDate().plusDays(1).atStartOfDay().toInstant(target.offset)
+    return target.toInstant().takeIf { it > now && it < midnight } ?: midnight
+}
+
+/**
+ * What the tile shows. [notice] lines are not messages and are drawn dimmer. [until]: when the line
+ * stops being true, so the tile is drawn again.
+ */
+data class TileLine(val text: String, val notice: Boolean, val until: Instant? = null)
 
 /** [state] is null when the phone never wrote one; [readFailed] when the Data Layer could not be read. */
-fun tileLine(state: PhoneState?, readFailed: Boolean): TileLine = when {
+fun tileLine(state: PhoneState?, readFailed: Boolean, now: Instant = Instant.now(), is24Hour: Boolean = false): TileLine = when {
     readFailed -> TileLine("Can't reach phone", true)
     state == null -> TileLine("No messages yet", true)
     !state.listenerEnabled || !state.duetPackageSet -> TileLine("Finish setup on phone", true)
-    else -> state.latestDuetText()?.let { TileLine(it, false) } ?: TileLine("No messages yet", true)
+    else -> state.newestMeter(now)?.let { TileLine(blockLabel(it, now, is24Hour), false, (it.value as? Countdown)?.staleAt(now)) }
+        ?: state.latestDuetText(now, is24Hour)?.let { text ->
+            val countdowns = state.newestToRead()!!.drawings.mapNotNull { it.value as? Countdown }
+            TileLine(text, false, countdowns.minOfOrNull { it.staleAt(now) })
+        }
+        ?: TileLine("No messages yet", true)
 }

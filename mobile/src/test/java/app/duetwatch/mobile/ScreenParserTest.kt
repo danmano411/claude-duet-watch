@@ -192,4 +192,56 @@ class ScreenParserTest {
         val list = node(scrollable = true, kids = arrayOf(bubble(52, 600, node("A session", left = 98, right = 400))))
         assertEquals(emptyList<ScreenLine>(), parse(node(kids = arrayOf(list))).lines)
     }
+
+    // A card as measured: a row described "Made by Claude", a heading, then labels beside values.
+    private fun cardRow(vararg texts: ScreenNode) = node(top = 100, kids = arrayOf(node(description = "Made by Claude", kids = texts)))
+
+    private fun pair(label: String, value: String, top: Int) =
+        arrayOf(text(label, 98, top, right = 300), text(value, 900, top + 4, right = 1100))
+
+    private fun card(vararg pairs: Pair<String, String>, title: String = "Title") = cardRow(
+        text(title, 98, 120, right = 400),
+        *pairs.flatMapIndexed { i, (label, value) -> pair(label, value, 200 + 80 * i).toList() }.toTypedArray(),
+    )
+
+    private val flight = card("Gate" to "B12", "Seat" to "14C")
+    private val flightBlock = "[[card Title: Gate = B12 | Seat = 14C]]"
+    private val sentence = "Title: Gate B12, Seat 14C."
+
+    @Test fun aCardIsReadAsACardBlockAndIsClaudes() {
+        // The values reach nearer the right edge than the labels do the left.
+        assertEquals(listOf(ScreenLine(flightBlock, false)), linesOf(flight, moreAbove = false))
+        assertEquals("[[card Title: Row = 3]]", linesOf(card("Row" to "\u20603"), moreAbove = false).single().text)
+    }
+
+    @Test fun aCardThatCannotBeABlockStaysPlainText() {
+        fun plain(row: ScreenNode) = linesOf(row, moreAbove = false).single().text.also { assertEquals(it, false, "[[card" in it) }
+        for (value in listOf("a | b", "a = b", "a]] b", "[[a", "two\nlines")) plain(card("Gate" to value))
+        plain(card("Gate" to "B12", title = "Re: your flight"))
+        plain(card("a" to "11", "b" to "22", "c" to "33", "d" to "44", "e" to "55")) // too many rows
+        plain(cardRow(text("Title", 98, 120), *pair("Gate", "B12", 200), text("a note below", 98, 300)))
+        plain(cardRow(text("Title", 98, 120), *pair("Gate", "B12", 200), node(left = 98, right = 900, top = 300, bottom = 360, editable = true)))
+        plain(cardRow(text("Only a heading", 98, 120)))
+    }
+
+    @Test fun aCardAndItsSentenceAreOneMessageInEitherOrder() {
+        val line = linesOf(flight, moreAbove = false)
+        val note = listOf(ChatMessage("n1", sentence, false, 100L, Status.RECEIVED))
+        // The card takes the sentence's place, between the messages around it.
+        val around = listOf(ChatMessage("n0", "Here it is", false, 90L, Status.RECEIVED)) + note +
+            ChatMessage("w1", "thanks", true, 200L, Status.SENT)
+        val replaced = PhoneState(messages = around).withScreen(line, now = 300L)
+        assertEquals(listOf("n0" to "Here it is", "n1" to flightBlock, "w1" to "thanks"), replaced.messages.map { it.id to it.text })
+        // Posted again, the sentence does not come back.
+        assertEquals(replaced, replaced.withIncoming(note))
+        val screenFirst = PhoneState().withScreen(line, now = 90L).withIncoming(note).withScreen(line, now = 110L).withIncoming(note)
+        assertEquals(listOf("n1" to flightBlock), screenFirst.messages.map { it.id to it.text })
+    }
+
+    @Test fun anotherCardsSentenceIsAnotherMessage() {
+        val read = PhoneState().withScreen(linesOf(flight, moreAbove = false), now = 90L)
+        val s = read.withIncoming(listOf(ChatMessage("n2", "Title: Gate C3, Seat 14C.", false, 100L, Status.RECEIVED)))
+        assertEquals(2, s.messages.size)
+    }
 }
+

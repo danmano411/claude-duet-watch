@@ -410,6 +410,15 @@ class DuetViewModelTest {
         assertEquals(listOf("Which day?\n2 reply choices"), spoken)
     }
 
+    // Duet's own card, read off its screen, stands for a sentence that was read out before.
+    @Test fun aMessageThatIsOnlyACardIsReadOutAsItsSentence() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("a", "[[card Flight DL123: Gate = B12 | Seat = 14C]]")
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("Flight DL123: Gate B12, Seat 14C."), spoken)
+    }
+
     @Test fun aMessageThatIsOnlyChipsIsNotReadOut() = runTest {
         val vm = vm()
         say(vm, "hello")

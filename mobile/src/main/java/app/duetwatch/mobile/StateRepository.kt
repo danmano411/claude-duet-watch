@@ -91,9 +91,10 @@ private const val MIN_PREVIEW = 40 // Duet previews a long reply with its first 
 
 // Duet's screen shows rendered text and its notification the raw text, so compare letters and digits only.
 // The notification leaves code blocks out, so they do not count, unless there is nothing else.
+// A card read off the screen is one sentence in the notification, which lacks only the block's kind word.
 private fun String.letters(): String {
     val prose = lineSequence().filterNot { it.startsWith(ScreenParser.CODE_MARK) }.joinToString("")
-    return prose.filter { it.isLetterOrDigit() }.ifEmpty { filter { it.isLetterOrDigit() } }
+    return prose.replace("[[card ", "").filter { it.isLetterOrDigit() }.ifEmpty { filter { it.isLetterOrDigit() } }
 }
 
 /**

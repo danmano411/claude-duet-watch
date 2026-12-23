@@ -1,5 +1,9 @@
 package app.duetwatch.mobile
 
+import app.duetwatch.shared.Card
+import app.duetwatch.shared.Part
+import app.duetwatch.shared.parts
+
 /**
  * Finds the messages in a tree of Duet's conversation screen. These are layout rules read off
  * Claude Duet in December 2026, not an API: if Duet changes its screen they can stop matching.
@@ -7,7 +11,7 @@ package app.duetwatch.mobile
  * The conversation is the list on a screen that has a message box. Each message is a
  * row with its text nested inside a bubble; date lines are bare text directly in the list. The
  * user's bubbles hug the right edge and Claude's the left. A reply with a heading, list, code or
- * table is several rows drawn as one bubble.
+ * table is several rows drawn as one bubble. A card Duet draws is kept as a [[card ...]] block.
  */
 object ScreenParser {
     /** Starts every line of a code block, its "Code:" header too. Not seen on screen. */
@@ -59,6 +63,7 @@ object ScreenParser {
                 ScreenLine(texts.joinToString("\n"), fromUser = false, cutTop = cut, rows = texts)
             } else {
                 val row = rows.single()
+                card(row)?.let { return@mapIndexedNotNull ScreenLine(it, fromUser = false, cutTop = cut) }
                 val texts = row.texts()
                 val leftGap = texts.minOf { it.left } - list.left
                 val rightGap = list.right - texts.maxOf { it.right }
@@ -82,6 +87,26 @@ object ScreenParser {
         return !row.isUsers() && nodes.none { it.description == CARD } &&
             (row.texts().minOfOrNull { it.left } ?: list.left) - list.left < (list.right - list.left) / 5 &&
             nodes.none { it.left - list.left in 1..edge }
+    }
+
+    /**
+     * A card as a `[[card ...]]` block: a heading, then one label and its value side by side on each
+     * line. Null, and the row is read as plain text, for any other row, for one with a field to type
+     * in, and for text the block cannot hold: it has to parse back to exactly what was read.
+     */
+    private fun card(row: ScreenNode): String? {
+        val nodes = row.flatten()
+        if (nodes.none { it.description == CARD } || nodes.any { it.editable }) return null
+        val lines = ArrayList<MutableList<ScreenNode>>()
+        for (n in row.texts().sortedBy { it.top }) {
+            // Label and value need not start level: one that starts above the other's end is beside it.
+            lines.lastOrNull()?.takeIf { n.top < it.first().bottom }?.add(n) ?: lines.add(mutableListOf(n))
+        }
+        if (lines.size < 2 || lines.first().size != 1 || lines.drop(1).any { it.size != 2 }) return null
+        val words = lines.map { line -> line.sortedBy { it.left }.map { said(it, row) } }
+        val card = Card(words[0][0], words.drop(1).map { it[0] to it[1] })
+        val block = "[[card ${card.title}: " + card.rows.joinToString(" | ") { "${it.first} = ${it.second}" } + "]]"
+        return block.takeIf { (parts(it).singleOrNull() as? Part.Drawn)?.value == card }
     }
 
     private fun ScreenNode.isUsers() = flatten().any { it.description?.startsWith("You: ") == true }

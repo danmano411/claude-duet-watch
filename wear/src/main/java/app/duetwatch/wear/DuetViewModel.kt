@@ -1,5 +1,7 @@
 package app.duetwatch.wear
 
+import app.duetwatch.shared.Card
+import app.duetwatch.shared.drawings
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.SendRequest
@@ -86,6 +88,7 @@ class DuetViewModel(
     private val stopSpeaking: () -> Unit,
     private val scope: CoroutineScope,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val is24Hour: () -> Boolean = { false }, // how a time is read out
 ) {
     private val _state = MutableStateFlow<UiState>(UiState.Idle)
     val state: StateFlow<UiState> = _state
@@ -263,8 +266,10 @@ class DuetViewModel(
                     settled[m.id] = m.text
                     show()
                     val closed = m.copy(text = withoutOpenBlock(m.text))
-                    if (m.id in said || closed.prose.isBlank()) return@launch // read already, or only blocks
-                    val words = closed.proseText
+                    // A card is a sentence of Duet's; other messages that are only blocks are not read out.
+                    val silent = closed.prose.isBlank() && closed.drawings.none { it.value is Card }
+                    if (m.id in said || silent) return@launch // read already, or nothing to say
+                    val words = closed.proseText(is24Hour = is24Hour())
                     val renamed = said.any { (id, text) -> id !in ids && words.startsWith(text) }
                     if (aloud && !hushed && !renamed && voiceScreenShowing) {
                         speak(words, said.isNotEmpty())

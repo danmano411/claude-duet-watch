@@ -11,6 +11,7 @@ A Wear OS app for a Galaxy Watch7 plus an Android companion app that lets you ta
 - A message you speak on the watch goes to the phone, which sends it through the reply action of Duet's notification.
 - An `https` link in a message gets a button under its bubble that opens it on the phone, up to three per message. Read aloud, a link is just its site name.
 - A line such as `[[chips: Tuesday | Thursday]]` in Claude's reply becomes buttons that answer it in one tap. A label that could read as permission is left to the phone. See [docs/blocks.md](docs/blocks.md).
+- A `[[schedule ...]]` line becomes a chip that opens the days of that answer as a timeline: the bezel moves an hour, a swipe changes the day, a tap on an event shows all of it.
 - There is no Duet API and no login. Messages come from Duet's notifications; an optional, read-only accessibility service can also read Duet's open conversation (step 6 of the phone setup). Nothing ever types or taps in Duet.
 - With Watch-sized replies on (step 9 of the phone setup), the phone app adds a watch sign (⌚) to the end of each watch message it passes to Duet. The watch does not show it.
 - The phone app uses the network for one thing: looking for a newer release of this project and downloading it. The watch app has no network access at all.
@@ -149,8 +150,9 @@ Watch Settings > Apps > Choose default apps > Digital assistant app, then pick D
 
 ## Tile and complication
 
-- Tile: on the watch face, swipe to the tiles, scroll to the end, tap Add tile, choose Duet Watch. It shows the latest Duet message (up to 3 lines) and a mic button. Tap the text to open the conversation, tap the mic to open the voice screen. It updates when the phone publishes new messages, never on a timer. It says "No messages yet" when there is nothing, "Finish setup on phone" when notification access or the Duet app is not set up, and "Can't reach phone" when the watch cannot read the phone's data.
+- Tile: on the watch face, swipe to the tiles, scroll to the end, tap Add tile, choose Duet Watch. It shows the latest Duet message (up to 3 lines) and a mic button. Tap the text to open the conversation, tap the mic to open the voice screen. When Duet's newest answer has a progress or a countdown, it shows that in short instead, such as "Reading goal, 40%". It updates when the phone publishes new messages, and when a countdown it shows ends. It says "No messages yet" when there is nothing, "Finish setup on phone" when notification access or the Duet app is not set up, and "Can't reach phone" when the watch cannot read the phone's data.
 - Complication: long press the watch face, tap Customize, pick a complication slot, choose Duet Watch. It supports small image and monochrome image slots: a small image slot shows the app icon, a monochrome slot shows a mic. Tapping it opens the voice screen. If a slot does not list Duet Watch, try another slot.
+- Countdown complication: in a short text slot, choose Duet countdown. It shows the time left to the soonest countdown still ahead in the conversation, then "--". The watch counts down by itself, with the phone away too. Tapping it opens the conversation.
 
 ## Test without Duet
 
@@ -172,7 +174,7 @@ The debug watch build can show its screens with sample data and no phone:
 adb -s WATCH_SERIAL shell am start -n app.duetwatch/app.duetwatch.wear.DemoActivity --es demo answer
 ```
 
-`demo` is one of `prompt`, `listening`, `sending`, `waiting`, `late`, `answer`, `long`, `phone`, `setup`, `failed`, `notconfirmed`, `finish`, `nospeech`, `noinput`, `multi`, `conversation`, `tall`, `cut`, `links`, `chips`, `oldchips`, `empty`.
+`demo` is one of `prompt`, `listening`, `sending`, `waiting`, `late`, `answer`, `long`, `phone`, `setup`, `failed`, `notconfirmed`, `finish`, `nospeech`, `noinput`, `multi`, `conversation`, `tall`, `cut`, `links`, `chips`, `oldchips`, `schedule`, `event`, `schedulechat`, `scheduleanswer`, `card`, `progress`, `countdown`, `ended`, `empty`.
 
 ## Troubleshooting
 

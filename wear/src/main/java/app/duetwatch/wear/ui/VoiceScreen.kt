@@ -53,6 +53,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.drawings
 import app.duetwatch.shared.isLive
 import app.duetwatch.shared.replyChips
 import app.duetwatch.wear.R
@@ -96,6 +97,7 @@ fun VoiceScreen(
     onTap: () -> Unit,
     thread: List<ChatMessage> = emptyList(), // the phone's messages: whether the answer's chips are still live
     onReply: (messageId: String, label: String) -> Unit = { _, _ -> },
+    onOpenBlock: (messageId: String, kind: String, nth: Int) -> Unit = { _, _, _ -> },
 ) {
     val answer = state as? UiState.Answer
     val answering = answer != null
@@ -148,6 +150,7 @@ fun VoiceScreen(
                             ) {
                                 val text = answer.text
                                 if (text.isNotEmpty()) AnswerText(text, Modifier)
+                                for (m in answer.messages) DrawingChips(m.drawings) { kind, nth -> onOpenBlock(m.id, kind, nth) }
                                 // Those of the newest message that has any.
                                 answer.messages.lastOrNull { it.replyChips != null }?.let { m ->
                                     ReplyChips(m.replyChips!!, thread.isLive(m.id), { onReply(m.id, it) }, onOpenPhone)
