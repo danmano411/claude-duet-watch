@@ -1,6 +1,7 @@
 package app.duetwatch.wear.ui
 
 import android.text.format.DateUtils
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +24,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
@@ -38,6 +42,7 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Status
 import app.duetwatch.shared.shownText
+import app.duetwatch.shared.links
 import app.duetwatch.wear.R
 
 // Tune on the watch.
@@ -62,6 +67,7 @@ fun ConversationScreen(
     onOpenPhone: () -> Unit,
     onFinishOnPhone: (messageId: String) -> Unit,
     onLockPhone: (() -> Unit)?, // null: the phone app is not set up to lock
+    onOpenLink: (url: String) -> Unit = {},
 ) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
@@ -107,6 +113,7 @@ fun ConversationScreen(
                     maxBubbleWidth = screenWidth * BUBBLE_MAX_WIDTH_FRACTION,
                     onFinishOnPhone = { onFinishOnPhone(m.id) },
                     onOpenPhone = onOpenPhone,
+                    onOpenLink = onOpenLink,
                     modifier = Modifier
                         .transformedHeight(this, spec)
                         .graphicsLayer { with(spec) { applyContainerTransformation(scrollProgress) } },
@@ -124,8 +131,18 @@ fun ConversationScreen(
 }
 
 @Composable
-private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, onFinishOnPhone: () -> Unit, onOpenPhone: () -> Unit, modifier: Modifier) {
+private fun MessageItem(
+    m: ChatMessage,
+    showTime: Boolean,
+    maxBubbleWidth: Dp,
+    onFinishOnPhone: () -> Unit,
+    onOpenPhone: () -> Unit,
+    onOpenLink: (String) -> Unit,
+    modifier: Modifier,
+) {
     val context = LocalContext.current
+    // Where a message stops short, its last word may be half a URL, which would open somewhere else.
+    val links = remember(m.text, m.cut) { links(if (m.cut) m.shownText.dropLastWhile { !it.isWhitespace() } else m.shownText) }
     val side = if (m.fromUser) Alignment.End else Alignment.Start
     Column(modifier.fillMaxWidth(), horizontalAlignment = side) {
         if (showTime) {
@@ -150,6 +167,7 @@ private fun MessageItem(m: ChatMessage, showTime: Boolean, maxBubbleWidth: Dp, o
             )
         }
         if (m.cut) PhoneLabel("Rest is on the phone", onOpenPhone)
+        if (links.isNotEmpty()) ChipRow(links.map { it.label }, R.drawable.ic_phone) { onOpenLink(links[it].url) }
         if (m.fromUser && m.status == Status.NEEDS_PHONE) {
             // Opens the hand-off to Duet on the phone again.
             PhoneLabel("Finish on phone", onFinishOnPhone)
@@ -175,6 +193,21 @@ private fun PhoneLabel(text: String, onClick: () -> Unit) {
             .clickable(onClickLabel = "Open on phone", onClick = onClick)
             .padding(horizontal = STATUS_TOUCH_PADDING, vertical = STATUS_TOUCH_PADDING),
     )
+}
+
+/** One small button per label, under a bubble. [onClick] gets the label's place in the list. */
+@Composable
+fun ChipRow(labels: List<String>, @DrawableRes icon: Int, onClick: (Int) -> Unit) {
+    Column(Modifier.padding(top = META_GAP)) {
+        labels.forEachIndexed { i, label ->
+            CompactButton(
+                onClick = { onClick(i) },
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                icon = { Icon(painterResource(icon), contentDescription = null, tint = DuetColors.Accent) },
+                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
+        }
+    }
 }
 
 private fun bubbleShape(fromUser: Boolean) = if (fromUser) {

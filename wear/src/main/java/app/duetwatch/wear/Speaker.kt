@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.duetwatch.shared.spoken
 
 /** Reads answers aloud. [muted] is remembered across launches. */
 class Speaker(context: Context) {
@@ -52,7 +53,7 @@ class Speaker(context: Context) {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build(),
         )
-        tts.speak(text, if (queue) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, "answer")
+        tts.speak(spoken(text), if (queue) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH, null, "answer")
     }
 
     private companion object {

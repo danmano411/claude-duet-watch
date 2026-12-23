@@ -220,6 +220,7 @@ private fun DuetApp(
                     onKeyboard = vm::type,
                     onOpenPhone = { onPhone(link::open) },
                     onFinishOnPhone = { id -> onPhone { link.finishOnPhone(id) } },
+                    onOpenLink = { url -> onPhone { link.openLink(url) } },
                     onLockPhone = if (phone?.canLock == true) ({ scope.launch { locked = link.lock() } }) else null,
                 )
             }
