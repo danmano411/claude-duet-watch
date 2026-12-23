@@ -194,12 +194,42 @@ class StateLogicTest {
 
     @Test fun anEditedShorterMessageStillReplacesTheOldOne() {
         val s = PhoneState(messages = listOf(msg("n1", longReply, false, time = 100L)))
-        // Not cut, so it is the whole message as it now stands.
-        val shorter = msg("n1", longReply.take(500), false, time = 100L)
-        assertEquals(listOf(shorter), s.withIncoming(listOf(shorter)).messages)
+        // The user's own message, not cut, is taken as it now stands.
+        val mine = msg("w1", longReply, true, time = 100L)
+        val shorter = mine.copy(text = longReply.take(500))
+        assertEquals(listOf(shorter), PhoneState(messages = listOf(mine)).withIncoming(listOf(shorter)).messages)
         // Cut, but it starts differently: a rewritten message, not the start of the old one.
         val rewritten = longCut.copy(text = "Changed. " + longCut.text.drop(9))
         assertEquals(listOf(rewritten), s.withIncoming(listOf(rewritten)).messages)
+    }
+
+    // Duet's notification holds only the first sentences of a longer reply, and does not say so.
+    private val answer = longReply.take(1200)
+
+    @Test fun screenTextCompletesAPreview() {
+        val preview = msg("n1", answer.take(141), false, time = 100L)
+        val s = PhoneState().withIncoming(listOf(preview)).withScreen(listOf(ScreenLine(answer, false)), now = 900L)
+        assertEquals(listOf(preview.copy(text = answer)), s.messages)
+        assertEquals(s, s.withIncoming(listOf(preview)))
+    }
+
+    @Test fun aShortPreviewMatchesTheScreenTextInEitherOrder() {
+        val preview = msg("n1", answer.take(65), false, time = 100L) // under 80 letters
+        val asked = msg("w2", "and then?", true, time = 200L, status = Status.SENT)
+        val line = listOf(ScreenLine(answer, false))
+        // Not the newest message, so it cannot pass for an answer still being written.
+        val first = PhoneState(messages = listOf(preview, asked)).withScreen(line, now = 900L)
+        assertEquals(listOf(preview.copy(text = answer), asked), first.messages)
+        val second = PhoneState().withScreen(line, now = 50L).withIncoming(listOf(preview))
+        assertEquals(listOf(preview.copy(text = answer)), second.messages)
+    }
+
+    @Test fun aShortAnswerIsNotMergedWithALongerOneThatStartsTheSame() {
+        val thread = PhoneState(messages = listOf(msg("n1", "Sure.", false, time = 100L), msg("w1", "go on", true, time = 200L)))
+        val other = "Sure, but first tell me which of the two calendars you meant."
+        assertEquals(listOf("Sure.", "go on", other), thread.withScreen(listOf(ScreenLine(other, false)), now = 900L).messages.map { it.text })
+        val read = PhoneState().withScreen(listOf(ScreenLine(other, false)), now = 50L).withIncoming(listOf(msg("n2", "Sure.", false, time = 300L)))
+        assertEquals(listOf(other, "Sure."), read.messages.map { it.text })
     }
 
     @Test fun echoOfWatchMessageAfterSendIsDropped() {

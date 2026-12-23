@@ -41,16 +41,20 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
             val list = out
             // The newest line may be an answer the screen reader caught half written.
             val i = list.indices.lastOrNull { j ->
-                list[j].id.startsWith(SCREEN_ID) && list[j].fromUser == m.fromUser &&
-                    sameText(list[j].text.letters(), key, growing = j == list.lastIndex && !m.fromUser)
+                val line = list[j].text.letters()
+                list[j].id.startsWith(SCREEN_ID) && list[j].fromUser == m.fromUser && (
+                    sameText(line, key, m.fromUser, growing = j == list.lastIndex && !m.fromUser) ||
+                        sameText(key, line, m.fromUser, growing = false) // the notification is the shorter wording
+                    )
             }
             // A message behind that line which is older than this one rules the line out: this one is new.
             if (i != null && list.drop(i + 1).none { !it.id.startsWith(SCREEN_ID) && it.timeMillis < m.timeMillis }) {
                 out = list.toMutableList().also { it[i] = it[i].copy(id = m.id) }
             }
         }
-        // A cut notification never shortens a message: keep what the screen showed of it.
-        val old = if (m.cut) out.firstOrNull { it.id == m.id } else null
+        // Duet's notification may hold only the start of a reply (a preview, or a cut at Android's limit),
+        // so it never shortens one of Claude's messages: keep what the screen showed of it.
+        val old = if (m.cut || !m.fromUser) out.firstOrNull { it.id == m.id } else null
         val fuller = old != null && old.text.letters().let { it.length > m.text.letters().length && it.startsWith(m.text.letters()) }
         out = out.appended(if (fuller) m.copy(text = old!!.text, cut = old.cut) else m)
     }
@@ -72,17 +76,20 @@ fun PhoneState.withSent(sent: ChatMessage): PhoneState =
 
 private const val SCREEN_ID = "s" // ids of lines read off Duet's screen start with this; notification ids are plain hex
 private const val MIN_PREFIX = 80
+private const val MIN_PREVIEW = 40 // Duet previews a long reply with its first sentences only, which can be short
 
 // Duet's screen shows rendered text and its notification the raw text, so compare letters and digits only.
 private fun String.letters() = filter { it.isLetterOrDigit() }
 
 /**
  * The same message, worded by two sources: equal, or one a long start of the other (a text cut
- * for length). [growing]: [known] is the newest message and may be an answer caught while short.
+ * for length). Claude's [known] counts as such a start from [MIN_PREVIEW] letters. [growing]: [known]
+ * is the newest message and may be an answer caught while short.
  * Deliberately strict: a wrong "same" loses a message, a wrong "different" only shows it twice.
  */
-private fun sameText(known: String, shown: String, growing: Boolean) =
+private fun sameText(known: String, shown: String, fromUser: Boolean, growing: Boolean) =
     known == shown ||
+        (!fromUser && known.length >= MIN_PREVIEW && shown.startsWith(known)) ||
         (minOf(known.length, shown.length) >= MIN_PREFIX && (known.startsWith(shown) || shown.startsWith(known))) ||
         (growing && known.isNotEmpty() && shown.startsWith(known))
 
@@ -102,7 +109,7 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
     val keys = messages.map { it.text.letters() }
     val shown = lines.map { it.text.letters() }
     fun same(i: Int, j: Int) = lines[i].fromUser == messages[j].fromUser &&
-        sameText(keys[j], shown[i], growing = j == messages.lastIndex && !lines[i].fromUser)
+        sameText(keys[j], shown[i], lines[i].fromUser, growing = j == messages.lastIndex && !lines[i].fromUser)
 
     val n = lines.size
     val m = messages.size
@@ -140,13 +147,10 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
         waiting.forEach { out += added(it, messages[at].timeMillis) }
         waiting.clear()
         val known = messages[next++]
-        // Only text that came from the screen follows the screen's text, as an answer grows: a line read
-        // off it, or one longer than any notification. A cut message takes the screen's fuller text too.
-        val longer = if (known.cut) {
-            shown[k].length > keys[at].length // letters only: the notification's text is raw, so longer in symbols
-        } else {
-            (known.id.startsWith(SCREEN_ID) || known.text.length > NOTIFICATION_MAX_CHARS) && line.text.length > known.text.length
-        }
+        // The screen's text wins when it says more: Claude's notification may hold only the start of a
+        // reply. A line that was itself read off the screen also follows it as the answer grows.
+        val longer = ((known.cut || !known.fromUser) && shown[k].length > keys[at].length) ||
+            (known.id.startsWith(SCREEN_ID) && line.text.length > known.text.length)
         out += if (longer) known.copy(text = line.text, cut = false) else known
     }
     while (next < messages.size) out += messages[next++]
