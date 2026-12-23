@@ -1,6 +1,7 @@
 package app.duetwatch.wear.tile
 
 import android.content.ComponentName
+import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.wear.protolayout.ActionBuilders
@@ -41,6 +42,8 @@ import app.duetwatch.wear.R
 import app.duetwatch.wear.ROUTE_CONVERSATION
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.tasks.await
 
 private const val TAG = "DuetTile"
@@ -100,7 +103,9 @@ class LatestMessageTileService : TileService() {
                 bottomSlot = { iconEdgeButton(onClick = toVoice, modifier = LayoutModifier.contentDescription("Ask Duet")) { icon(MIC_ID) } },
             )
         }
-        return TileBuilders.Tile.Builder()
+        val tile = TileBuilders.Tile.Builder()
+        line.until?.let { tile.setFreshnessIntervalMillis(Duration.between(Instant.now(), it).toMillis().coerceAtLeast(1)) }
+        return tile
             .setResourcesVersion(RESOURCES_VERSION)
             .setTileTimeline(Timeline.fromLayoutElement(layout))
             .build()
@@ -125,17 +130,17 @@ class LatestMessageTileService : TileService() {
         val extras = if (route == null) emptyMap() else mapOf(EXTRA_ROUTE to AndroidStringExtra.Builder().setValue(route).build())
         return ActionBuilders.launchAction(ComponentName(this, MainActivity::class.java), extras)
     }
+}
 
-    // Success(null): the phone never wrote state. Failure: the Wearable API could not be read.
-    private suspend fun readState(): Result<PhoneState?> = try {
-        val items = Wearable.getDataClient(this).getDataItems(Uri.parse("wear://*${Protocol.PATH_STATE}")).await()
-        try {
-            Result.success(items.firstOrNull()?.let { DataMapItem.fromDataItem(it).dataMap.toPhoneState() })
-        } finally {
-            items.release()
-        }
-    } catch (e: Exception) {
-        Log.w(TAG, "state read failed: ${e.javaClass.simpleName}")
-        Result.failure(e)
+/** The phone's state item. Success(null): the phone never wrote it. Failure: the Wearable API could not be read. */
+internal suspend fun Context.readState(): Result<PhoneState?> = try {
+    val items = Wearable.getDataClient(this).getDataItems(Uri.parse("wear://*${Protocol.PATH_STATE}")).await()
+    try {
+        Result.success(items.firstOrNull()?.let { DataMapItem.fromDataItem(it).dataMap.toPhoneState() })
+    } finally {
+        items.release()
     }
+} catch (e: Exception) {
+    Log.w(TAG, "state read failed: ${e.javaClass.simpleName}")
+    Result.failure(e)
 }

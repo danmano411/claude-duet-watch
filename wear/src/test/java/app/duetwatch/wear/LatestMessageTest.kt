@@ -3,10 +3,12 @@ package app.duetwatch.wear
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Status
+import app.duetwatch.wear.complication.countdownsAhead
 import app.duetwatch.wear.tile.TILE_MAX_CHARS
 import app.duetwatch.wear.tile.TileLine
 import app.duetwatch.wear.tile.latestDuetText
 import app.duetwatch.wear.tile.tileLine
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -52,5 +54,38 @@ class LatestMessageTest {
     @Test fun tileShowsLatestWhenReady() {
         assertEquals(TileLine("yo", false), tileLine(ready.copy(messages = listOf(msg("1", "yo", false))), false))
         assertEquals(TileLine("No messages yet", true), tileLine(ready, false))
+    }
+
+    private val now = Instant.parse("2026-12-28T12:00:00Z")
+    private val boarding = "[[countdown Boarding: 2026-12-28T09:30-05:00]]" // 14:30Z
+    private val gone = "[[countdown Gym: 2026-12-28T11:00Z]]"
+    private fun thread(vararg texts: String) =
+        ready.copy(messages = texts.mapIndexed { i, t -> msg("$i", t.removePrefix("me:"), t.startsWith("me:")) })
+
+    @Test fun tileShowsTheNewestTurnsProgressOrCountdown() {
+        fun tile(vararg texts: String) = tileLine(thread(*texts), false, now).text
+        assertEquals("Reading goal, 40%", tile("Well done.", "[[progress Reading goal: 12 / 30]]", "Keep going."))
+        assertEquals("Boarding, 9:30 AM", tile(boarding, "Have a good flight.", "me:thanks"))
+        assertEquals("Run, 50%", tile(boarding, "[[progress Run: 1 / 2]]")) // the newest of the two
+        assertEquals("Boarding, 9:30 AM", tile(boarding, gone)) // one that has ended does not count
+        assertEquals("Anything else?", tile(boarding, "me:no", "Anything else?")) // an older turn's
+    }
+
+    @Test fun anEndedCountdownFallsBackToTheText() {
+        assertEquals("See you there.", tileLine(thread(gone, "See you there."), false, now).text)
+    }
+
+    @Test fun tileIsDrawnAgainWhenItsCountdownEnds() {
+        assertEquals(Instant.parse("2026-12-28T14:30:00Z"), tileLine(thread(boarding), false, now).until)
+        assertNull(tileLine(thread("[[progress Run: 1 / 2]]"), false, now).until)
+    }
+
+    @Test fun theCountdownsStillAheadComeSoonestFirst() {
+        val s = thread(
+            "[[countdown Later: 2026-12-29T09:00Z]]", gone, "me:[[countdown Mine: 2026-12-28T13:00Z]]",
+            "Soon: $boarding",
+        )
+        assertEquals(listOf("Boarding", "Later"), s.countdownsAhead(now).map { it.label })
+        assertEquals(emptyList<String>(), thread("no countdown").countdownsAhead(now).map { it.label })
     }
 }

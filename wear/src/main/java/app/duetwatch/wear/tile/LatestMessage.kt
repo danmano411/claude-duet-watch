@@ -1,7 +1,14 @@
 package app.duetwatch.wear.tile
 
+import app.duetwatch.shared.Countdown
+import app.duetwatch.shared.Part
 import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.Progress
+import app.duetwatch.shared.blockLabel
+import app.duetwatch.shared.parts
 import app.duetwatch.shared.proseText
+import app.duetwatch.shared.turnAround
+import java.time.Instant
 
 /** Characters kept for the tile; the layout ellipsizes to 3 lines, this only keeps the proto small. */
 const val TILE_MAX_CHARS = 160
@@ -16,13 +23,27 @@ fun PhoneState.latestDuetText(): String? {
     return text.substring(0, end) + "…"
 }
 
-/** What the tile shows. [notice] lines are not messages and are drawn dimmer. */
-data class TileLine(val text: String, val notice: Boolean)
+/** The progress, or countdown still running, that Duet's newest turn ends on; null if it has neither. */
+private fun PhoneState.newestMeter(now: Instant): Part.Drawn? {
+    val last = messages.lastOrNull { !it.fromUser } ?: return null
+    return messages.turnAround(last.id).flatMap { parts(it.text) }.filterIsInstance<Part.Drawn>().lastOrNull {
+        val value = it.value
+        value is Progress || (value is Countdown && value.target.toInstant() > now)
+    }
+}
+
+/**
+ * What the tile shows. [notice] lines are not messages and are drawn dimmer. [until]: when the line
+ * stops being true, so the tile is drawn again.
+ */
+data class TileLine(val text: String, val notice: Boolean, val until: Instant? = null)
 
 /** [state] is null when the phone never wrote one; [readFailed] when the Data Layer could not be read. */
-fun tileLine(state: PhoneState?, readFailed: Boolean): TileLine = when {
+fun tileLine(state: PhoneState?, readFailed: Boolean, now: Instant = Instant.now()): TileLine = when {
     readFailed -> TileLine("Can't reach phone", true)
     state == null -> TileLine("No messages yet", true)
     !state.listenerEnabled || !state.duetPackageSet -> TileLine("Finish setup on phone", true)
-    else -> state.latestDuetText()?.let { TileLine(it, false) } ?: TileLine("No messages yet", true)
+    else -> state.newestMeter(now)?.let { TileLine(blockLabel(it), false, (it.value as? Countdown)?.target?.toInstant()) }
+        ?: state.latestDuetText()?.let { TileLine(it, false) }
+        ?: TileLine("No messages yet", true)
 }
