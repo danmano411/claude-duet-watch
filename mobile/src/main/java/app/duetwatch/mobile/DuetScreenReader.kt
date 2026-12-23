@@ -2,6 +2,10 @@ package app.duetwatch.mobile
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -10,9 +14,10 @@ import kotlinx.coroutines.launch
 
 /**
  * One message as Duet's conversation screen shows it. [cutTop]: the row runs off the top of the
- * screen, so [text] is only the end of the message.
+ * screen, so [text] is only the end of the message. [rows]: the list rows that make up [text];
+ * Duet draws two rich messages in a row as one bubble, so a line can hold more than one.
  */
-data class ScreenLine(val text: String, val fromUser: Boolean, val cutTop: Boolean = false)
+data class ScreenLine(val text: String, val fromUser: Boolean, val cutTop: Boolean = false, val rows: List<String> = listOf(text))
 
 /** The messages Duet's conversation shows, top to bottom. [atEnd]: the list is scrolled to its newest message. */
 data class Screen(val lines: List<ScreenLine>, val atEnd: Boolean)
@@ -29,6 +34,8 @@ class ScreenNode(
     val top: Int = 0,
     val bottom: Int = 0,
     val moreAbove: Boolean = false, // and that it can be scrolled up
+    val button: Boolean = false,
+    val description: String? = null,
 )
 
 /**
@@ -39,6 +46,10 @@ class ScreenNode(
  */
 class DuetScreenReader : AccessibilityService() {
     private var last: Screen? = null
+    private var seen: Screen? = null // what the latest look found, until a later look agrees
+    private var seenAt = 0L
+    private val main = Handler(Looper.getMainLooper())
+    private val look = Runnable { read() }
 
     override fun onServiceConnected() {
         Log.i(TAG, "screen reader connected")
@@ -60,10 +71,22 @@ class DuetScreenReader : AccessibilityService() {
 
     private fun read() {
         val pkg = Settings(this).duetPackage ?: return
+        // While the list scrolls, the nodes of one look are from different moments and make up messages
+        // that are not there. So nothing comes from the cache, and two looks a moment apart have to agree.
+        if (Build.VERSION.SDK_INT >= 33) clearCache()
         val root = rootInActiveWindow ?: return
         if (root.packageName != pkg) return
-        val screen = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)))
+        val screen = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)), resources.displayMetrics.density)
         if (screen.lines.isEmpty() || screen == last) return
+        val now = SystemClock.uptimeMillis()
+        if (screen != seen) {
+            seen = screen
+            seenAt = now
+            main.removeCallbacks(look)
+            main.postDelayed(look, SECOND_LOOK_MILLIS)
+            return
+        }
+        if (now - seenAt < SECOND_LOOK_MILLIS) return // an event in between: the look that waits decides
         last = screen
         Log.i(TAG, "duet screen: ${screen.lines.size} messages, atEnd=${screen.atEnd}")
         val repo = StateRepository.get(this)
@@ -73,6 +96,7 @@ class DuetScreenReader : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        main.removeCallbacks(look)
         Log.i(TAG, "screen reader stopped")
         if (instance === this) {
             instance = null
@@ -95,11 +119,15 @@ class DuetScreenReader : AccessibilityService() {
         val moreAbove = AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP in actionList
         // A list whose rows all fit does not count as scrollable, but it still says it is a list.
         val list = isScrollable || collectionInfo != null
-        return ScreenNode(text?.toString(), r.left, r.right, isEditable, list, kids, moreBelow, r.top, r.bottom, moreAbove)
+        return ScreenNode(
+            text?.toString(), r.left, r.right, isEditable, list, kids, moreBelow, r.top, r.bottom, moreAbove,
+            className == "android.widget.Button", contentDescription?.toString(),
+        )
     }
 
     companion object {
         private const val TAG = "DuetScreen"
+        private const val SECOND_LOOK_MILLIS = 200L
         private const val MAX_NODES = 600 // ponytail: a longer screen is cut off here; raise if messages go missing
         @Volatile private var instance: DuetScreenReader? = null
 

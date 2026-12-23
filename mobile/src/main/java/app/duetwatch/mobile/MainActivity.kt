@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -128,7 +129,11 @@ private fun Checklist() {
                         modifier = Modifier.fillMaxWidth().clickable {
                             val changed = settings.duetPackage != app.pkg
                             settings.duetPackage = app.pkg
-                            if (changed) DuetNotificationListener.packageChanged(context)
+                            if (changed) {
+                                DuetNotificationListener.packageChanged(context)
+                                settings.instructionsSent = 0 // the new app has not had the note
+                                noteSent = 0
+                            }
                             chosen = app.pkg
                             picking = false
                             StateRepository.scope.launchRefresh(repo, accessOn, true) { w, e -> watches = w; watchError = e }
@@ -229,12 +234,12 @@ private fun Item(
 ) {
     Column(Modifier.fillMaxWidth().background(Panel, Shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Text(value, color = if (ok) Color.White else Accent)
         }
         Text(hint, color = Muted, style = MaterialTheme.typography.bodySmall)
         val colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.Black)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick, enabled = enabled, shape = Shape, colors = colors) { Text(button) }
             if (second != null) Button(onSecond, shape = Shape, colors = colors) { Text(second) }
         }

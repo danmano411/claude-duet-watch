@@ -27,6 +27,9 @@ import kotlinx.coroutines.tasks.await
 
 private const val ECHO_WINDOW_MILLIS = 2 * 60 * 1000L
 
+// A watch sign the user typed at the end is taken off the echo too, see [WatchInstructions.unmarked].
+private fun echoes(sent: String, echo: String) = echo == sent || echo == WatchInstructions.unmarked(sent)
+
 /**
  * Incoming Duet messages. The user's own echoed messages are dropped when a SENT message with the
  * same text was sent within 2 minutes of the echo's own timestamp (stable across re-posts of the history).
@@ -36,7 +39,7 @@ private const val ECHO_WINDOW_MILLIS = 2 * 60 * 1000L
 fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
     var out = messages
     for (m in incoming) {
-        if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && it.text == m.text && abs(m.timeMillis - it.timeMillis) <= ECHO_WINDOW_MILLIS }) continue
+        if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && echoes(it.text, m.text) && abs(m.timeMillis - it.timeMillis) <= ECHO_WINDOW_MILLIS }) continue
         if (out.none { it.id == m.id }) {
             val key = m.text.letters()
             val list = out
@@ -44,8 +47,8 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
             val i = list.indices.lastOrNull { j ->
                 val line = list[j].text.letters()
                 list[j].id.startsWith(SCREEN_ID) && list[j].fromUser == m.fromUser && (
-                    sameText(line, key, m.fromUser, growing = j == list.lastIndex && !m.fromUser) ||
-                        sameText(key, line, m.fromUser, growing = false) // the notification is the shorter wording
+                    sameText(line, key, m.fromUser) || sameText(key, line, m.fromUser) || // either can be the shorter wording
+                        (j == list.lastIndex && !m.fromUser && line.isNotEmpty() && key.startsWith(line))
                     )
             }
             // A message behind that line which is older than this one rules the line out: this one is new.
@@ -53,13 +56,17 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
                 out = list.toMutableList().also { it[i] = it[i].copy(id = m.id) }
             }
         }
-        // Duet's notification may hold only the start of a reply (a preview, or a cut at Android's limit),
-        // so it never shortens one of Claude's messages: keep what the screen showed of it.
+        // Duet's notification may hold only the start of a reply (a preview, or a cut at Android's limit)
+        // and never has its bullets or code, so it never takes from one of Claude's messages: what the
+        // screen showed of it is kept. A streaming answer has new words and comes through.
         val old = if (m.cut || !m.fromUser) out.firstOrNull { it.id == m.id } else null
         // "New message" says nothing at all, so it replaces nothing.
+        val had = old?.text?.letters().orEmpty()
+        val got = m.text.letters()
         val fuller = old != null && (m.noPreview ||
-            old.text.letters().let { it.length > m.text.letters().length && it.startsWith(m.text.letters()) })
-        out = out.appended(if (fuller) m.copy(text = old!!.text, cut = old.cut) else m)
+            (got.isNotEmpty() && had.startsWith(got) && (had.length > got.length || old.text.length >= m.text.length)))
+        // With the same words, a notification that is whole also says the message is.
+        out = out.appended(if (fuller) m.copy(text = old!!.text, cut = old.cut && (m.cut || had != got)) else m)
     }
     return copy(messages = out)
 }
@@ -72,69 +79,133 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
 fun PhoneState.withSent(sent: ChatMessage): PhoneState =
     copy(messages = messages
         .filterNot {
-            it.fromUser && it.status == Status.RECEIVED && it.id != sent.id && it.text == sent.text &&
+            it.fromUser && it.status == Status.RECEIVED && it.id != sent.id && echoes(sent.text, it.text) &&
                 abs(it.timeMillis - sent.timeMillis) <= ECHO_WINDOW_MILLIS
         }
         .appended(sent))
 
 private const val SCREEN_ID = "s" // ids of lines read off Duet's screen start with this; notification ids are plain hex
 private const val MIN_PREFIX = 80
+private const val MIN_OVERLAP = 12
 private const val MIN_PREVIEW = 40 // Duet previews a long reply with its first sentences only, which can be short
 
 // Duet's screen shows rendered text and its notification the raw text, so compare letters and digits only.
-private fun String.letters() = filter { it.isLetterOrDigit() }
+// The notification leaves code blocks out, so they do not count, unless there is nothing else.
+private fun String.letters(): String {
+    val prose = lineSequence().filterNot { it.startsWith(ScreenParser.CODE_MARK) }.joinToString("")
+    return prose.filter { it.isLetterOrDigit() }.ifEmpty { filter { it.isLetterOrDigit() } }
+}
 
 /**
  * The same message, worded by two sources: equal, or one a long start of the other (a text cut
- * for length). Claude's [known] counts as such a start from [MIN_PREVIEW] letters. [growing]: [known]
- * is the newest message and may be an answer caught while short.
+ * for length). Claude's [known] counts as such a start from [MIN_PREVIEW] letters.
  * Deliberately strict: a wrong "same" loses a message, a wrong "different" only shows it twice.
  */
-private fun sameText(known: String, shown: String, fromUser: Boolean, growing: Boolean) =
+private fun sameText(known: String, shown: String, fromUser: Boolean) =
     known == shown ||
         (!fromUser && known.length >= MIN_PREVIEW && shown.startsWith(known)) ||
-        (minOf(known.length, shown.length) >= MIN_PREFIX && (known.startsWith(shown) || shown.startsWith(known))) ||
-        (growing && known.isNotEmpty() && shown.startsWith(known))
+        (minOf(known.length, shown.length) >= MIN_PREFIX && (known.startsWith(shown) || shown.startsWith(known)))
+
+/**
+ * Whether [rows], from row [from] on, begin with [message]: its words are a run of whole rows, or,
+ * as a preview, at least [MIN_PREVIEW] letters of their start. [cutBelow]: the last row may not be
+ * the message's last, so all the rows can also be the start of the message.
+ */
+private fun startsAt(message: ChatMessage, rows: List<String>, from: Int, cutBelow: Boolean = false): Boolean {
+    val key = message.text.letters()
+    if (message.fromUser || message.noPreview || key.isEmpty()) return false
+    fun words(to: Int) = rows.subList(from, to).joinToString("\n").letters()
+    val all = words(rows.size)
+    return (from + 1..rows.size).any { words(it) == key } || (key.length >= MIN_PREVIEW && all.startsWith(key)) ||
+        (cutBelow && key.startsWith(all))
+}
+
+/**
+ * Two rich messages in a row are one bubble on Duet's screen. Where [thread] already has them one
+ * by one, the line is cut again: before the row where the message that directly follows the one the
+ * line starts with begins. Without two such neighbours it stays whole.
+ */
+private fun ScreenLine.split(thread: List<ChatMessage>, cutBelow: Boolean): List<ScreenLine> {
+    if (fromUser) return listOf(this)
+    fun piece(from: Int, to: Int) = rows.subList(from, to).let { ScreenLine(it.joinToString("\n"), false, rows = it) }
+    val out = ArrayList<ScreenLine>()
+    var start = 0
+    for (k in 1 until rows.size) {
+        // A row that is only code adds no words to compare, and stays with the message before it.
+        if (rows[k].lines().all { it.startsWith(ScreenParser.CODE_MARK) }) continue
+        val before = piece(start, k).text.letters()
+        val here = thread.zipWithNext().any { (a, b) ->
+            startsAt(a, rows, start) && before.startsWith(a.text.letters()) && startsAt(b, rows, k, cutBelow)
+        }
+        if (here) {
+            out += piece(start, k)
+            start = k
+        }
+    }
+    return if (start == 0) listOf(this) else out + piece(start, rows.size)
+}
 
 /**
  * Merges what Duet's open conversation shows ([lines], top to bottom) into the thread. The lines
  * are lined up with the thread as the longest run of messages both have, in order; where two
  * line-ups are as long, the one that uses the later screen lines is taken. A line already here
- * keeps its place and id. A message without a preview takes the line of Claude's at its place: next
- * to a message both have, or newest and at the bottom of the screen. A new line goes in front of the next line that is already here. New
- * lines below the last known one are added at the end only when the screen is [atEnd]: scrolled
- * up, Duet shows old messages, and those must never look like the newest ones. A last line that is
- * cut off at the top never makes a message: it can only continue the newest one, see [stitched].
+ * keeps its place and id. A message without a preview, or with one too short to tell by, takes the
+ * line of Claude's at its place: next to a message both have, or newest and at the bottom of the
+ * screen with nothing before it. That is a guess, so it never takes a line that another message has
+ * the words of: Duet can open on what it showed before, without the new reply. A new line goes in front of the
+ * next line that is already here. New lines below the last known one are added at the end only when
+ * the screen is [atEnd]: scrolled up, Duet shows old messages, and those must never look like the
+ * newest ones. A last line that is cut off at the top never makes a message: it can only continue
+ * the newest one, see [stitched]. A line holding several messages is cut apart first, see [split].
  * ponytail: the screen has no times, so a new line takes its neighbour's time, or [now] at the end.
  */
 fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: Long = System.currentTimeMillis()): PhoneState {
     val tail = screen.lastOrNull()?.takeIf { it.cutTop }
-    val lines = screen.filterNot { it.cutTop }
+    val whole = screen.filterNot { it.cutTop }
+    val lines = whole.flatMapIndexed { i, line -> line.split(messages, cutBelow = !atEnd && i == whole.lastIndex) }
     val keys = messages.map { it.text.letters() }
     val shown = lines.map { it.text.letters() }
     val n = lines.size
     val m = messages.size
     fun worded(i: Int, j: Int) = !messages[j].noPreview && lines[i].fromUser == messages[j].fromUser &&
-        sameText(keys[j], shown[i], lines[i].fromUser, growing = j == messages.lastIndex && !lines[i].fromUser)
-    // A message without a preview has no words to compare: its neighbours tell where it is.
-    fun placed(i: Int, j: Int) = messages[j].noPreview && !lines[i].fromUser && (
-        (atEnd && i == n - 1 && j == m - 1) || listOf(-1, 1).any { step ->
-            var k = step
-            while (i + k in 0 until n && j + k in 0 until m && messages[j + k].noPreview && !lines[i + k].fromUser) k += step
-            i + k in 0 until n && j + k in 0 until m && worded(i + k, j + k)
-        })
-    fun same(i: Int, j: Int) = worded(i, j) || placed(i, j)
+        sameText(keys[j], shown[i], lines[i].fromUser)
+    // No words to compare, or only a few: an answer caught while short, or a preview of one short sentence.
+    fun fits(i: Int, j: Int) = !messages[j].fromUser && !lines[i].fromUser &&
+        (messages[j].noPreview || (keys[j].isNotEmpty() && shown[i].startsWith(keys[j])))
+    // Then its neighbours tell where it is.
+    fun placed(i: Int, j: Int) = fits(i, j) && listOf(-1, 1).any { step ->
+        var k = step
+        while (i + k in 0 until n && j + k in 0 until m && !worded(i + k, j + k) && fits(i + k, j + k)) k += step
+        i + k in 0 until n && j + k in 0 until m && worded(i + k, j + k) &&
+            !(atEnd && (j + k + 1 until m).any { worded(i + k, it) }) // the same words again further on: no telling which
+    }
+    // Or, with nothing before it to go by, being the newest and at the bottom. Not if the line can as well
+    // be an older message on a screen from before the new one: then it waits for another look.
+    val unsure = atEnd && n == 1 && m > 0 && fits(0, m - 1) && (0 until m).none { worded(0, it) } &&
+        (0 until m - 1).any { !messages[it].noPreview && fits(0, it) }
+    fun last(i: Int, j: Int) = fits(i, j) && atEnd && !unsure && i == n - 1 && j == m - 1 && (i == 0 || j == 0)
+    // One match by words counts for more than any number by place. Among those with the same start the
+    // equal one counts for more, then the one with a neighbour that matches too.
+    val unit = 2 * n + 1
+    fun weigh(i: Int, j: Int) = when {
+        worded(i, j) -> unit * (n + 1) + (if (keys[j] == shown[i]) unit else 0) +
+            if (listOf(-1, 1).any { i + it in 0 until n && j + it in 0 until m && worded(i + it, j + it) }) 2 else 0
+        placed(i, j) -> 2
+        last(i, j) -> 1
+        else -> 0
+    }
+    val weight = Array(n) { i -> IntArray(m) { j -> weigh(i, j) } }
 
-    val best = Array(n + 1) { IntArray(m + 1) } // best[i][j]: longest common run of the first i lines and first j messages
+    val best = Array(n + 1) { IntArray(m + 1) } // best[i][j]: most weight in order among the first i lines and first j messages
     for (i in 1..n) for (j in 1..m) {
-        best[i][j] = if (same(i - 1, j - 1)) best[i - 1][j - 1] + 1 else maxOf(best[i - 1][j], best[i][j - 1])
+        best[i][j] = maxOf(best[i - 1][j - 1] + weight[i - 1][j - 1], best[i - 1][j], best[i][j - 1])
     }
     val match = IntArray(n) { -1 }
     var i = n
     var j = m
     while (i > 0 && j > 0) {
         when {
-            same(i - 1, j - 1) -> { match[i - 1] = j - 1; i--; j-- }
+            weight[i - 1][j - 1] > 0 && best[i][j] == best[i - 1][j - 1] + weight[i - 1][j - 1] -> { match[i - 1] = j - 1; i--; j-- }
             best[i - 1][j] >= best[i][j - 1] -> i--
             else -> j--
         }
@@ -160,18 +231,22 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
         waiting.clear()
         val known = messages[next++]
         // The screen's text wins when it says more: Claude's notification may hold only the start of a
-        // reply. A line that was itself read off the screen also follows it as the answer grows.
+        // reply, and has no bullets or code. A line that was itself read off the screen also follows it
+        // as the answer grows.
         val longer = known.noPreview || ((known.cut || !known.fromUser) && shown[k].length > keys[at].length) ||
-            (known.id.startsWith(SCREEN_ID) && line.text.length > known.text.length)
-        out += if (longer) known.copy(text = line.text, cut = false) else known
+            ((known.id.startsWith(SCREEN_ID) || (!known.fromUser && shown[k] == keys[at])) && line.text.length > known.text.length)
+        // The last line with more below it may itself go on below: a message known to be cut still is.
+        val whole = atEnd || k < lines.lastIndex
+        out += if (longer) known.copy(text = line.text, cut = known.cut && !whole)
+        else if (whole && shown[k] == keys[at]) known.copy(cut = false) else known
     }
     while (next < messages.size) out += messages[next++]
-    if (atEnd) waiting.forEach { out += added(it, now) }
+    if (atEnd && !unsure) waiting.forEach { out += added(it, now) }
     // appended() also cuts long text and keeps the newest MAX_MESSAGES.
     var result = out.fold(emptyList<ChatMessage>()) { all, msg -> all.appended(msg) }
     val newest = result.lastOrNull()
-    if (tail != null && atEnd && newest != null && newest.id.startsWith(SCREEN_ID) && newest.fromUser == tail.fromUser) {
-        stitched(newest.text, tail.text)?.let { result = result.appended(newest.copy(text = it)) }
+    if (tail != null && atEnd && newest != null && (newest.id.startsWith(SCREEN_ID) || newest.cut) && newest.fromUser == tail.fromUser) {
+        stitched(newest.text, tail.text)?.let { result = result.appended(newest.copy(text = it, cut = false)) }
     }
     return copy(messages = result)
 }
@@ -180,14 +255,15 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
  * An answer that has grown taller than the screen: [known] is what was read while its top was
  * still showing, [shown] its paragraphs that are on screen now. Returns [known] carried on with
  * [shown] where the end of one is the start of the other (the last shared paragraph may have
- * grown), or null when they do not overlap.
+ * grown), or null when they do not overlap, or only by the first letters of one line.
  */
 internal fun stitched(known: String, shown: String): String? {
     val a = known.split("\n")
     val b = shown.split("\n")
     for (k in a.indices) {
         val n = a.size - k
-        if (n <= b.size && (0 until n).all { i -> if (i == n - 1) b[i].startsWith(a[k + i]) else b[i] == a[k + i] }) {
+        val telling = n > 1 || a[k].length >= MIN_OVERLAP || (a[k] == b[0] && a[k].isNotEmpty())
+        if (n <= b.size && telling && (0 until n).all { i -> if (i == n - 1) b[i].startsWith(a[k + i]) else b[i] == a[k + i] }) {
             return (a.take(k) + b).joinToString("\n")
         }
     }

@@ -6,41 +6,129 @@ package app.duetwatch.mobile
  *
  * The conversation is the list on a screen that has a message box. Each message is a
  * row with its text nested inside a bubble; date lines are bare text directly in the list. The
- * user's bubbles hug the right edge and Claude's the left.
+ * user's bubbles hug the right edge and Claude's the left. A reply with a heading, list, code or
+ * table is several rows drawn as one bubble.
  */
 object ScreenParser {
-    fun parse(root: ScreenNode): Screen {
+    /** Starts every line of a code block, its "Code:" header too. Not seen on screen. */
+    internal const val CODE_MARK = '\u2063'
+    private const val CARD = "Made by Claude"
+    private const val COPY_CODE = "Copy code"
+    private const val COPY_TABLE = "Copy table"
+    private const val INVISIBLE = "\u2060\u2068\u2069" // word joiner, and the isolates around names
+    // A short name, then the message between isolate marks: the marks do not depend on the language.
+    private val QUOTED = Regex("[^\u2068]{1,20}: \u2068(.+)\u2069", RegexOption.DOT_MATCHES_ALL)
+    private val MARKER = Regex("\u2022|\\d{1,3}\\.?")
+    // Claude's plain bubble starts 16 dp from the edge; the rows of a rich reply start at 20 dp or more.
+    private const val BUBBLE_EDGE_DP = 18
+
+    /** [density]: pixels per dp, as the positions are in pixels. */
+    fun parse(root: ScreenNode, density: Float): Screen {
         val none = Screen(emptyList(), atEnd = true)
         val all = root.flatten()
         // Only a conversation has a message box; lists of sessions and settings do not.
         if (all.none { it.editable }) return none
         val list = all.filter { it.scrollable }.maxByOrNull { it.texts().size } ?: return none
         // A list that does not say it can scroll down counts as showing the newest message.
-        return Screen(lines(list), atEnd = !list.moreBelow)
+        return Screen(lines(list, (BUBBLE_EDGE_DP * density).toInt()), atEnd = !list.moreBelow)
     }
 
-    private fun lines(list: ScreenNode): List<ScreenLine> {
-        // Top to bottom, whichever way round the list hands over its rows. Bare text directly in
-        // the list is a date line, and a row without text is a spacer.
-        val rows = list.children.sortedBy { it.top }.filter { it.text == null && it.texts().isNotEmpty() }
-        return rows.mapIndexedNotNull { i, row ->
-            // With more to see above, the row at the top edge is cut off and its first paragraphs
-            // are not in the tree. Mid-list it waits until it is seen whole. As the newest row it
-            // is an answer taller than the screen: passed on marked, to continue a line already read.
-            val cut = list.moreAbove && row.top <= list.top
-            if (cut && i < rows.lastIndex) return@mapIndexedNotNull null
-            val texts = row.texts()
-            val leftGap = texts.minOf { it.left } - list.left
-            val rightGap = list.right - texts.maxOf { it.right }
-            // A lone character next to other text is a marker on the bubble, not part of the message.
-            val words = texts.filter { it.text!!.trim().length > 1 }.ifEmpty { texts }
-            val text = words.joinToString("\n") { it.text!!.trim() }
-            val fromUser = leftGap > rightGap
-            ScreenLine(if (fromUser) WatchInstructions.unmarked(text) else text, fromUser, cutTop = cut)
+    private fun lines(list: ScreenNode, edge: Int): List<ScreenLine> {
+        // Top to bottom, whichever way round the list hands over its rows. A row without text is a
+        // spacer or a divider; at the top edge it can also be all that is left of a rich reply's row,
+        // and what follows is then not the start. One block is one message: a row, or all the rows of
+        // one rich reply.
+        val blocks = ArrayList<MutableList<ScreenNode>>()
+        var open: MutableList<ScreenNode>? = null // the rich reply the next row may belong to
+        for (row in list.children.sortedBy { it.top }) {
+            when {
+                row.text != null -> open = null // bare text directly in the list is a date line
+                row.texts().isEmpty() && !(list.moreAbove && row.top <= list.top && isRich(row, list, edge)) -> Unit
+                isRich(row, list, edge) -> open?.add(row) ?: mutableListOf(row).also { blocks += it; open = it }
+                else -> { blocks += mutableListOf(row); open = null }
+            }
         }
+        return blocks.mapIndexedNotNull { i, rows ->
+            // With more to see above, the row at the top edge is cut off and its first paragraphs
+            // are not in the tree. Mid-list it waits until it is seen whole. As the newest one it
+            // is an answer taller than the screen: passed on marked, to continue a line already read.
+            val cut = list.moreAbove && rows.first().top <= list.top
+            if (cut && i < blocks.lastIndex) return@mapIndexedNotNull null
+            if (isRich(rows.first(), list, edge)) {
+                val texts = rows.map { richText(it, list) }.filter { it.isNotEmpty() }.ifEmpty { return@mapIndexedNotNull null }
+                ScreenLine(texts.joinToString("\n"), fromUser = false, cutTop = cut, rows = texts)
+            } else {
+                val row = rows.single()
+                val texts = row.texts()
+                val leftGap = texts.minOf { it.left } - list.left
+                val rightGap = list.right - texts.maxOf { it.right }
+                val fromUser = row.isUsers() || leftGap > rightGap
+                // A lone character next to other text is a marker on the bubble, not part of the message.
+                val words = texts.filter { it.text!!.trim().length > 1 }.ifEmpty { texts }
+                val text = row.quoted().takeIf { fromUser } ?: words.joinToString("\n") { said(it, row) }
+                ScreenLine(if (fromUser) WatchInstructions.unmarked(text) else text, fromUser, cutTop = cut)
+            }
+        }
+    }
+
+    /**
+     * A row of a reply with a heading, list, code or table: Claude's, its text at the text edge
+     * and nothing at a bubble's own left edge, as a plain bubble has.
+     * ponytail: read off one version of Duet. Should its edges move, each row of such a reply is a
+     * message of its own again.
+     */
+    private fun isRich(row: ScreenNode, list: ScreenNode, edge: Int): Boolean {
+        val nodes = row.flatten()
+        return !row.isUsers() && nodes.none { it.description == CARD } &&
+            (row.texts().minOfOrNull { it.left } ?: list.left) - list.left < (list.right - list.left) / 5 &&
+            nodes.none { it.left - list.left in 1..edge }
+    }
+
+    private fun ScreenNode.isUsers() = flatten().any { it.description?.startsWith("You: ") == true }
+
+    /**
+     * The user's row describes itself as "You: " and the whole message between isolate marks. That
+     * leaves out what else is in the row, such as the read receipt "Seen".
+     */
+    private fun ScreenNode.quoted(): String? = flatten()
+        .firstNotNullOfOrNull { n -> n.description?.let(QUOTED::matchEntire) }
+        ?.let { m -> m.groupValues[1].filterNot { it in INVISIBLE }.trim() }
+
+    /** A rich row's text. Nodes on one line are a list marker and its item, or the cells of a table row. */
+    private fun richText(row: ScreenNode, list: ScreenNode): String =
+        row.texts().sortedWith(compareBy({ it.top }, { it.left })).groupBy { it.top }.values.joinToString("\n") { line ->
+            val words = line.map { said(it, row) }
+            val marker = words.first()
+            // A marker touches its item; table cells stand well apart.
+            val item = line.size > 1 && MARKER.matches(marker) && line[1].left - line[0].right <= (list.right - list.left) / 100
+            when {
+                !item -> words.joinToString(", ")
+                marker == "\u2022" -> "$marker ${words.drop(1).joinToString(" ")}"
+                else -> "${marker.removeSuffix(".")}. ${words.drop(1).joinToString(" ")}"
+            }
+        }
+
+    /** One text node as the message words it. Code is marked: Duet's notification leaves it out. */
+    private fun said(node: ScreenNode, row: ScreenNode): String {
+        val text = node.text!!.filterNot { it in INVISIBLE }.trim()
+        if (row.buttons(COPY_CODE).isEmpty()) return text
+        return "${CODE_MARK}Code:\n" + text.lines().joinToString("\n") { CODE_MARK + it }
     }
 
     private fun ScreenNode.flatten(): List<ScreenNode> = listOf(this) + children.flatMap { it.flatten() }
 
-    private fun ScreenNode.texts(): List<ScreenNode> = flatten().filter { !it.editable && !it.text.isNullOrBlank() }
+    private fun ScreenNode.buttons(label: String) =
+        flatten().filter { b -> b.button && b.flatten().any { (it.description ?: it.text) == label } }
+
+    /** The nodes with message text: not a button's label, nor the header of a code block or table. */
+    private fun ScreenNode.texts(): List<ScreenNode> {
+        val copy = buttons(COPY_CODE) + buttons(COPY_TABLE)
+        fun walk(n: ScreenNode): List<ScreenNode> {
+            if (n.button) return emptyList()
+            val own = n.takeIf { !it.editable && !it.text.isNullOrBlank() }
+            return listOfNotNull(own) + n.children.flatMap(::walk)
+        }
+        // The header is the text beside the copy button: left of it, level with its middle.
+        return walk(this).filterNot { t -> copy.any { t.left < it.left && (it.top + it.bottom) / 2 in t.top..t.bottom } }
+    }
 }

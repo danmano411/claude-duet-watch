@@ -17,7 +17,7 @@ import app.duetwatch.wear.ui.VoiceScreen
  *     adb shell am start -n app.duetwatch/app.duetwatch.wear.DemoActivity --es demo answer
  *
  * demo = prompt | listening | sending | waiting | late | answer | long | phone | setup | failed |
- *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | empty
+ *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | links | empty
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -31,6 +31,7 @@ class DemoActivity : ComponentActivity() {
                         "conversation" -> ConversationScreen(sampleMessages(), {}, {}, {}, {}, onLockPhone = {})
                         "tall" -> ConversationScreen(sampleMessages().dropLast(2) + tallNewest(), {}, {}, {}, {}, onLockPhone = null)
                         "cut" -> ConversationScreen(sampleMessages().dropLast(2) + cutNewest(), {}, {}, {}, {}, onLockPhone = null)
+                        "links" -> ConversationScreen(linkMessages(), {}, {}, {}, {}, onLockPhone = null)
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
@@ -96,6 +97,14 @@ private fun cutNewest() = listOf(
     ChatMessage("7b", NO_PREVIEW, false, System.currentTimeMillis() - 90_000L, Status.RECEIVED, cut = true),
     ChatMessage("8", "What did the review say?", true, System.currentTimeMillis() - 60_000L, Status.SENT),
     ChatMessage("9", "Three things to fix before Friday. First, the onboarding flow still", false, System.currentTimeMillis(), Status.RECEIVED, cut = true),
+)
+
+private fun linkMessages() = listOf(
+    ChatMessage("1", "Where is the agenda?", true, System.currentTimeMillis() - 60_000L, Status.SENT),
+    ChatMessage(
+        "2", "The agenda is at https://docs.example.com/agenda and the room map at https://docs.example.com.other-site.net/map.",
+        false, System.currentTimeMillis(), Status.RECEIVED,
+    ),
 )
 
 private fun sampleMessages(): List<ChatMessage> {

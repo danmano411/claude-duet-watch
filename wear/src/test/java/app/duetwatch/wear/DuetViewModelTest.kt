@@ -377,6 +377,16 @@ class DuetViewModelTest {
         assertEquals(listOf("hi there"), spoken)
     }
 
+    @Test fun anIdThatChangesBeforeTheReadingLeavesOnlyTheFullerTextToRead() = runTest {
+        val vm = vm()
+        say(vm, "hello")
+        incoming("s1", "Hel")
+        advanceTimeBy(SPEAK_SETTLE_MS / 2)
+        phone.update { s -> s.copy(messages = s.messages.map { if (it.id == "s1") it.copy(id = "n1", text = "Hello there.") else it }) }
+        advanceTimeBy(SPEAK_SETTLE_MS + 1)
+        assertEquals(listOf("Hello there."), spoken)
+    }
+
     @Test fun aReplyWithNoPreviewIsNotReadOutUntilItsTextIsThere() = runTest {
         val vm = vm()
         say(vm, "hello")

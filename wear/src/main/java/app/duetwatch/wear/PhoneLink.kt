@@ -81,6 +81,9 @@ class PhoneLink(context: Context) {
     /** Has the phone hand a NEEDS_PHONE message to Duet. Only the id travels, never the text. */
     suspend fun finishOnPhone(messageId: String): Boolean = openOnPhone("${Protocol.URI_SHARE}?id=${Uri.encode(messageId)}")
 
+    /** Opens a link from a message in the phone's browser. Nothing but https leaves the watch. */
+    suspend fun openLink(url: String): Boolean = url.startsWith("https://") && openOnPhone(url)
+
     // Phone activities are started from here, never from the phone's background service.
     private suspend fun openOnPhone(uri: String): Boolean {
         val node = phoneNodeId() ?: return false.also { Log.i(TAG, "no phone to open on") }
