@@ -153,7 +153,11 @@ private fun DayPage(day: Day, arrived: String, now: Instant, onEvent: (Event) ->
     val hour = with(density) { ((line + BOX_GAP) * (60 / SHORTEST_MINUTES.toInt())).roundToPx().toDp() }
     val top = line / 2 + FADE_TOP // of midnight's line, so its label is whole
     // Opens at the present, or at the last event once they are all behind.
-    val firstHour = (if (isNow) minOf(nowMinutes, day.events.maxOf { minutes(it.start.toLocalDateTime()) }) else minutes(first.start.toLocalDateTime())) / 60
+    val firstHour = when {
+        !isNow -> minutes(first.start.toLocalDateTime())
+        day.events.all { minutes(it.end.toLocalDateTime()) <= nowMinutes } -> minutes(day.events.last().start.toLocalDateTime())
+        else -> nowMinutes
+    } / 60
     val scroll = rememberScrollState(with(density) { hour.roundToPx() } * firstHour)
 
     val measurer = rememberTextMeasurer()

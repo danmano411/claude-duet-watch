@@ -47,18 +47,18 @@ private val CLOCK_12 = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 private val CLOCK_24 = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEE ", Locale.US)
 private val DATE = DateTimeFormatter.ofPattern("MMM d ", Locale.US)
-private val DATE_AND_YEAR = DateTimeFormatter.ofPattern("MMM d, yyyy ", Locale.US)
+private val DATE_AND_YEAR = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
 /** Days from today to the target's date, both told in the offset it was written in. */
 fun Countdown.daysFrom(now: Instant): Long = ChronoUnit.DAYS.between(now.atOffset(target.offset).toLocalDate(), target.toLocalDate())
 
-/** The time as it was written: with the weekday once it is not today, the date a week or more away, the year half a year away. */
+/** The time as it was written: with the weekday once it is not today, the date a week or more away. Half a year away it is the date with its year alone. */
 fun Countdown.whenText(now: Instant, is24Hour: Boolean): String {
     val day = when (daysFrom(now)) {
         0L -> ""
         in 1L..6L -> target.format(WEEKDAY)
         in -180L..180L -> target.format(DATE)
-        else -> target.format(DATE_AND_YEAR)
+        else -> return target.format(DATE_AND_YEAR)
     }
     return day + target.format(if (is24Hour) CLOCK_24 else CLOCK_12)
 }
