@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -239,7 +240,7 @@ internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String, nth
     }
 }
 
-/** One small button per label, under a bubble. A host is cut at its start ([overflow]): its end says whose it is. [onClick] gets the label's place in the list. */
+/** One small button per label, under a bubble; short ones share a line. A host is cut at its start ([overflow]): its end says whose it is. [onClick] gets the label's place in the list. */
 @Composable
 fun ChipRow(
     labels: List<String>,
@@ -249,7 +250,7 @@ fun ChipRow(
     lines: Int = 1,
     onClick: (Int) -> Unit,
 ) {
-    Column(Modifier.padding(top = META_GAP)) {
+    FlowRow(Modifier.padding(top = META_GAP), horizontalArrangement = Arrangement.spacedBy(META_GAP)) {
         labels.forEachIndexed { i, label ->
             CompactButton(
                 onClick = { onClick(i) },

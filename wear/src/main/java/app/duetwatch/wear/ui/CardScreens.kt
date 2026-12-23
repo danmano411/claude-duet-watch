@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.VerticalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
@@ -38,6 +40,7 @@ import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.VerticalPagerScaffold
+import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.duetwatch.shared.Card
@@ -57,18 +60,10 @@ fun CardScreen(cards: List<Card>, openAt: Int, arrived: String) {
     val spec = rememberTransformationSpec()
     ScreenScaffold(listState, contentPadding = screenPadding()) { padding ->
         TransformingLazyColumn(state = listState, contentPadding = padding) {
-            // Shrinks and fades a row as it nears the round edge, so none is sliced by it.
-            fun row(content: @Composable () -> Unit) = item {
-                Box(
-                    Modifier.fillMaxWidth().transformedHeight(this, spec)
-                        .graphicsLayer { with(spec) { applyContentTransformation(scrollProgress) } },
-                    contentAlignment = Alignment.Center,
-                ) { content() }
-            }
             for (card in cards) {
-                row { ListHeader { Text(card.title, textAlign = TextAlign.Center) } }
+                row(spec) { ListHeader { Text(card.title, textAlign = TextAlign.Center) } }
                 for ((label, value) in card.rows) {
-                    row {
+                    row(spec) {
                         Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Muted(label)
                             Text(value, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
@@ -76,7 +71,7 @@ fun CardScreen(cards: List<Card>, openAt: Int, arrived: String) {
                     }
                 }
             }
-            row { Muted(arrived, Modifier.padding(top = 8.dp, bottom = 24.dp)) }
+            row(spec) { Muted(arrived, Modifier.padding(top = 8.dp, bottom = 24.dp)) }
         }
     }
 }
@@ -106,32 +101,15 @@ fun ProgressScreen(values: List<Progress>, openAt: Int, arrived: String) = Pages
 /** 12.0 is "12", 2.5 is "2.5". */
 private fun plain(n: Double) = BigDecimal.valueOf(n).stripTrailingZeros().toPlainString()
 
-/** Watches from API 36 keep an app on screen when they doze, so it has to ask whether they do. */
-@Composable
-internal fun rememberAwake(): Boolean {
-    val ambient = if (Build.VERSION.SDK_INT >= 36) rememberAmbientModeManager() else null
-    return ambient == null || ambient.currentAmbientMode is AmbientMode.Interactive
-}
-
 /** The time left, large. It runs only while the screen is seen and the watch is awake. */
 @Composable
 fun CountdownScreen(values: List<Countdown>, openAt: Int, arrived: String) {
-    val awake = rememberAwake()
+    val awake = isAwake()
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     Pages(values.size, openAt) { page ->
         val c = values[page]
         val target = c.target.toInstant()
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
-        val now by produceState(Instant.now(), target, awake, lifecycle) {
-            if (awake) {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    while (true) {
-                        value = Instant.now()
-                        delay(Math.floorMod(target.toEpochMilli() - value.toEpochMilli() - 1, 1000L) + 1) // the next second
-                    }
-                }
-            }
-        }
+        val now by secondsNow(target, awake) { target }
         Centred {
             Label(c.label)
             val time = c.whenText(now, is24Hour)
@@ -146,6 +124,39 @@ fun CountdownScreen(values: List<Countdown>, openAt: Int, arrived: String) {
             Muted(arrived)
         }
     }
+}
+
+// Watches from API 36 keep an app on screen when they doze, so it has to ask whether they do.
+@Composable
+internal fun isAwake(): Boolean {
+    val ambient = if (Build.VERSION.SDK_INT >= 36) rememberAmbientModeManager() else null
+    return ambient == null || ambient.currentAmbientMode is AmbientMode.Interactive
+}
+
+/** The present, at each whole second left to [target], while the screen is seen and [awake]. No target, no ticking. */
+@Composable
+internal fun secondsNow(key: Any, awake: Boolean, target: (Instant) -> Instant?): State<Instant> {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    return produceState(Instant.now(), key, awake, lifecycle) {
+        if (awake) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    value = Instant.now()
+                    val until = target(value) ?: break
+                    delay(Math.floorMod(until.toEpochMilli() - value.toEpochMilli() - 1, 1000L) + 1)
+                }
+            }
+        }
+    }
+}
+
+/** A list row that shrinks and fades as it nears the round edge, so none is sliced by it. */
+internal fun TransformingLazyColumnScope.row(spec: TransformationSpec, content: @Composable () -> Unit) = item {
+    Box(
+        Modifier.fillMaxWidth().transformedHeight(this, spec)
+            .graphicsLayer { with(spec) { applyContentTransformation(scrollProgress) } },
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 /** One page per block of a turn, turned by swiping up or with the bezel; a single one is just shown. */
@@ -189,7 +200,7 @@ private fun Label(text: String) = Text(
 )
 
 @Composable
-private fun Muted(text: String, modifier: Modifier = Modifier) = Text(
+internal fun Muted(text: String, modifier: Modifier = Modifier) = Text(
     text, modifier, color = DuetColors.TextSecondary, textAlign = TextAlign.Center,
     style = MaterialTheme.typography.labelSmall,
 )

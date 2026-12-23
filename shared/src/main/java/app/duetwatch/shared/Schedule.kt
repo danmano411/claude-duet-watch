@@ -14,7 +14,7 @@ data class Event(val start: OffsetDateTime, val end: OffsetDateTime, val title: 
 data class Day(val date: LocalDate, val events: List<Event>)
 
 private val ITEM = Regex("""(\d\d?:\d\d) ?[-–] ?(\d\d?:\d\d) (.+)""")
-private val TIME = DateTimeFormatter.ofPattern("H:mm")
+internal val WALL_TIME = DateTimeFormatter.ofPattern("H:mm")
 private const val PLACE = " @ "
 
 /** `[[schedule 2026-12-28 -05:00: 09:30-10:45 CS 2110 @ Room 4 | 14:00-15:00 Review]]`, one day. */
@@ -27,8 +27,8 @@ fun parseSchedule(b: Block): Day? = runCatching {
 
 private fun event(item: String, date: LocalDate, offset: ZoneOffset): Event {
     val (from, to, what) = requireNotNull(ITEM.matchEntire(item)).destructured
-    val start = date.atTime(LocalTime.parse(from, TIME))
-    val end = date.atTime(LocalTime.parse(to, TIME))
+    val start = date.atTime(LocalTime.parse(from, WALL_TIME))
+    val end = date.atTime(LocalTime.parse(to, WALL_TIME))
     return Event(
         start.atOffset(offset),
         (if (end < start) end.plusDays(1) else end).atOffset(offset),

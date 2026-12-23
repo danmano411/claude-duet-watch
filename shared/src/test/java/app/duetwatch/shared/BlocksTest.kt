@@ -70,6 +70,9 @@ class BlocksTest {
         assertEquals("2 reply choices", label("[[chips: Send it | Yes | Neither]]")) // two dropped, one "Open on phone"
         assertEquals("Mon, 1 event", label("[[schedule 2026-12-28 -05:00: 09:00-10:00 a]]"))
         assertEquals("Mon, 2 events", label("[[schedule 2026-12-28 -05:00: 09:00-10:00 a | 11:00-12:00 b]]"))
+        assertEquals("City table, 2 rows", label("[[table City; High: Atlanta; 12 | Boston; 2]]"))
+        assertEquals("Table, 1 row", label("[[table ; High: Atlanta; 12]]"))
+        assertEquals("Graph, 3 boxes", label("[[graph: a > b | a > c]]"))
     }
 
     @Test fun theBubbleShowsTheProseWithoutItsBlocks() {

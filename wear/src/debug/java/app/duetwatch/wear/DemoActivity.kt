@@ -31,6 +31,9 @@ import java.time.temporal.ChronoUnit
  *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | links | chips | oldchips | empty
  *        schedule | event (its detail) | schedulechat | scheduleanswer (the chips that open it)
  *        card | progress | countdown | ended (the screens behind a chip)
+ *        route | places
+ *        table | table2 (two columns) | longtable (five, long cells) | tablechat
+ *        graph | biggraph (over several lines, with a way back) | chain
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -51,10 +54,19 @@ class DemoActivity : ComponentActivity() {
                         "progress" -> BlockScreen("progress", drawing("[[progress Reading goal: 12 / 30]]", "[[progress Steps: 8200 / 10000]]"))
                         "countdown" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(95)}]]"))
                         "ended" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(-5)}]]"))
+                        "route" -> BlockScreen("route", sampleTrip())
+                        "places" -> BlockScreen("places", samplePlaces())
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
                         "schedule" -> BlockScreen("schedule", scheduleMessages().drawing("2", "schedule")!!)
                         "event" -> EventScreen((scheduleMessages()[2].drawings.single().value as Day).events.single())
                         "schedulechat" -> ConversationScreen(scheduleMessages(), {}, {}, {}, {}, onLockPhone = null)
+                        "table" -> BlockScreen("table", tableMessages().drawing("2", "table")!!)
+                        "table2" -> BlockScreen("table", tableMessages().drawing("4", "table")!!)
+                        "longtable" -> BlockScreen("table", tableMessages().drawing("5", "table")!!)
+                        "tablechat" -> ConversationScreen(tableMessages(), {}, {}, {}, {}, onLockPhone = null)
+                        "graph" -> BlockScreen("graph", graphMessages("[[graph: Start > Check logs | Check logs > Restart = fails | Check logs > Done = works]]"))
+                        "biggraph" -> BlockScreen("graph", graphMessages(*BIG_GRAPH))
+                        "chain" -> BlockScreen("graph", graphMessages("[[graph: Idea > Plan | Plan > Build | Build > Test = nightly | Test > Build = red | Test > Ship = green | Ship > Rest]]"))
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
                 }
@@ -69,6 +81,16 @@ private fun drawing(vararg blocks: String) =
 
 private fun sampleCard() = drawing(
     "[[card Flight DL123: Gate = B12 | Seat = 14C | Terminal = International Terminal F, north security checkpoint]]",
+)
+
+private fun sampleTrip() = drawing(
+    "[[route DL123: ATL ${fromNow(95)} > JFK ${fromNow(230)}]]",
+    "[[route Eurostar: London St Pancras 2027-01-03T21:01Z > Amsterdam Centraal 2027-01-04T01:12+01:00]]",
+)
+
+private fun samplePlaces() = drawing(
+    "[[places Day 1: High Museum @ 33.7901,-84.3856 10:00 | Ponce City Market @ 33.7726,-84.3655 | Martin Luther King Jr. National Historical Park @ 33.7550,-84.3723 15:30]]",
+    "[[places Day 2: Botanical Garden @ 33.7899,-84.3725 9:00]]",
 )
 
 private fun fromNow(minutes: Long) = OffsetDateTime.now().plusMinutes(minutes).truncatedTo(ChronoUnit.SECONDS).toString()
@@ -159,6 +181,23 @@ private fun scheduleMessages(): List<ChatMessage> {
         "[[schedule ${today.plusDays(1)} ${now.offset}: 08:00-08:50 Gym | 22:30-01:00 Flight to Atlanta @ Gate B12]]",
     ).mapIndexed { i, text -> ChatMessage("${i + 1}", text, fromUser = i == 0, System.currentTimeMillis(), Status.RECEIVED) }
 }
+
+private fun tableMessages() = listOf(
+    "Compare the weather, what my sport costs and the two phones",
+    "[[table City; High; Low: Atlanta; 12; 3 | Boston; 2; -4 | Miami; 25; 19]]",
+    "[[table City; High; Low: Chicago; -1; -9 | Denver; 8 | San Francisco; 15, warm for the season; 9, with rain in the night]]",
+    "[[table Sport; Cost: Climbing gym; $85 | Tennis; $40 | Swimming; $30 | Running; free | Yoga, twice a week; $120 | Football; $15]]",
+    "[[table ; Pixel Watch 5; Battery; Price; Display: Galaxy Watch7 44 mm; yes, with its own app; 30 hours; $299; 1.5 inch, 480 by 480 | Other; no; 24; $349; 1.4]]",
+).mapIndexed { i, text -> ChatMessage("${i + 1}", text, fromUser = i == 0, System.currentTimeMillis(), Status.RECEIVED) }
+
+private val BIG_GRAPH = arrayOf(
+    "[[graph: Watch does not connect > Bluetooth on? | Bluetooth on? > Turn it on = no | Bluetooth on? > Phone app open? = yes]]",
+    "[[graph: Turn it on > Bluetooth on? | Phone app open? > Open it = no | Phone app open? > Restart both = yes | Open it > Works? | Restart both > Works?]]",
+    "[[graph: Works? > Done = yes | Works? > Pair again = no | Pair again > Works? = once more | Watch does not connect > Pair again = new phone]]",
+)
+
+private fun graphMessages(vararg blocks: String) =
+    blocks.mapIndexed { i, text -> ChatMessage("$i", text, false, System.currentTimeMillis(), Status.RECEIVED) }.drawing("0", "graph")!!
 
 private fun laterMessage() = ChatMessage("3", "Never mind", true, System.currentTimeMillis(), Status.SENT)
 

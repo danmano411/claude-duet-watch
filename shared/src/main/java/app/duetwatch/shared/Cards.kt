@@ -1,6 +1,7 @@
 package app.duetwatch.shared
 
 import java.time.Instant
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -49,6 +50,8 @@ private val WEEKDAY = DateTimeFormatter.ofPattern("EEE ", Locale.US)
 private val DATE = DateTimeFormatter.ofPattern("MMM d ", Locale.US)
 private val DATE_AND_YEAR = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
+fun LocalTime.clock(is24Hour: Boolean): String = format(if (is24Hour) CLOCK_24 else CLOCK_12)
+
 /** Days from today to the target's date, both told in the offset it was written in. */
 fun Countdown.daysFrom(now: Instant): Long = ChronoUnit.DAYS.between(now.atOffset(target.offset).toLocalDate(), target.toLocalDate())
 
@@ -60,7 +63,7 @@ fun Countdown.whenText(now: Instant, is24Hour: Boolean): String {
         in -180L..180L -> target.format(DATE)
         else -> return target.format(DATE_AND_YEAR)
     }
-    return day + target.format(if (is24Hour) CLOCK_24 else CLOCK_12)
+    return day + target.toLocalTime().clock(is24Hour)
 }
 
 /** Time left until [target]: "2 d 3 h", "1 h 05 min", "4:59", "Ended". Part of a second counts as one. */

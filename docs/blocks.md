@@ -47,3 +47,37 @@ A moment to count down to, as a date, a time and the offset from UTC. The offset
     [[countdown Boarding: 2026-12-28T09:30-05:00]]
 
 The soonest countdown still ahead is also shown by the countdown complication.
+
+## route
+
+The legs of a flight or train journey. The head is the carrier and can be left out; an item is the place and time of departure, `>`, then the place and time of arrival. Each time is a date, a time and the offset from UTC at that place, and is shown as the wall time there.
+
+    [[route DL123: ATL 2026-12-28T09:30-05:00 > JFK 2026-12-28T11:45-05:00]]
+
+A time on a later date than the departure's has "+1" beside it. While a departure is ahead the screen says how long until it. The legs of one answer are drawn together, by departure. A leg that arrives before it leaves makes the line stay text.
+
+## places
+
+Places to visit. The head names the day; an item is the name, `@`, the latitude and longitude, and a time if there is one.
+
+    [[places Day 1: High Museum @ 33.7901,-84.3856 10:00 | Ponce City Market @ 33.7726,-84.3655]]
+
+A tap on a place opens it in the map on the phone. The lines of one answer with the same head are one day. Coordinates that are not on the globe make the line stay text.
+
+## table
+
+Two to five columns and up to 20 rows. The head is the column headers, an item is a row; `;` separates the cells.
+
+    [[table City; High; Low: Atlanta; 12; 3 | Boston; 2; -4]]
+
+A chip opens the table a row per screen, or as a list when it has two columns. Table lines of one answer with the same header are one table. A missing cell is drawn as a dash, and only the first header may be empty.
+
+A table Duet draws itself, read off its screen, is kept in this form too, unless its cells would break it (`;`, `|`, `]]`).
+
+## graph
+
+Up to 20 boxes and the arrows between them. No head. An item is one arrow, `from > to`, and after ` = ` its label; the boxes are the names.
+
+    [[graph: Start > Check logs | Check logs > Restart = fails | Check logs > Done = works]]
+
+A chip opens the graph, drawn from the top down: a drag moves it, the bezel zooms, a double tap shows all of it. The graph lines of one answer are one graph; the same name is the same box.

@@ -98,7 +98,7 @@ private val BOX_PADDING_V = 3.dp
 private val HOUR_LINE = 1.dp
 private val NOW_LINE = 1.5.dp
 private val NOW_DOT = 3.dp // radius
-private const val SWIPE_BACK_FRACTION = 0.15f
+internal const val SWIPE_BACK_FRACTION = 0.15f
 private const val MINUTE_MS = 60_000L
 
 /**
@@ -306,7 +306,7 @@ private fun Modifier.fadingEnds() = graphicsLayer(compositingStrategy = Composit
 @Composable
 private fun rememberNow(): State<Instant> {
     val owner = LocalLifecycleOwner.current
-    val awake = rememberAwake()
+    val awake = isAwake()
     return produceState(Instant.now(), owner, awake) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
