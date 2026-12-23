@@ -82,7 +82,11 @@ private const val MIN_PREFIX = 80
 private const val MIN_PREVIEW = 40 // Duet previews a long reply with its first sentences only, which can be short
 
 // Duet's screen shows rendered text and its notification the raw text, so compare letters and digits only.
-private fun String.letters() = filter { it.isLetterOrDigit() }
+// The notification leaves code blocks out, so they do not count, unless there is nothing else.
+private fun String.letters(): String {
+    val prose = lineSequence().filterNot { it.startsWith(ScreenParser.CODE_MARK) }.joinToString("")
+    return prose.filter { it.isLetterOrDigit() }.ifEmpty { filter { it.isLetterOrDigit() } }
+}
 
 /**
  * The same message, worded by two sources: equal, or one a long start of the other (a text cut

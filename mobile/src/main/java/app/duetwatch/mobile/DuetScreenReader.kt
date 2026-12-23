@@ -29,6 +29,8 @@ class ScreenNode(
     val top: Int = 0,
     val bottom: Int = 0,
     val moreAbove: Boolean = false, // and that it can be scrolled up
+    val button: Boolean = false,
+    val description: String? = null,
 )
 
 /**
@@ -95,7 +97,10 @@ class DuetScreenReader : AccessibilityService() {
         val moreAbove = AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP in actionList
         // A list whose rows all fit does not count as scrollable, but it still says it is a list.
         val list = isScrollable || collectionInfo != null
-        return ScreenNode(text?.toString(), r.left, r.right, isEditable, list, kids, moreBelow, r.top, r.bottom, moreAbove)
+        return ScreenNode(
+            text?.toString(), r.left, r.right, isEditable, list, kids, moreBelow, r.top, r.bottom, moreAbove,
+            className == "android.widget.Button", contentDescription?.toString(),
+        )
     }
 
     companion object {

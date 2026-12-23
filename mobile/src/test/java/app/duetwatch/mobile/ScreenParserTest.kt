@@ -1,5 +1,8 @@
 package app.duetwatch.mobile
 
+import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.Status
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -8,7 +11,8 @@ class ScreenParserTest {
     private fun node(
         text: String? = null, left: Int = 0, right: Int = 1216, editable: Boolean = false, scrollable: Boolean = false,
         vararg kids: ScreenNode, moreBelow: Boolean = false, top: Int = if (scrollable) 0 else 100, moreAbove: Boolean = false,
-    ) = ScreenNode(text, left, right, editable, scrollable, kids.toList(), moreBelow, top, bottom = 2200, moreAbove)
+        bottom: Int = 2200, button: Boolean = false, description: String? = null,
+    ) = ScreenNode(text, left, right, editable, scrollable, kids.toList(), moreBelow, top, bottom, moreAbove, button, description)
 
     private fun bubble(left: Int, right: Int, vararg texts: ScreenNode, top: Int = 100) =
         node(top = top, kids = arrayOf(node(kids = arrayOf(node(left = left, right = right, kids = texts)))))
@@ -64,6 +68,88 @@ class ScreenParserTest {
         val first = bubble(700, 1184, node("first", left = 746, right = 1119), top = 300)
         val second = bubble(52, 600, node("second", left = 98, right = 400), top = 900)
         assertEquals(listOf(ScreenLine("first", true), ScreenLine("second", false)), linesOf(second, first))
+    }
+
+    // One rich reply as measured: a heading row with a list, numbers, a code block and a table, then a last paragraph.
+    private fun text(text: String, left: Int, top: Int, right: Int = left + 100, bottom: Int = top + 60) =
+        node(text, left, right, top = top, bottom = bottom)
+
+    private fun button(label: String, left: Int, right: Int, top: Int, bottom: Int) =
+        node(left = left, right = right, top = top, bottom = bottom, button = true, description = label)
+
+    private fun row(top: Int, vararg kids: ScreenNode) = node(top = top, kids = kids)
+
+    private val listRow = row(
+        1219,
+        text("Colors", 98, 1302, right = 268), text("\u2022", 159, 1392, right = 160), text("red", 160, 1392, right = 228),
+        text("\u2022", 159, 1469, right = 160), text("blue", 160, 1469, right = 250),
+        text("1", 159, 1869, right = 160), text("one", 160, 1869, right = 235),
+    )
+    private val codeRow = row(
+        1224,
+        text("Plain text", 150, 1275, right = 852, bottom = 1329),
+        button("Copy code", 852, 964, 1224, 1380), button("Expand code", 964, 1076, 1224, 1380),
+        text("line1\nline2", 150, 1367, right = 495, bottom = 1457),
+    )
+    private val tableRow = row(
+        1542,
+        text("Table", 98, 1579, right = 1026, bottom = 1631), button("Copy table", 1026, 1182, 1528, 1684),
+        text("City", 99, 1665), text("High", 533, 1665), text("Low", 868, 1665),
+        text("Atlanta", 99, 1791), text("12", 533, 1791), text("3", 868, 1791),
+    )
+    private val lastRow = row(1996, text("That is\u2060 all, \u2068Sam\u2069.", 98, 2043, right = 1013))
+    private val divider = node(left = 52, right = 1164, top = 1540, description = "New replies")
+
+    private val rich = "PROBEC\nColors\n\u2022 red\n\u2022 blue\n1. one\n" +
+        "\u2063Code:\n\u2063line1\n\u2063line2\n" +
+        "City, High, Low\nAtlanta, 12, 3\nThat is all, Sam."
+
+    private fun richRows() = arrayOf(row(1068, text("PROBEC", 98, 1145, right = 274)), listRow, codeRow, divider, tableRow, lastRow)
+
+    @Test fun theRowsOfOneRichReplyAreOneMessage() {
+        assertEquals(listOf(ScreenLine(rich, false)), linesOf(*richRows(), moreAbove = false))
+    }
+
+    @Test fun aLongCodeLineDoesNotMakeTheReplyLookLikeTheUsers() {
+        val wide = row(100, text("Plain text", 150, 120), button("Copy code", 852, 964, 100, 200), text("a long line", 150, 260, right = 1150))
+        assertEquals(listOf(ScreenLine("\u2063Code:\n\u2063a long line", false)), linesOf(wide, moreAbove = false))
+    }
+
+    @Test fun aUserRowADateLineAndAPlainBubbleEndTheReply() {
+        val part = { text: String, top: Int -> row(top, text(text, 98, top)) }
+        val user = node(
+            top = 300, description = "You: thanks",
+            kids = arrayOf(text("thanks", 280, 320, right = 1080), node(left = 964, right = 1080, button = true, kids = arrayOf(text("Show more", 964, 400)))),
+        )
+        val plain = bubble(52, 787, node("plain", left = 98, right = 741), top = 500)
+        val date = node("Today 1:08 PM", left = 506, right = 710, top = 700)
+        val lines = linesOf(part("a", 100), user, part("b", 400), plain, part("c", 600), date, part("d", 800), moreAbove = false)
+        assertEquals(listOf("a", "thanks", "b", "plain", "c", "d"), lines.map { it.text })
+    }
+
+    @Test fun aRichReplyCutOffAtItsFirstRowIsMarkedOrSkippedWhole() {
+        val first = row(0, text("end of one", 98, 10))
+        val second = row(200, text("and more", 98, 220))
+        val whole = bubble(700, 1184, node("thanks", left = 746, right = 1119), top = 900)
+        assertEquals(listOf(ScreenLine("end of one\nand more", false, cutTop = true)), linesOf(first, second))
+        assertEquals(listOf(ScreenLine("thanks", true)), linesOf(first, second, whole))
+    }
+
+    // The same reply as Duet's notification words it: no bullets, no code, no headers.
+    private val notified = "PROBEC\nColors\nred\nblue\n1. one\nCity, High, Low\nAtlanta, 12, 3\nThat is all, Sam."
+
+    @Test fun aRichReplyFromBothPathsIsOneMessage() {
+        val screen = linesOf(*richRows(), moreAbove = false)
+        val fromNotification = listOf(ChatMessage("n1", notified, false, 100L, Status.RECEIVED))
+        assertEquals(1, PhoneState().withScreen(screen, now = 90L).withIncoming(fromNotification).messages.size)
+        assertEquals(1, PhoneState().withIncoming(fromNotification).withScreen(screen, now = 110L).messages.size)
+    }
+
+    @Test fun twoRepliesThatAreOnlyCodeStayTwoMessages() {
+        val one = ScreenLine("\u2063Code:\n\u2063ls", false)
+        val two = ScreenLine("\u2063Code:\n\u2063pwd", false)
+        val state = PhoneState().withScreen(listOf(one), now = 1L).withScreen(listOf(two), now = 2L)
+        assertEquals(listOf(one.text, two.text), state.messages.map { it.text })
     }
 
     @Test fun aScreenWithoutAMessageBoxIsNotAConversation() {
