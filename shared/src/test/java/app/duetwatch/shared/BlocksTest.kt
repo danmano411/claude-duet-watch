@@ -70,6 +70,34 @@ class BlocksTest {
         assertEquals("2 reply choices", label("[[chips: Send it | Yes | Neither]]")) // two dropped, one "Open on phone"
     }
 
+    @Test fun theBubbleShowsTheProseWithoutItsBlocks() {
+        assertEquals("Which day?\nTell me.", msg("a", "Which day? [[chips: Tue]] Tell me.").prose)
+        assertEquals("", msg("a", "[[chips: Tue]]").prose)
+        assertEquals(" as it is ", msg("a", " as it is ").prose)
+        assertEquals("[[chips: a]]", msg("a", "[[chips: a]]", fromUser = true).prose)
+        assertEquals("Long message", msg("a", NO_PREVIEW, cut = true).prose)
+    }
+
+    @Test fun theReplyChipsOfAMessageAreAllItsChipsTogether() {
+        assertEquals(Chips(listOf("Tue", "Fri"), openOnPhone = true), msg("a", "[[chips: Tue | Yes]] or [[chips: Fri]]").replyChips)
+        assertEquals(null, msg("a", "no chips").replyChips)
+        assertEquals(null, msg("a", "[[chips: a]]", fromUser = true).replyChips)
+    }
+
+    @Test fun chipsAreLiveOnlyWhileTheirTurnIsTheLast() {
+        val thread = listOf(msg("a"), msg("u", fromUser = true), msg("b"), msg("c"))
+        assertEquals(listOf(false, false, true, true), thread.map { thread.isLive(it.id) })
+        assertEquals(false, (thread + msg("v", fromUser = true)).isLive("b"))
+        assertEquals(false, emptyList<ChatMessage>().isLive("b"))
+    }
+
+    @Test fun aBlockStillArrivingIsLeftOff() {
+        assertEquals("Which day?", withoutOpenBlock("Which day?\n[[chips: Tue | Th"))
+        assertEquals("Which day?", withoutOpenBlock("Which day? · [[chips: Tue]"))
+        assertEquals("", withoutOpenBlock("[["))
+        for (t in listOf("[[chips: Tue]]", "Type [[ -f x ]] here", "a [ b", "[[chips: a\nmore")) assertEquals(t, withoutOpenBlock(t))
+    }
+
     @Test fun proseTextPutsTheLabelWhereABlockStood() {
         assertEquals("Which day?\n2 reply choices\nTell me.", msg("a", "Which day? · [[chips: Tue | Thu]] · Tell me.").proseText)
         assertEquals("1 reply choice", msg("a", "[[chips: Tue]]").proseText)

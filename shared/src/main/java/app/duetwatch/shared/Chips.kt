@@ -14,16 +14,17 @@ fun chips(block: Block): Chips? {
     return Chips(safe, openOnPhone = safe.size < labels.size)
 }
 
-/** Said alone or first, these let the assistant act. */
-private val FIRST_WORDS = (
-    "yes yep yeah yup yea ya yah aye y ok okay k kk sure alright confirm confirmed proceed approve approved " +
+/** Anywhere in a label, as a whole word, these let the assistant act. The last ones are yes in other languages. */
+private val GO_AHEADS = (
+    "yes yep yeah yup yea ya yah aye y ok okay k kk sure fine alright confirm confirmed proceed approve approved " +
         "accept accepted agree agreed affirmative absolutely definitely lgtm send pay buy order book purchase " +
-        "delete remove erase cancel share post publish submit transfer enable disable allow"
+        "delete remove erase cancel share post publish submit transfer enable disable allow " +
+        "si oui ja da hai sim"
     ).split(' ').toSet()
 
 private val PHRASES = listOf(
-    "go ahead", "go for it", "do it", "please do", "i do", "sounds good", "looks good", "all good", "ship it",
-    "turn on", "turn off",
+    "go ahead", "go on", "go for it", "do it", "please do", "i do", "sounds good", "looks good", "all good",
+    "ship it", "turn on", "turn off",
 )
 
 /** Politeness in front of a go-ahead does not make it something else. */
@@ -55,11 +56,8 @@ private fun permits(text: String): Boolean {
     var words = WORD.findAll(plain).map { it.value }.toList()
     if (words.size > 1 && words.all { it.length == 1 }) words = listOf(words.joinToString("")) // "O.K.", "y e s"
     val asked = words.dropWhile { it in PADDING }
-    // Nothing but padding, or no words at all ("👍"): no sign that it is not a yes.
-    return asked.isEmpty() || says(words) || says(asked)
-}
-
-private fun says(words: List<String>): Boolean {
-    val said = words.joinToString(" ")
-    return words[0] in FIRST_WORDS || said == "go" || PHRASES.any { said == it || said.startsWith("$it ") }
+    // Nothing but padding ("now"), or no words at all ("👍"): no sign that it is not a yes.
+    if (asked.isEmpty() || asked == listOf("go")) return true
+    val said = words.joinToString(" ", " ", " ")
+    return words.any { it in GO_AHEADS } || PHRASES.any { " $it " in said }
 }

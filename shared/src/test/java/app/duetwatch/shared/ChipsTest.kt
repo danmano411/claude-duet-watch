@@ -38,6 +38,11 @@ class ChipsTest {
         "Sounds good to me", "Please do", "Please",
     )
 
+    @Test fun anActionOrAYesAnywhereIsDropped() = dropped(
+        "Tuesday, send it", "Make the payment, pay", "Reply yes", "Don't send", "Fine", "That's fine", "Now", "Go on",
+        "Si", "S\u00ED", "Oui", "Ja", "Da", "Hai", "Sim", "Tuesday ok", "Then go ahead", "Please go",
+    )
+
     @Test fun lookAlikesAreDropped() = dropped(
         "\uFF39\uFF45\uFF53", // full width
         "s\u200Bend", "yes\u200Bplease", "se\u00ADnd it", "\u2060ok",
@@ -56,7 +61,7 @@ class ChipsTest {
     @Test fun choicesAreKept() {
         val kept = listOf(
             "Tuesday", "Yesterday", "Neither", "Okra", "No", "Not now", "Thursday \uD83D\uDC4D", "Go back", "3 pm",
-            "Caf\u00E9", "Don't send", "The second one", "Postpone",
+            "Caf\u00E9", "The second one", "Postpone",
         )
         assertTrue(kept.filter(::isGoAhead).toString(), kept.none(::isGoAhead))
     }

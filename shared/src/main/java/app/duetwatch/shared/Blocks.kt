@@ -62,10 +62,41 @@ fun blockLabel(part: Part.Drawn): String = when (val v = part.value) {
     else -> part.block.kind.replaceFirstChar { it.uppercase() }
 }
 
+private val ChatMessage.ownParts get() = if (fromUser) emptyList() else parts(text) // only Claude's are split
+
+/** [shownText] without its blocks: what a bubble shows. Empty for a message that is only blocks. */
+val ChatMessage.prose: String
+    get() {
+        val parts = ownParts
+        if (parts.none { it is Part.Drawn }) return shownText
+        return parts.filterIsInstance<Part.Prose>().joinToString("\n") { it.text }
+    }
+
+/** The reply chips of this message, all its chips blocks together; null if it has none. */
+val ChatMessage.replyChips: Chips?
+    get() {
+        val all = ownParts.mapNotNull { (it as? Part.Drawn)?.value as? Chips }
+        return if (all.isEmpty()) null else Chips(all.flatMap { it.labels }, all.any { it.openOnPhone })
+    }
+
+/** Whether the chips of [id] may still be tapped: its turn is the last thing in the thread. */
+fun List<ChatMessage>.isLive(id: String): Boolean {
+    val last = lastOrNull() ?: return false
+    return turnAround(id).any { it.id == last.id }
+}
+
+private val OPEN_BLOCK = Regex("""\[\[(?:[a-z][^\[\]\n]*\]?)?$""")
+
+/** [text] without a block at its end that has begun and not closed, as one looks while it arrives. */
+fun withoutOpenBlock(text: String): String {
+    val open = OPEN_BLOCK.find(text) ?: return text
+    return text.substring(0, open.range.first).trimEnd { it.isWhitespace() || it == '·' }
+}
+
 /** [shownText] for speech and the tile: the prose, with [blockLabel] where each block stood. */
 val ChatMessage.proseText: String
     get() {
-        val parts = if (fromUser) emptyList() else parts(text)
+        val parts = ownParts
         if (parts.none { it is Part.Drawn }) return shownText
         return parts.joinToString("\n") {
             when (it) {
