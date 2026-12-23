@@ -1,5 +1,6 @@
 package app.duetwatch.wear.tile
 
+import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Countdown
 import app.duetwatch.shared.Part
 import app.duetwatch.shared.PhoneState
@@ -16,10 +17,13 @@ import java.time.Instant
 /** Characters kept for the tile; the layout ellipsizes to 3 lines, this only keeps the proto small. */
 const val TILE_MAX_CHARS = 160
 
-private fun PhoneState.newestToRead() =
-    messages.lastOrNull { !it.fromUser && (it.replyChips == null || it.prose.isNotBlank() || it.drawings.isNotEmpty()) }
+/** Newest message from Duet to read out: not one that is only the reply chips to the one before it. */
+private fun PhoneState.newestToRead(): ChatMessage? {
+    val newest = messages.lastOrNull { !it.fromUser } ?: return null
+    return messages.turnAround(newest.id).lastOrNull { it.replyChips == null || it.prose.isNotBlank() || it.drawings.isNotEmpty() } ?: newest
+}
 
-/** Newest message from Duet (not from the user, nor only reply chips), cut to [TILE_MAX_CHARS], or null if there is none. */
+/** [newestToRead], cut to [TILE_MAX_CHARS], or null if there is none. */
 fun PhoneState.latestDuetText(now: Instant = Instant.now(), is24Hour: Boolean = false): String? {
     val text = newestToRead()?.proseText(now, is24Hour)?.trim().orEmpty()
     if (text.isEmpty()) return null
