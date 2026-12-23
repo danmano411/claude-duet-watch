@@ -7,7 +7,8 @@ import org.junit.Test
 
 class CardsTest {
     private fun value(text: String) = (parts(text).singleOrNull() as? Part.Drawn)?.value
-    private fun label(text: String) = blockLabel(parts(text).single() as Part.Drawn)
+    private val morning = Instant.parse("2026-12-28T12:00:00Z")
+    private fun label(text: String) = blockLabel(parts(text).single() as Part.Drawn, now = morning)
     private fun allText(vararg texts: String) = texts.forEach { assertEquals(it, listOf(Part.Prose(it)), parts(it)) }
 
     @Test fun aCardHasATitleAndUpToFourRows() {
@@ -58,6 +59,26 @@ class CardsTest {
         assertEquals("Almost, 99%", label("[[progress Almost: 299 / 300]]")) // never 100 before it is
         assertEquals("Boarding, 9:30 AM", label("[[countdown Boarding: 2026-12-28T09:30-05:00]]")) // the time as written
         assertEquals("Gym, 6:05 PM", label("[[countdown Gym: 2026-12-28T18:05+02:00]]"))
+    }
+
+    @Test fun aCountdownThatIsNotTodayNamesItsDay() {
+        fun at(time: String, now: String = "2026-12-28T12:00:00Z", is24Hour: Boolean = false) =
+            (value("[[countdown x: $time]]") as Countdown).whenText(Instant.parse(now), is24Hour)
+        assertEquals("9:30 AM", at("2026-12-28T09:30-05:00"))
+        assertEquals("21:30", at("2026-12-28T21:30-05:00", is24Hour = true))
+        assertEquals("Tue 9:30 AM", at("2026-12-29T09:30-05:00"))
+        assertEquals("Sun 09:30", at("2027-01-03T09:30-05:00", is24Hour = true)) // six days on
+        assertEquals("Jan 4 9:30 AM", at("2027-01-04T09:30-05:00")) // a week on, a weekday would mislead
+        assertEquals("Dec 27 9:30 AM", at("2026-12-27T09:30-05:00")) // as it would for a day gone by
+        // Today is the date where the time was written: 02:00Z is still the 27th at -05:00.
+        assertEquals("Mon 9:30 AM", at("2026-12-28T09:30-05:00", now = "2026-12-28T02:00:00Z"))
+    }
+
+    @Test fun aCardIsSpokenAsDuetsOwnSentence() {
+        fun spoken(text: String) = ChatMessage("a", text, false, 0L, Status.RECEIVED).proseText(morning)
+        assertEquals("Flight DL123: Gate B12, Seat 14C.", spoken("[[card Flight DL123: Gate = B12 | Seat = 14C]]"))
+        assertEquals("Here.\nT: Note Done.\nRun, 50%", spoken("Here. [[card T: Note = Done.]] [[progress Run: 1 / 2]]"))
+        assertEquals("x, Tue 21:30", ChatMessage("a", "[[countdown x: 2026-12-29T21:30Z]]", false, 0L, Status.RECEIVED).proseText(morning, is24Hour = true))
     }
 
     @Test fun remainingTimeGetsFinerAsItRunsOut() {

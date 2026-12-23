@@ -80,6 +80,16 @@ class LatestMessageTest {
         assertNull(tileLine(thread("[[progress Run: 1 / 2]]"), false, now).until)
     }
 
+    @Test fun tileReadsACardAsItsSentence() {
+        assertEquals("Flight DL123: Gate B12.", tileLine(thread("[[card Flight DL123: Gate = B12]]"), false, now).text)
+    }
+
+    @Test fun tileNamesTheDayOfACountdownThatIsNotTodayUntilItIs() {
+        val line = tileLine(thread("[[countdown Trip: 2026-12-30T21:30Z]]"), false, now, is24Hour = true)
+        assertEquals("Trip, Wed 21:30", line.text)
+        assertEquals(Instant.parse("2026-12-29T00:00:00Z"), line.until) // "Wed" is drawn again as the days pass
+    }
+
     @Test fun theCountdownsStillAheadComeSoonestFirst() {
         val s = thread(
             "[[countdown Later: 2026-12-29T09:00Z]]", gone, "me:[[countdown Mine: 2026-12-28T13:00Z]]",

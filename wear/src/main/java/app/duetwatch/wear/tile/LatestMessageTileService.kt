@@ -3,6 +3,7 @@ package app.duetwatch.wear.tile
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.text.format.DateFormat
 import android.util.Log
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ActionBuilders.AndroidStringExtra
@@ -85,7 +86,7 @@ class LatestMessageTileService : TileService() {
 
     private suspend fun buildTile(requestParams: RequestBuilders.TileRequest): TileBuilders.Tile {
         val read = readState()
-        val line = tileLine(read.getOrNull(), readFailed = read.isFailure)
+        val line = tileLine(read.getOrNull(), readFailed = read.isFailure, is24Hour = DateFormat.is24HourFormat(this))
         val layout = materialScope(this@LatestMessageTileService, requestParams.deviceConfiguration, false, colors) {
             val toConversation = clickable(launch(ROUTE_CONVERSATION))
             val toVoice = clickable(launch(null))

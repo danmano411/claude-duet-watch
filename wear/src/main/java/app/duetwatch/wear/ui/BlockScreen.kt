@@ -3,8 +3,11 @@ package app.duetwatch.wear.ui
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import app.duetwatch.shared.Card
+import app.duetwatch.shared.Countdown
 import app.duetwatch.shared.Day
 import app.duetwatch.shared.Drawing
+import app.duetwatch.shared.Progress
 import app.duetwatch.shared.mergeDays
 
 /** The screen behind a chip: all blocks of one [kind] in a turn, drawn together. */
@@ -19,5 +22,8 @@ fun BlockScreen(kind: String, drawing: Drawing) {
             val days = drawing.values.filterIsInstance<Day>()
             ScheduleScreen(mergeDays(days), openAt = days[drawing.tapped].date, arrived)
         }
+        "card" -> CardScreen(drawing.values.filterIsInstance<Card>(), openAt = drawing.tapped, arrived)
+        "progress" -> ProgressScreen(drawing.values.filterIsInstance<Progress>(), openAt = drawing.tapped, arrived)
+        "countdown" -> CountdownScreen(drawing.values.filterIsInstance<Countdown>(), openAt = drawing.tapped, arrived)
     }
 }

@@ -1,5 +1,6 @@
 package app.duetwatch.shared
 
+import java.time.Instant
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -64,13 +65,13 @@ fun List<ChatMessage>.turnAround(id: String): List<ChatMessage> {
 }
 
 /** What stands for a block where it cannot be drawn: on a chip, in speech, on the tile, for TalkBack. */
-fun blockLabel(part: Part.Drawn): String = when (val v = part.value) {
+fun blockLabel(part: Part.Drawn, now: Instant = Instant.now(), is24Hour: Boolean = false): String = when (val v = part.value) {
     is Chips -> (v.labels.size + if (v.openOnPhone) 1 else 0).let { if (it == 1) "1 reply choice" else "$it reply choices" }
     // The weekday tells the chips of several days apart.
     is Day -> v.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US) + v.events.size.let { if (it == 1) ", 1 event" else ", $it events" }
     is Card -> v.title
     is Progress -> "${v.label}, ${v.percent}%"
-    is Countdown -> "${v.label}, ${v.clock}"
+    is Countdown -> "${v.label}, ${v.whenText(now, is24Hour)}"
     else -> part.block.kind.replaceFirstChar { it.uppercase() }
 }
 
@@ -119,15 +120,23 @@ fun withoutOpenBlock(text: String): String {
     return text.substring(0, open.range.first).trimEnd { it.isWhitespace() || it == '·' }
 }
 
-/** [shownText] for speech and the tile: the prose, with [blockLabel] where each block stood. */
-val ChatMessage.proseText: String
-    get() {
-        val parts = ownParts
-        if (parts.none { it is Part.Drawn }) return shownText
-        return parts.joinToString("\n") {
-            when (it) {
-                is Part.Prose -> it.text
-                is Part.Drawn -> blockLabel(it)
-            }
+/** A card says all of itself, as Duet's own sentence for one does: "Flight DL123: Gate B12, Seat 14C." */
+private fun sentence(card: Card): String {
+    val all = card.title + ": " + card.rows.joinToString { (label, value) -> "$label $value" }
+    return if (all.last() in ".!?") all else "$all."
+}
+
+/** [shownText] for speech and the tile: the prose, with [blockLabel] (a card: its sentence) where each block stood. */
+fun ChatMessage.proseText(now: Instant = Instant.now(), is24Hour: Boolean = false): String {
+    val parts = ownParts
+    if (parts.none { it is Part.Drawn }) return shownText
+    return parts.joinToString("\n") {
+        when (it) {
+            is Part.Prose -> it.text
+            is Part.Drawn -> (it.value as? Card)?.let(::sentence) ?: blockLabel(it, now, is24Hour)
         }
     }
+}
+
+/** [proseText] as of now. */
+val ChatMessage.proseText: String get() = proseText()

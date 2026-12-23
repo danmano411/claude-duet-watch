@@ -1,5 +1,6 @@
 package app.duetwatch.wear.ui
 
+import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -229,7 +230,9 @@ internal fun ReplyChips(chips: Chips, live: Boolean, onReply: (label: String) ->
 /** One chip per drawing of a message. It opens the screen that draws it. */
 @Composable
 internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String) -> Unit) {
-    if (drawings.isNotEmpty()) ChipRow(drawings.map(::blockLabel), R.drawable.ic_open) { onOpen(drawings[it].block.kind) }
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    val labels = drawings.map { blockLabel(it, is24Hour = is24Hour) }
+    if (drawings.isNotEmpty()) ChipRow(labels, R.drawable.ic_open) { onOpen(drawings[it].block.kind) }
 }
 
 /** One small button per label, under a bubble. A host is cut at its start ([overflow]): its end says whose it is. [onClick] gets the label's place in the list. */

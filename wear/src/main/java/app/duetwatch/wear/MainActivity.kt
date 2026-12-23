@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.util.Log
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
             speak = speaker::speak,
             stopSpeaking = speaker::stop,
             scope = lifecycleScope,
+            is24Hour = { DateFormat.is24HourFormat(this) },
         )
         lifecycleScope.launch {
             vm.state.collect {

@@ -3,6 +3,7 @@ package app.duetwatch.shared
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** A title over 1 to 4 label and value rows. */
@@ -39,10 +40,23 @@ fun countdown(block: Block): Countdown? {
     return runCatching { Countdown(block.head, OffsetDateTime.parse(time)) }.getOrNull()
 }
 
-private val CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+private val CLOCK_12 = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+private val CLOCK_24 = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+private val WEEKDAY = DateTimeFormatter.ofPattern("EEE ", Locale.US)
+private val DATE = DateTimeFormatter.ofPattern("MMM d ", Locale.US)
 
-/** The time of day as it was written, in its own offset. */
-val Countdown.clock: String get() = target.format(CLOCK)
+/** Days from today to the target's date, both told in the offset it was written in. */
+fun Countdown.daysFrom(now: Instant): Long = ChronoUnit.DAYS.between(now.atOffset(target.offset).toLocalDate(), target.toLocalDate())
+
+/** The time as it was written: with the weekday once it is not today, with the date a week or more away. */
+fun Countdown.whenText(now: Instant, is24Hour: Boolean): String {
+    val day = when (daysFrom(now)) {
+        0L -> ""
+        in 1L..6L -> target.format(WEEKDAY)
+        else -> target.format(DATE)
+    }
+    return day + target.format(if (is24Hour) CLOCK_24 else CLOCK_12)
+}
 
 /** Time left until [target]: "2 d 3 h", "1 h 05 min", "4:59", "Ended". Part of a second counts as one. */
 fun remaining(target: Instant, now: Instant): String {

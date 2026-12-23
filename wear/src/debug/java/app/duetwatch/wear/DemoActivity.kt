@@ -6,10 +6,13 @@ import androidx.activity.compose.setContent
 import androidx.wear.compose.material3.AppScaffold
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Day
+import app.duetwatch.shared.Drawing
 import app.duetwatch.shared.NO_PREVIEW
+import app.duetwatch.shared.Part
 import app.duetwatch.shared.Status
 import app.duetwatch.shared.drawing
 import app.duetwatch.shared.drawings
+import app.duetwatch.shared.parts
 import app.duetwatch.wear.ui.BlockScreen
 import app.duetwatch.wear.ui.ConversationScreen
 import app.duetwatch.wear.ui.DuetTheme
@@ -17,6 +20,7 @@ import app.duetwatch.wear.ui.EventScreen
 import app.duetwatch.wear.ui.VoiceScreen
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 
 /**
  * Debug builds only: shows one screen with fixed sample data, no phone needed.
@@ -26,6 +30,7 @@ import java.time.ZoneOffset
  * demo = prompt | listening | sending | waiting | late | answer | long | phone | setup | failed |
  *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | links | chips | oldchips | empty
  *        schedule | event (its detail) | schedulechat | scheduleanswer (the chips that open it)
+ *        card | progress | countdown | ended (the screens behind a chip)
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -42,6 +47,10 @@ class DemoActivity : ComponentActivity() {
                         "links" -> ConversationScreen(linkMessages(), {}, {}, {}, {}, onLockPhone = null)
                         "chips" -> ConversationScreen(chipMessages(), {}, {}, {}, {}, onLockPhone = null)
                         "oldchips" -> ConversationScreen(chipMessages() + laterMessage(), {}, {}, {}, {}, onLockPhone = null)
+                        "card" -> BlockScreen("card", sampleCard())
+                        "progress" -> BlockScreen("progress", drawing("[[progress Reading goal: 12 / 30]]"))
+                        "countdown" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(95)}]]"))
+                        "ended" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(-5)}]]"))
                         "empty" -> ConversationScreen(emptyList(), {}, {}, {}, {}, onLockPhone = null)
                         "schedule" -> BlockScreen("schedule", scheduleMessages().drawing("2", "schedule")!!)
                         "event" -> EventScreen((scheduleMessages()[2].drawings.single().value as Day).events.single())
@@ -53,6 +62,16 @@ class DemoActivity : ComponentActivity() {
         }
     }
 }
+
+/** What the chips of one turn with these blocks open. */
+private fun drawing(vararg blocks: String) =
+    Drawing(blocks.map { (parts(it).single() as Part.Drawn).value }, tapped = 0, arrivedAt = System.currentTimeMillis() - 120_000L)
+
+private fun sampleCard() = drawing(
+    "[[card Flight DL123: Gate = B12 | Seat = 14C | Terminal = International Terminal F, north security checkpoint]]",
+)
+
+private fun fromNow(minutes: Long) = OffsetDateTime.now().plusMinutes(minutes).truncatedTo(ChronoUnit.SECONDS).toString()
 
 private const val ASKED = "What's on my calendar this afternoon?"
 private const val Q12 = "Remind me to call Sam about the contract renewal tomorrow at noon"
