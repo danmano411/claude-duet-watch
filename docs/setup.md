@@ -16,14 +16,14 @@ Check the file name before you install. Both apps share one id, so the wrong one
 
 ## Phone checklist
 
-Open Duet Watch on the phone. Each row says whether it is done.
+Open Duet Watch on the phone. The rows show what is done; only Auto-start has to be checked by hand.
 
 | Row | What to do |
 |---|---|
 | Notification access | Turn on Duet Watch. If the switch is grey: App info > menu > Allow restricted settings. |
 | Duet app | Pick Claude Duet. No other app's notifications are read. |
 | Battery | Tap Exempt. |
-| Unused app pause | Should read Off. |
+| Unused app pause | Should read Off. If not, open the app settings from here and turn off "Pause app activity if unused". |
 | Auto-start (Redmagic) | Settings > Battery > Apps AI-control > By strategy: set Duet Watch and Claude Duet to Allowed under Auto-start, Secondary launch and Background running. Without it the phone can stop or freeze them when the screen is off. |
 | Updates | Tap Allow, so the app can install its own updates. |
 | Watch-sized replies (optional) | Only about 170 characters of each Duet message reach the watch while Duet is closed. This opens a note that asks Duet for short messages, and tells it how to write schedules, tables and the rest. Read it and send it yourself. After that, watch messages end with ⌚ so Duet can tell them apart. |
@@ -32,7 +32,7 @@ Open Duet Watch on the phone. Each row says whether it is done.
 
 ## Updates
 
-The phone app looks for a new release a few times a day, or when you tap Check now. It updates itself, then sends the watch its update.
+The phone app looks for a new release a few times a day, or when you tap Check now. It sends the watch its update, then updates itself.
 
 If Google Play Protect shows "App scan recommended", tap Scan app, then Install.
 
@@ -40,7 +40,7 @@ If Google Play Protect shows "App scan recommended", tap Scan app, then Install.
 
 - **Button:** Settings > Advanced features > Customize keys > Double press > Duet Watch.
 - **Tile:** swipe to the end of the tiles, tap Add tile, pick Duet Watch. Tap the text for the conversation or the mic to talk.
-- **Watch face:** Duet Watch opens the voice screen. Duet countdown shows the time left to the next countdown in the conversation. Not yet tried on a real watch.
+- **Watch face:** in an image slot, Duet Watch opens the voice screen. In a short text slot, Duet countdown shows the time left to the next countdown in the conversation. Not yet tried on a real watch.
 
 ## Send with the screen off
 

@@ -23,9 +23,11 @@ Your builds are signed with your own `~/.android/debug.keystore`. Both apps need
 
 ## Test without Duet
 
-The debug phone app has a fake Duet that answers 1.5 seconds after you reply. Install it with `adb install -r -g` and turn on notification access, then:
+The debug phone app has a fake Duet that answers 1.5 seconds after you reply. Install it, turn on notification access, then run the rest in bash:
 
 ```bash
+adb -d install -r -g mobile/build/outputs/apk/debug/mobile-debug.apk
+
 FAKE="-n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver"
 adb -d shell am broadcast $FAKE -a app.duetwatch.SELECT_FAKE
 adb -d shell am broadcast $FAKE -a app.duetwatch.FAKE_DUET --es text "'Hello from the fake Duet'"
