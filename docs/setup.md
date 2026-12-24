@@ -1,0 +1,61 @@
+# Setup and troubleshooting
+
+## Connect the watch
+
+1. Put the watch and the computer on the same Wi-Fi. Campus and office Wi-Fi often blocks this; a phone hotspot works.
+2. On the watch, open Settings > About watch > Software information and tap Software version 7 times.
+3. In Settings > Developer options, turn on ADB debugging and Wireless debugging.
+4. In Wireless debugging, tap Pair new device. Then, on the computer:
+
+   ```bash
+   adb pair WATCH_IP:PAIR_PORT      # asks for the code on the watch
+   adb connect WATCH_IP:PORT        # the port on the main Wireless debugging screen
+   ```
+
+Check the file name before you install. Both apps share one id, so the wrong one installs without a warning and replaces the app that was there.
+
+## Phone checklist
+
+Open Duet Watch on the phone. Each row says whether it is done.
+
+| Row | What to do |
+|---|---|
+| Notification access | Turn on Duet Watch. If the switch is grey: App info > menu > Allow restricted settings. |
+| Duet app | Pick Claude Duet. No other app's notifications are read. |
+| Battery | Tap Exempt. |
+| Unused app pause | Should read Off. |
+| Auto-start (Redmagic) | Settings > Battery > Apps AI-control > By strategy: set Duet Watch and Claude Duet to Allowed under Auto-start, Secondary launch and Background running. Without it the phone can stop or freeze them when the screen is off. |
+| Updates | Tap Allow, so the app can install its own updates. |
+| Watch-sized replies (optional) | Only about 170 characters of each Duet message reach the watch while Duet is closed. This opens a note that asks Duet for short messages, and tells it how to write schedules, tables and the rest. Read it and send it yourself. After that, watch messages end with ⌚ so Duet can tell them apart. |
+| Duet screen sync (optional) | Duet sends no notification while it is open on the phone. This accessibility service copies the open conversation to the watch. It only reads: it never types or taps. |
+| Lock from watch (optional) | Adds a Lock phone button to the watch's Messages screen. After it, the phone wants its PIN. Turn it off here before you uninstall the app. |
+
+## Updates
+
+The phone app looks for a new release a few times a day, or when you tap Check now. It updates itself, then sends the watch its update.
+
+If Google Play Protect shows "App scan recommended", tap Scan app, then Install.
+
+## Button, tile and watch face
+
+- **Button:** Settings > Advanced features > Customize keys > Double press > Duet Watch.
+- **Tile:** swipe to the end of the tiles, tap Add tile, pick Duet Watch. Tap the text for the conversation or the mic to talk.
+- **Watch face:** Duet Watch opens the voice screen. Duet countdown shows the time left to the next countdown in the conversation. Not yet tried on a real watch.
+
+## Send with the screen off
+
+Claude Duet does not accept a reply while the phone is locked, so the message waits and goes out when you unlock it.
+
+To avoid the wait, add the watch as a trusted device in Android's Extend Unlock. The phone then stays unlocked while the watch is connected, which gives up some of the lock's protection. Android still asks for the PIN after a restart and from time to time.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| "Phone not connected" | Check that the watch is connected in the Galaxy Wearable app, and that both apps come from the same release. |
+| Nothing arrives, or Notification access says "On, not connected" | Open Duet Watch on the phone once, and check the Battery and Auto-start rows. |
+| Messages arrive empty | Android 15 hides texts that look like login codes. Run `adb -d shell appops set app.duetwatch RECEIVE_SENSITIVE_NOTIFICATIONS allow`, then turn notification access off and on. |
+| "Finish on phone" | There is no Duet notification to reply to, for example after a restart. Tap Send in Duet once; the next answer brings the reply button back. |
+| "Not sent, Phone couldn't deliver it" | Duet refused the message. Send it again. |
+| An answer shows in Duet but not on the watch | Duet was open on the phone. Leave it in the background, or turn on Duet screen sync. |
+| An update will not install | It must be signed with the same key as the installed app. Your own builds never update from here. |
