@@ -4,9 +4,9 @@
 
 <p align="center">Talk to Claude Duet from your wrist.<br>Press a button on the watch, ask out loud, and read or hear the answer.</p>
 
-<p align="center"><a href="assets/film.mp4"><img src="assets/film.webp" alt="Preview of the film: the watch wakes, a question travels to the phone, and the answer comes back" width="800"></a></p>
+<p align="center"><a href="assets/film.mp4?raw=true"><img src="assets/film.webp" alt="Preview of the film: the watch wakes, a question travels to the phone, and the answer comes back" width="800"></a></p>
 
-<p align="center"><a href="assets/film.mp4"><b>Watch the film with sound</b></a> (79 seconds)<br><sub>The watch screens are the real app with sample data. The devices and the phone's web page are drawn.</sub></p>
+<p align="center"><a href="assets/film.mp4?raw=true"><b>Download the whole film with sound</b></a> (79 seconds, 9.5 MB)<br><sub>The watch screens are the real app with sample data. The devices and the phone's web page are drawn.</sub></p>
 
 ## What it does
 
@@ -19,7 +19,7 @@ There are two apps: one on the watch, one on the phone. The phone app reads Clau
 
 ## Install
 
-You need a Wear OS 3+ watch, an Android 12+ phone with Claude Duet, and a computer with [adb](https://developer.android.com/tools/releases/platform-tools), once.
+You need a Wear OS 3+ watch, an Android 12+ phone with Claude Duet and, for the first install only, a computer with [adb](https://developer.android.com/tools/releases/platform-tools).
 
 1. Download both APKs from the **[latest release](https://github.com/danmano411/claude-duet-watch/releases/latest)**.
 2. Turn on USB debugging on the phone, plug it in, and run:
