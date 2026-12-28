@@ -32,7 +32,7 @@ class Settings(context: Context) {
     /** Keeps [seen] to pick from, under the name it has now. */
     fun remember(seen: Channel) {
         if (seen.name == MAIN) return
-        if (channel.id == seen.id) channel = seen
+        if (channel.id == seen.id && channel != seen) channel = seen
         if (seen in channels) return
         val all = channels.filterNot { it.id == seen.id } + seen
         prefs.edit().putStringSet(KEY_CHANNELS, all.mapTo(HashSet()) { "${it.id} ${it.name}" }).apply()

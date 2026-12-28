@@ -104,7 +104,8 @@ class DuetNotificationListener : NotificationListenerService() {
         val channel = NotificationParser.channel(sbn.notification)
         if (channel != null) settings.remember(channel)
         val parsed = NotificationParser.parse(sbn)
-        if (channel != null || parsed.replyAction != null) unnamed.value = channel == null
+        if (channel != null) unnamed.value = false
+        else if (parsed.replyAction != null && !sbn.notification.extras.containsKey(NotificationParser.EXTRA_CHANNEL)) unnamed.value = true
         // Neither its messages nor its reply action: a watch message answered through it would land in that channel.
         if (!settings.isWatched(channel)) {
             Log.i(TAG, "ignored a notification from another Duet channel, named=${channel != null}")
@@ -147,6 +148,7 @@ class DuetNotificationListener : NotificationListenerService() {
         /** The chosen Duet app changed: forget the old app's channels, reply action and messages, then re-read the shade. */
         fun packageChanged(context: Context) {
             Settings(context).forgetChannels()
+            unnamed.value = false
             sourceChanged(context) { emptyList() }
         }
 

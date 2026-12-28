@@ -147,6 +147,8 @@ class ChannelTest {
         assertEquals(true, DuetNotificationListener.unnamed.value)
         post(news())
         assertEquals(false, DuetNotificationListener.unnamed.value)
+        post(notification("proj_1", null, "x")) // it does say, and it is no channel
+        assertEquals(false, DuetNotificationListener.unnamed.value)
     }
 
     @Test fun aHeldMessageIsNeitherLostNorSentToTheNextChannel() {
