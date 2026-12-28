@@ -1,6 +1,6 @@
 # Building, testing and releasing
 
-`shared` holds the protocol and the parsers, `mobile` the phone app, `wear` the watch app with its tile and complications. The two talk over the Wearable Data Layer.
+`shared` holds the protocol and the parsers, `mobile` the phone app, `wear` the watch app with its tile and complications, and `face` a watch face made only of resources. `scores` is a small phone app that reads two health scores; it is built only when Samsung's kit is in `scores/libs`, and is never in a release (see [Your scores](setup.md#your-scores)). The two apps talk over the Wearable Data Layer.
 
 ## Build
 
@@ -18,8 +18,8 @@ Your builds are signed with your own `~/.android/debug.keystore`. Both apps need
 ## Release
 
 1. Set `appVersion` in `gradle.properties` (three numbers, each below 100) and merge.
-2. Push a tag `vX.Y.Z`. The Release workflow builds both apps, signs them with the project's key and attaches them to a draft release.
-3. Publish the draft. Installed apps update from it.
+2. Push a tag `vX.Y.Z`. The Release workflow builds both apps and the watch face, signs them with the project's key and attaches them to a draft release.
+3. Publish the draft. Installed apps update from it; the watch face does not.
 
 ## Test without Duet
 

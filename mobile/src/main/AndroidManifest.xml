@@ -5,7 +5,11 @@
     <!-- Only for Updater: checking and downloading this project's releases. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- From the optional app in scores/, which has the same key. -->
+    <uses-permission android:name="app.duetwatch.scores.READ" />
+
     <queries>
+        <provider android:authorities="app.duetwatch.scores" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

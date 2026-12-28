@@ -42,6 +42,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- The same app, opened at the messages: a watch face can only name an activity. -->
+        <activity-alias
+            android:name=".MessagesActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity" />
         <service
             android:name=".tile.LatestMessageTileService"
             android:exported="true"
@@ -54,7 +59,7 @@
                 android:name="androidx.wear.tiles.PREVIEW"
                 android:resource="@drawable/tile_preview" />
         </service>
-        <!-- Only the phone's state item, so unrelated Data Layer traffic never wakes this. -->
+        <!-- Only the phone's state and scores, so unrelated Data Layer traffic never wakes this. -->
         <service
             android:name=".tile.PhoneStateListenerService"
             android:exported="true">
@@ -64,6 +69,10 @@
                     android:scheme="wear"
                     android:host="*"
                     android:path="/duet/state" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:path="/duet/scores" />
             </intent-filter>
         </service>
         <!-- Updates sent by the phone app. -->
@@ -117,6 +126,47 @@
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
                 android:value="0" />
+        </service>
+        <!-- Asked again by PhoneStateListenerService, and now and then so that an old score goes. -->
+        <service
+            android:name=".complication.SleepScoreComplicationService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Duet Watch sleep score"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data
+                android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+                android:value="RANGED_VALUE,SHORT_TEXT" />
+            <meta-data
+                android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+                android:value="1800" />
+            <!-- The project's own face shows it from the start, without asking the user first. -->
+            <meta-data
+                android:name="android.support.wearable.complications.SAFE_WATCH_FACES"
+                android:value="app.duetwatch.face" />
+        </service>
+        <service
+            android:name=".complication.EnergyScoreComplicationService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Duet Watch energy score"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data
+                android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+                android:value="RANGED_VALUE,SHORT_TEXT" />
+            <meta-data
+                android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+                android:value="1800" />
+            <!-- The project's own face shows it from the start, without asking the user first. -->
+            <meta-data
+                android:name="android.support.wearable.complications.SAFE_WATCH_FACES"
+                android:value="app.duetwatch.face" />
         </service>
     </application>
 </manifest>

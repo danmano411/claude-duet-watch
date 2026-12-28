@@ -35,8 +35,8 @@ class DuetApp : Application() {
 
 /**
  * Runs every 15 minutes and after a reboot. It starts this process if it has died (some phones do
- * not restart a killed listener), repairs a listener that is not bound, and a few times a day
- * looks for a newer release.
+ * not restart a killed listener), repairs a listener that is not bound, passes on new health
+ * scores, and a few times a day looks for a newer release.
  */
 class Watchdog : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
@@ -46,6 +46,7 @@ class Watchdog : JobService() {
             try {
                 ListenerRepair.run(applicationContext)
                 PhoneMessageService.flushHeld(applicationContext) // in case the unlock was missed
+                ScoresLink.pass(applicationContext)
                 Updater.checkIfDue(applicationContext)
             } finally {
                 jobFinished(params, false)
