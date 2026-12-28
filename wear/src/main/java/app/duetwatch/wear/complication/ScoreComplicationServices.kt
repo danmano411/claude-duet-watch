@@ -41,7 +41,7 @@ abstract class ScoreComplicationService(
         val spoken = PlainComplicationText.Builder(if (score == null) "$name, none yet" else "$name $score of 100").build()
         // Samsung's screens share a task, so without CLEAR_TASK the last one opened comes back.
         val open = Intent().setClassName(HEALTH, "$HEALTH.app.$screen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        val tap = PendingIntent.getActivity(this, requestCode, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val tap = PendingIntent.getActivity(this, requestCode, open, PendingIntent.FLAG_IMMUTABLE)
         return when (type) {
             ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder((score ?: 0).toFloat(), 0f, 100f, spoken).setText(text).setTapAction(tap).build()
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text, spoken).setTapAction(tap).build()
