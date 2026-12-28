@@ -53,7 +53,7 @@ It needs Wear OS 4 or later. Update the watch app first, then install the face w
 The watch face shows the sleep and energy score that Samsung Health works out. Samsung lets an app read them only with its own kit, which may not be passed on, so the small app that does it is not in the releases. To build it:
 
 1. Get the [Samsung Health Data SDK](https://developer.samsung.com/health/data) and put its `.aar` file in `scores/libs/`.
-2. Run `./gradlew :scores:assembleRelease` and install `scores/build/outputs/apk/release/scores-release.apk` on the phone. Duet Watch must be signed with the same key, so build and install both apps yourself, too.
+2. Run `./gradlew :scores:assembleRelease` and install `scores/build/outputs/apk/release/scores-release.apk` on the phone. Duet Watch must be signed with the same key, so build the phone and watch apps yourself, too. Remove the released ones first: Android does not install yours over them. Yours do not update themselves.
 3. Turn on Developer Mode for Data Read in Samsung Health: Settings > About Samsung Health, tap the version 10 times. Samsung means this mode for testing your own app.
 4. Open Duet Watch scores and tap Allow in Samsung Health.
 
