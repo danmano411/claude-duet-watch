@@ -19,10 +19,19 @@ Read off Claude Duet in December 2026. This is its layout, not an API, and it ca
 | Named link | The name only, no URL | The name only, no URL |
 | Bare URL | Kept | Kept |
 | Card | One sentence | A row described "Made by Claude": a heading, then labels beside values |
-| Choices | One sentence | Not measured |
-| Draft or file | Only the sentence around it | Not measured |
-| Slow answer | An ongoing "Working on it" notification first | Not measured |
-| The user's message | Not measured | A row described "You: ..." with the whole message |
+| Choices | One sentence, no buttons | The question, then a button for each choice, in a row described "Made by Claude" |
+| Draft with a Send button | None at all, not even for the sentence beside it | Nothing: Duet hides its whole screen from other apps while such a draft is in view, and shows it again once the draft is closed or scrolled away |
+| File | The sentence beside it | A row of its own: the name and "Document · PDF · 1.4 kB" under a button described "Open <file name>" |
+| Link preview | Not measured | A row of its own: the page's title and its host under a button |
+| Task | The sentence that names it | The same sentence. In front of the name is an icon, and its description ("Ready for review,") is part of the text |
+| Slow answer | An ongoing "Working on it" notification with no text, replaced by the answer | The reply so far. Above it the name of the task and "Working", under a button. Below it a row on what Duet is doing ("Searching your email, 1 min") that has a description and no text |
+| The user's message | Only one sent through the notification's own reply. A shared message or one typed in Duet is not in it | A row described "You: ..." with the whole message |
+
+A card that Duet edits in place posts no second notification: the watch keeps its first wording ("Step 1 of 3") until Duet is opened on the phone, where only the last one shows.
+
+A draft alone never reaches the watch, but a separate message sent after it does. The note for Duet asks for one.
+
+Duet also stops describing its screen when the accessibility service was restarted while Duet was running, as an update of the phone app does. Closing Duet and opening it again brings it back.
 
 Also on the screen:
 

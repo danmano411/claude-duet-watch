@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.EdgeButton
@@ -41,6 +42,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import app.duetwatch.shared.Attachment
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Chips
 import app.duetwatch.shared.Part
@@ -189,6 +191,7 @@ private fun MessageItem(
         }
         if (m.cut) PhoneLabel("Rest is on the phone", onOpenPhone)
         if (links.isNotEmpty()) ChipRow(links.map { it.label }, R.drawable.ic_phone, TextOverflow.StartEllipsis) { onOpenLink(links[it].url) }
+        m.attachments.forEach { AttachmentButton(it, onOpenPhone) }
         DrawingChips(drawings, onOpenBlock)
         if (chips != null) ReplyChips(chips, chipsLive, onReply, onOpenPhone)
         if (m.fromUser && m.status == Status.NEEDS_PHONE) {
@@ -203,6 +206,19 @@ private fun MessageItem(
             )
         }
     }
+}
+
+/** A file, link or task. It opens the phone and sends nothing. */
+@Composable
+internal fun AttachmentButton(a: Attachment, onOpenPhone: () -> Unit) {
+    Button(
+        onClick = onOpenPhone,
+        modifier = Modifier.padding(top = META_GAP).fillMaxWidth(),
+        colors = ButtonDefaults.filledTonalButtonColors(),
+        icon = { Icon(painterResource(R.drawable.ic_phone), contentDescription = "Open on phone", tint = DuetColors.Accent) },
+        secondaryLabel = { Text(a.detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        label = { Text(a.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+    )
 }
 
 /** A small tappable line under a bubble that leads to the phone. */
@@ -235,8 +251,8 @@ internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String, nth
     // A label may take two lines; AM or PM does not go to the second one alone.
     val labels = drawings.map { blockLabel(it, is24Hour = is24Hour).replace(" AM", "\u00A0AM").replace(" PM", "\u00A0PM") }
     if (drawings.isNotEmpty()) ChipRow(labels, R.drawable.ic_open, lines = 2) { i ->
-        val kind = drawings[i].block.kind
-        onOpen(kind, drawings.take(i).count { it.block.kind == kind })
+        val kind = drawings[i].screen
+        onOpen(kind, drawings.take(i).count { it.screen == kind })
     }
 }
 

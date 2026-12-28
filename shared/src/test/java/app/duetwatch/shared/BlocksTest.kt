@@ -134,6 +134,13 @@ class BlocksTest {
         assertEquals("1 reply choice", msg("a", "[[chips: Tue]]").proseText)
     }
 
+    @Test fun proseTextNamesWhatComesWithAMessageOnce() {
+        val file = Attachment("Plan.pdf", "PDF")
+        assertEquals("Here it is.\nPlan.pdf", msg("a", "Here it is.").copy(attachments = listOf(file)).proseText)
+        assertEquals("Plan.pdf", msg("a", "Plan.pdf").copy(attachments = listOf(file)).proseText)
+        assertEquals("Water\u00A0the plants is on your Tasks page.", msg("a", "Water\u00A0the plants is on your Tasks page.").copy(attachments = listOf(Attachment("Water the plants", "Ready"))).proseText)
+    }
+
     @Test fun proseTextLeavesEverythingElseAlone() {
         assertEquals(" plain · text ", msg("a", " plain · text ").proseText)
         assertEquals("[[chips: a]]", msg("a", "[[chips: a]]", fromUser = true).proseText) // only Claude's are split

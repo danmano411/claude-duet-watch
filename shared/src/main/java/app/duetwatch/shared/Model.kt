@@ -3,6 +3,13 @@ package app.duetwatch.shared
 /** HELD: the phone is locked and keeps the message until it is unlocked, because Duet refuses replies while locked. */
 enum class Status { RECEIVED, SENT, NEEDS_PHONE, FAILED, HELD }
 
+/**
+ * A file, link or task that Duet's screen shows with a message: its [name], and what stands beside it
+ * ("PDF, 1.4 kB", "Ready for review"). The phone makes it from how the screen is built, never from the
+ * words of a reply. All it can do is open Duet on the phone.
+ */
+data class Attachment(val name: String, val detail: String)
+
 data class ChatMessage(
     val id: String,
     val text: String,
@@ -10,6 +17,7 @@ data class ChatMessage(
     val timeMillis: Long,
     val status: Status,
     val cut: Boolean = false, // only the start is here: the rest is on the phone
+    val attachments: List<Attachment> = emptyList(),
 )
 
 data class PhoneState(

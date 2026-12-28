@@ -10,16 +10,18 @@ import app.duetwatch.shared.Drawing
 import app.duetwatch.shared.Graph
 import app.duetwatch.shared.Progress
 import app.duetwatch.shared.Route
+import app.duetwatch.shared.SceneLine
 import app.duetwatch.shared.StopDay
 import app.duetwatch.shared.Table
 import app.duetwatch.shared.mergeDays
 import app.duetwatch.shared.mergeGraphs
 import app.duetwatch.shared.mergeLegs
+import app.duetwatch.shared.mergeScenes
 import app.duetwatch.shared.mergeStops
 import app.duetwatch.shared.mergeTables
 import java.util.Collections
 
-/** The screen behind a chip: all blocks of one [kind] in a turn, drawn together. */
+/** The screen behind a chip: all blocks of one [kind], as `Part.Drawn.screen` has it, in a turn, drawn together. */
 @Composable
 fun BlockScreen(kind: String, drawing: Drawing, onOpenLink: (String) -> Unit = {}) {
     val context = LocalContext.current
@@ -52,5 +54,6 @@ fun BlockScreen(kind: String, drawing: Drawing, onOpenLink: (String) -> Unit = {
             TableScreen(table, openAt = table.at(), arrived)
         }
         "graph" -> GraphScreen(mergeGraphs(drawing.values.filterIsInstance<Graph>(), drawing.tapped), arrived)
+        "space" -> SpaceScreen(mergeScenes(drawing.values.filterIsInstance<SceneLine>(), drawing.tapped), arrived)
     }
 }
