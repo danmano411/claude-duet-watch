@@ -230,7 +230,7 @@ fun mergeScenes(lines: List<SceneLine>, tapped: Int): Scene {
     lateinit var found: List<SceneLine>
     lines.forEachIndexed { i, line ->
         val scene = scenes.lastOrNull { line in it && !Scene(it).isWhole } ?: scenes.lastOrNull { all ->
-            all.all { it.agrees(line) } && (all + line).let { t -> t.sumOf { it.shapes } <= MAX_SHAPES && t.sumOf { it.cells } <= MAX_CELLS }
+            (all + line).let { t -> t.sumOf { it.shapes } <= MAX_SHAPES && t.sumOf { it.cells } <= MAX_CELLS } && all.all { it.agrees(line) }
         } ?: mutableListOf<SceneLine>().also { scenes += it }
         if (line !in scene) scene += line
         if (i == tapped) found = scene

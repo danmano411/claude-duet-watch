@@ -11,9 +11,11 @@ import app.duetwatch.shared.Point
 import app.duetwatch.shared.Scene
 import app.duetwatch.shared.Shape
 import java.nio.IntBuffer
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 // Tune on the watch.
@@ -28,7 +30,14 @@ private const val BOX_EDGE = 0.82f
 private const val SEAM = 0.28f // of its brightness: what the edge of a cell loses, less if it is small
 private const val SEAM_WHOLE = 32f // pixels: how large a cell is for all of that
 
+private val GRAINS = floatArrayOf(2f, 1f, 0.5f, 0.25f) // pixels painted for each one of the screen, along a side
+private const val WORK_MOVING = 6e6f // what one frame may cost, a pixel of a flat side being 1
+private const val WORK_STILL = 30e6f
+private const val BALL_WORK = 8f // of a pixel of a ball
+
 private const val SAME = 0.05f // pixels: of two things as near to you as this, the later one is seen
+private const val MIN_THIN = 0.5f // pixels: a line that is less falls between them
+private const val LINE_LAYERS = 3f // how often a line is painted over itself where it bends, more or less
 private const val OVERLAP = 0.02f // pixels, so that rounding leaves no gap between two sides that touch
 
 /** From -1 to 1, by how much a side that looks [right], [up] and [near] is turned to the light: that is on the left, above and behind you. */
@@ -37,12 +46,13 @@ private fun lightOn(right: Float, up: Float, near: Float) = -0.40f * right + 0.7
 /**
  * Paints a scene in 3D, pixel by pixel: each one keeps how near to you it is, and only what is nearer
  * goes over it. So it is right in any order, and where things go through each other. [thin] is the
- * width of the thinnest line.
- * ponytail: a hundred shapes that each fill the screen are slow to turn. Leave out what is all hidden then.
+ * width of the thinnest line. What would take too long is painted coarser: that is what keeps a
+ * scene of 200 shapes that each fill the screen from stopping the watch.
  */
 internal class ScenePainter(private val scene: Scene, private val extent: Extent, private val thin: Float) {
     val cells = if (scene.bars.isEmpty()) null else Cells(scene)
     private val legs = scene.nodes.associateWith { it.legs() }
+    private val work = scene.nodes.map { it.work() } // of each node, at a scale of 1
     private var faces = IntArray(0)
     private var facesFor: Pair<Int, Int>? = null
 
@@ -52,9 +62,11 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
     var pixels = IntArray(0)
         private set
     private var nearness = FloatArray(0) // of each pixel
-    private var width = 0
+    internal var width = 0
+        private set
     private var height = 0
-    private var grain = 1
+    private var grain = 1f
+    private var thinnest = 1f
 
     // The origin of the scene, and a step along each of its axes: to the right, down and towards you, in pixels.
     private var originX = 0f
@@ -65,11 +77,14 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
     private var scale = 1f
     private lateinit var eye: Eye
 
-    /** The middle of the scene in the middle of the screen, a unit being [scale] pixels. Only the layers up to [layer], if there is one. With a [grain] of 2, each pixel is made of four. */
-    fun render(eye: Eye, width: Int, height: Int, scale: Float, layer: Int? = null, grain: Int = 1) {
+    /** The middle of the scene in the middle of the screen, a unit being [scale] pixels. Only the layers up to [layer], if there is one. If it [isStill], there is time to make each pixel of four. */
+    fun render(eye: Eye, width: Int, height: Int, scale: Float, layer: Int? = null, isStill: Boolean = false) {
+        fun fits(grain: Float) = (grain <= 1 || isStill) && work(scale * grain, width * height * grain * grain) <= if (isStill) WORK_STILL else WORK_MOVING
+        val grain = GRAINS.firstOrNull(::fits) ?: GRAINS.last()
         this.eye = eye
-        this.width = width * grain
-        this.height = height * grain
+        this.width = (width * grain).toInt()
+        this.height = (height * grain).toInt()
+        thinnest = maxOf(thin * grain, minOf(thin, MIN_THIN))
         this.scale = scale * grain
         this.grain = grain
         val size = this.width * this.height
@@ -95,19 +110,32 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
             if (layer != null && node.shape != Shape.LINE && (node.points.first().z + node.points.last().z) / 2 > layer + 1) continue
             if (node.shape == Shape.BALL) paintBall(node, color)
             else if (node.isSolid) paintBox(node, color)
-            else for ((a, b) in legs.getValue(node)) if (layer == null || (a.z + b.z) / 2 <= layer + 1) paintLeg(node, a, b, color)
+            else legs.getValue(node).let { all ->
+                all.forEachIndexed { i, (a, b) -> if (layer == null || (a.z + b.z) / 2 <= layer + 1) paintLeg(node, a, b, color, isEnd = all.getOrNull(i + 1)?.first != b) }
+            }
         }
     }
 
-    private val bitmaps = arrayOfNulls<Bitmap>(2) // by grain
+    /** What a frame costs, more or less, with [room] pixels on the screen. */
+    private fun work(scale: Float, room: Float): Float = work.fold(2 * room) { all, (area, layers, each) -> all + minOf(area * scale * scale, room * layers) * each }
+
+    /** The area of what is painted for a node, how often it can fill the screen, and what each pixel of it costs. */
+    private fun Node.work(): Triple<Float, Float, Float> = when {
+        shape == Shape.BALL && !hollow -> Triple((PI * radius * radius).toFloat(), 1f, BALL_WORK)
+        isSolid -> Triple((points[1] - points[0]).let { it.x * it.y + it.y * it.z + it.x * it.z }, 1f, 1f)
+        else -> Triple(legs.getValue(this).fold(0f) { all, (a, b) -> all + (width ?: 0f) * ((b - a).length + (width ?: 0f)) }, LINE_LAYERS, 1f)
+    }
+
+    private val bitmaps = mutableMapOf<Float, Bitmap>() // by grain
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
 
     /** What was made last. */
     fun paint(canvas: Canvas) {
-        val bitmap = bitmaps[grain - 1]?.takeIf { it.width == width && it.height == height }
-            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmaps[grain - 1] = it }
+        if (width == 0 || height == 0) return
+        val bitmap = bitmaps[grain]?.takeIf { it.width == width && it.height == height }
+            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmaps[grain] = it }
         bitmap.copyPixelsFromBuffer(IntBuffer.wrap(pixels, 0, width * height))
-        canvas.drawBitmap(bitmap, null, Rect(0, 0, width / grain, height / grain), smooth)
+        canvas.drawBitmap(bitmap, null, Rect(0, 0, (width / grain).roundToInt(), (height / grain).roundToInt()), smooth)
     }
 
     /** Where a point is on the screen. */
@@ -121,17 +149,17 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
         if (node.hollow || node.shape == Shape.RING || x !in 0 until width || y !in 0 until height) return false
         val front = when (node.shape) { // how much nearer its own surface is
             Shape.BOX -> (node.points[1] - node.points[0]).let { minOf(it.x / abs(eye.near.x), it.y / abs(eye.near.y), it.z / abs(eye.near.z)) } / 2 * scale
-            Shape.BALL -> maxOf(node.radius * scale, thin * grain)
-            else -> lineWidth(node) / 2
+            Shape.BALL -> maxOf(node.radius * scale, thinnest)
+            else -> 0f
         }
-        return nearness[y * width + x] > near(at) + front + thin * grain
+        return nearness[y * width + x] > near(at) + front + 2 * thinnest
     }
 
     private fun x(p: Point) = originX + p.x * right[0] + p.y * right[1] + p.z * right[2]
     private fun y(p: Point) = originY + p.x * down[0] + p.y * down[1] + p.z * down[2]
     private fun near(p: Point) = p.x * near[0] + p.y * near[1] + p.z * near[2]
 
-    private fun lineWidth(node: Node) = maxOf((node.width ?: 0f) * scale, thin * grain)
+    private fun lineWidth(node: Node) = maxOf((node.width ?: 0f) * scale, thinnest)
     private fun shade(axis: Int) = AMBIENT + DIRECT * eye.side(axis) * lightOn(eye.across(AXES[axis]), eye.above(AXES[axis]), eye.nearness(AXES[axis]))
 
     private fun brightness(near: Float): Float {
@@ -159,7 +187,7 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
             val b = if (axis == 2) 1 else 2
             paintSide(
                 originX + x * right[0] + y * right[1] + up * right[2], originY + x * down[0] + y * down[1] + up * down[2], x * near[0] + y * near[1] + up * near[2],
-                right[a], down[a], near[a], right[b], down[b], near[b], color, color lit seam, edge = grain.toFloat(),
+                right[a], down[a], near[a], right[b], down[b], near[b], color, color lit seam, edge = grain,
             )
         }
     }
@@ -180,16 +208,16 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
             val lit = color lit shade(axis)
             paintSide(x, y, d, ax, ay, ad, bx, by1, bd, lit, lit, edge = 0f)
             val edge = lit lit BOX_EDGE
-            val thin = thin * grain / 2
-            paintLine(x, y, d, ax, ay, ad, thin, edge)
-            paintLine(x, y, d, bx, by1, bd, thin, edge)
-            paintLine(x + ax, y + ay, d + ad, bx, by1, bd, thin, edge)
-            paintLine(x + bx, y + by1, d + bd, ax, ay, ad, thin, edge)
+            val line = thinnest / 2
+            paintLine(x, y, d, ax, ay, ad, line, edge)
+            paintLine(x, y, d, bx, by1, bd, line, edge)
+            paintLine(x + ax, y + ay, d + ad, bx, by1, bd, line, edge)
+            paintLine(x + bx, y + by1, d + bd, ax, ay, ad, line, edge)
         }
     }
 
-    /** A stretch of a line, darker towards the far end, with round ends that also fill the bends. */
-    private fun paintLeg(node: Node, a: Point, b: Point, color: Int) {
+    /** A stretch of a line, darker towards the far end, with round ends that also fill the bends. If it is not the [isEnd], the next one has that. */
+    private fun paintLeg(node: Node, a: Point, b: Point, color: Int, isEnd: Boolean) {
         val width = lineWidth(node)
         val (x, y, d) = Triple(x(a), y(a), near(a))
         val dx = x(b) - x
@@ -200,16 +228,19 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
             val at = i.toFloat() / steps
             paintLine(x + dx * at, y + dy * at, d + dd * at, dx / steps, dy / steps, dd / steps, width, color lit brightness(d + dd * (at + 0.5f / steps)))
         }
-        paintDisc(x, y, d + width / 2, width / 2, 0f, color lit brightness(d))
-        paintDisc(x + dx, y + dy, d + dd + width / 2, width / 2, 0f, color lit brightness(d + dd))
+        paintDisc(x, y, d + inFront(width), width / 2, 0f, color lit brightness(d))
+        if (isEnd) paintDisc(x + dx, y + dy, d + dd + inFront(width), width / 2, 0f, color lit brightness(d + dd))
     }
+
+    /** A line is flat, through its middle, but a little nearer than that: one that runs along a side is seen. */
+    private fun inFront(width: Float) = minOf(width / 2, thinnest)
 
     private fun paintLine(x: Float, y: Float, d: Float, dx: Float, dy: Float, dd: Float, width: Float, color: Int) {
         val length = hypot(dx, dy)
         if (length == 0f) return
         val acrossX = -dy / length * width
         val acrossY = dx / length * width
-        paintSide(x - acrossX / 2, y - acrossY / 2, d + width / 2, dx, dy, dd, acrossX, acrossY, 0f, color, color, edge = 0f)
+        paintSide(x - acrossX / 2, y - acrossY / 2, d + inFront(width), dx, dy, dd, acrossX, acrossY, 0f, color, color, edge = 0f)
     }
 
     /** A flat side from [x],[y], as near as [d], along a and b, with an [edge] of so many pixels in a color of its own. */
@@ -273,7 +304,7 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
         val x = x(at)
         val y = y(at)
         val d = near(at)
-        val r = maxOf(node.radius * scale, thin * grain)
+        val r = maxOf(node.radius * scale, thinnest)
         val bright = brightness(d)
         if (node.hollow) return lineWidth(node).let { paintDisc(x, y, d, r + it / 2, r - it / 2, color lit bright) }
         for (row in firstPixel(y - r, height) until firstPixel(y + r, height)) {
