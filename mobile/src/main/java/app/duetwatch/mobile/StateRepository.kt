@@ -250,8 +250,13 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
     // appended() also cuts long text and keeps the newest MAX_MESSAGES.
     var result = out.fold(emptyList<ChatMessage>()) { all, msg -> all.appended(msg) }
     val newest = result.lastOrNull()
-    if (tail != null && atEnd && newest != null && (newest.id.startsWith(SCREEN_ID) || newest.cut) && newest.fromUser == tail.fromUser) {
-        stitched(newest.text, tail.text)?.let { result = result.appended(newest.copy(text = it, cut = false)) }
+    if (tail != null && atEnd && newest != null && newest.fromUser == tail.fromUser) {
+        val whole = stitched(newest.text, tail.text)
+        if (whole != null && (newest.id.startsWith(SCREEN_ID) || newest.cut)) {
+            result = result.appended(newest.copy(text = whole, cut = false, attachments = tail.attachments))
+        } else if (tail.attachments.isNotEmpty() && (whole != null || newest.text.letters().endsWith(tail.text.letters()))) {
+            result = result.appended(newest.copy(attachments = tail.attachments))
+        }
     }
     return copy(messages = result)
 }

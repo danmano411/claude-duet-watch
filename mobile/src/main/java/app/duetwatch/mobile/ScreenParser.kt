@@ -27,6 +27,7 @@ object ScreenParser {
     private val QUOTED = Regex("[^\u2068]{1,20}: \u2068(.+)\u2069", RegexOption.DOT_MATCHES_ALL)
     // "Open", then the file's name between the marks.
     private val FILE = Regex("[^\u2068]{1,20} \u2068([^\u2069]+)\u2069")
+    private val HOST = Regex("[\\p{L}\\d.-]+\\.\\p{L}{2,}")
     // The description of a task's icon, then the task's name, held together by no-break spaces.
     private val TASK = Regex("([^,\n]{1,30}),\u00A0\u2060([^ \n]+)")
     private const val MAX_ATTACHMENTS = 5
@@ -58,6 +59,8 @@ object ScreenParser {
             when {
                 row.text != null -> open = null // bare text directly in the list is a date line
                 row.texts().isEmpty() && row.attachments().isNotEmpty() -> {
+                    val sides = row.flatten().filter { it.button }
+                    if (sides.minOf { it.left } - list.left > list.right - sides.maxOf { it.right }) continue // at the user's side
                     val above = blocks.lastOrNull()?.first()?.takeUnless { it.isUsers() }
                     // At the top of what is shown, the message it came with is out of sight.
                     if (above != null) attached.merge(above, row.attachments()) { a, b -> a + b }
@@ -81,7 +84,7 @@ object ScreenParser {
                 ScreenLine(texts.joinToString("\n"), fromUser = false, cutTop = cut, rows = texts, attachments = attachments)
             } else {
                 val row = rows.single()
-                card(row)?.let { return@mapIndexedNotNull ScreenLine(it, fromUser = false, cutTop = cut) }
+                card(row)?.let { return@mapIndexedNotNull ScreenLine(it, fromUser = false, cutTop = cut, attachments = attachments) }
                 val texts = row.texts()
                 if (texts.isEmpty()) return@mapIndexedNotNull ScreenLine(attachments.joinToString("\n") { it.name }, fromUser = false, attachments = attachments)
                 val leftGap = texts.minOf { it.left } - list.left
@@ -186,9 +189,12 @@ object ScreenParser {
             if (n.children.any { it.button && it.covers(n) }) {
                 val inside = n.flatten()
                 val texts = inside.mapNotNull { t -> t.text?.clean()?.ifEmpty { null } }
-                val name = inside.firstNotNullOfOrNull { it.description?.let(FILE::matchEntire) }?.groupValues?.get(1) ?: texts.firstOrNull()
-                // One text alone is a button such as "Show more"; a dot between two is the task being worked on.
-                if (name == null || texts.size < 2 || "\u00b7" in texts) null else attachment(name, texts.drop(1).joinToString(" \u00b7 "))
+                val file = inside.firstNotNullOfOrNull { it.description?.let(FILE::matchEntire) }?.groupValues?.get(1)
+                when {
+                    file != null -> attachment(file, texts.drop(1).joinToString(" \u00b7 "))
+                    texts.size == 2 && HOST.matches(texts[1]) -> attachment(texts[0], texts[1])
+                    else -> null // another button, such as "Show more", or the task that is being worked on
+                }
             } else {
                 n.task()?.let { attachment(it.groupValues[2].replace('\u00A0', ' ').trimEnd('.', ','), it.groupValues[1]) }
             }

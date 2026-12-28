@@ -60,12 +60,12 @@ class FakeDuetReceiver : BroadcastReceiver() {
                 }
             }
             ACTION_SHAPE -> {
-                // The stored thread without its text: side, status and length of each message.
+                // The stored thread without its text: side, status and length of each message, and how many files, links and tasks.
                 val pending = goAsync()
                 StateRepository.scope.launch {
                     try {
                         val shape = StateRepository.get(context).current().messages
-                            .joinToString(" ") { "${if (it.fromUser) "U" else "C"}:${it.status.name.take(4)}:${it.text.length}" }
+                            .joinToString(" ") { "${if (it.fromUser) "U" else "C"}:${it.status.name.take(4)}:${it.text.length}" + "+${it.attachments.size}".takeIf { _ -> it.attachments.isNotEmpty() }.orEmpty() }
                         android.util.Log.i("FakeDuet", "thread: $shape")
                     } finally { pending.finish() }
                 }

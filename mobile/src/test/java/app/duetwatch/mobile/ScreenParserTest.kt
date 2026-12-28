@@ -357,8 +357,24 @@ class ScreenParserTest {
         assertEquals(emptyList<ScreenLine>(), linesOf(fileRow, moreAbove = true))
     }
 
-    @Test fun aButtonWithOneTextIsNoFile() {
-        assertEquals(listOf(ScreenLine("Here is the plan.", false)), linesOf(saidRow, under(null, "Show more"), moreAbove = false))
+    @Test fun anotherButtonIsNoFile() {
+        for (texts in listOf(arrayOf("Show more"), arrayOf("Two paragraphs.", "Of one message."))) {
+            assertEquals(listOf(ScreenLine("Here is the plan.", false)), linesOf(saidRow, under(null, *texts), moreAbove = false))
+        }
+    }
+
+    @Test fun aFileUnderACardBelongsToTheCard() {
+        assertEquals(listOf(ScreenLine(flightBlock, false, attachments = listOf(plan))), linesOf(flight, fileRow, moreAbove = false))
+    }
+
+    @Test fun aFileUnderAnAnswerTallerThanTheScreenBelongsToIt() {
+        val tail = ScreenLine("The third paragraph.\nThe last paragraph.", false, cutTop = true, attachments = listOf(plan))
+        for (id in listOf("s1", "n1")) for (text in listOf("The first.\nThe third paragraph.\nThe last paragraph.", "The first. The third paragraph. The last paragraph.")) {
+            val known = PhoneState(messages = listOf(ChatMessage(id, text, false, 100L, Status.RECEIVED)))
+            assertEquals(listOf(known.messages[0].copy(attachments = listOf(plan))), known.withScreen(listOf(tail), now = 200L).messages)
+        }
+        val other = PhoneState(messages = listOf(ChatMessage("n1", "Something else.", false, 100L, Status.RECEIVED)))
+        assertEquals(other, other.withScreen(listOf(tail), now = 200L))
     }
 
     // As measured: the icon in front of the task's name is a node under the text, and its description is in the text.
