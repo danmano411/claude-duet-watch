@@ -65,7 +65,7 @@ private val BUBBLE_PADDING_H = 12.dp
 private val BUBBLE_PADDING_V = 8.dp
 private val ITEM_GAP = 4.dp
 private val REPLY_GAP = 4.dp
-private val REPLY_PADDING = 6.dp // three short words fit beside each other on the smaller watch
+private val REPLY_PADDING = 6.dp // little, so that three short words fit beside each other
 private val META_GAP = 2.dp // timestamp/status to bubble
 private val STATUS_TOUCH_PADDING = 10.dp // makes a small tappable label a usable target
 private const val TIME_GAP_MS = 10 * 60 * 1000L // show a timestamp when messages are further apart
@@ -290,9 +290,8 @@ internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String, nth
 @Composable
 fun ChipRow(
     labels: List<String>,
-    @DrawableRes icon: Int?,
+    @DrawableRes icon: Int,
     overflow: TextOverflow = TextOverflow.Ellipsis,
-    enabled: Boolean = true,
     lines: Int = 1,
     onClick: (Int) -> Unit,
 ) {
@@ -300,9 +299,8 @@ fun ChipRow(
         labels.forEachIndexed { i, label ->
             CompactButton(
                 onClick = { onClick(i) },
-                enabled = enabled,
                 colors = ButtonDefaults.filledTonalButtonColors(),
-                icon = icon?.let { { Icon(painterResource(it), contentDescription = null, tint = DuetColors.Accent) } },
+                icon = { Icon(painterResource(icon), contentDescription = null, tint = DuetColors.Accent) },
                 label = { Text(label, maxLines = lines, overflow = overflow) },
             )
         }
