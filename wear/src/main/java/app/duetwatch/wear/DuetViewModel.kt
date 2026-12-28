@@ -93,7 +93,7 @@ class DuetViewModel(
     private val phoneReachable: suspend () -> Boolean,
     private val sendToPhone: suspend (SendRequest) -> Boolean,
     private val finishOnPhone: suspend (messageId: String) -> Boolean, // opens the hand-off to Duet on the phone
-    private val startVoice: () -> Boolean, // false: no mic permission or no recognizer
+    private val startVoice: (goOn: Boolean) -> Boolean, // goOn: after a pause. False: no mic permission or no recognizer
     private val stopVoice: () -> Unit, // stop capturing, the recognizer still delivers a result
     private val openKeyboard: () -> Boolean, // false: no system input on this watch
     private val speak: (text: String, queue: Boolean) -> Unit, // no-op while muted; queue: after what is being read
@@ -128,7 +128,7 @@ class DuetViewModel(
         stopSpeaking() // never transcribe our own voice
         heard = ""
         ended = false
-        if (startVoice()) {
+        if (startVoice(false)) {
             _state.value = UiState.Listening()
             launchJob { limit() }
         } else {
@@ -175,7 +175,7 @@ class DuetViewModel(
      * and what it hears next is added to what it [heard].
      */
     private fun goOn(): Boolean {
-        if (pauseEnds || ended || !startVoice()) return false
+        if (pauseEnds || ended || !startVoice(true)) return false
         _state.value = UiState.Listening(heard)
         return true
     }

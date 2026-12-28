@@ -16,7 +16,7 @@ private const val RMS_MAX_DB = 10f
 
 /**
  * [SpeechRecognizer] with partial results. Create, start, stop and release on the main thread.
- * A fresh recognizer per [start] keeps a restart from hitting "recognizer busy".
+ * Each dictation gets a fresh recognizer, which keeps it from hitting "recognizer busy".
  */
 class VoiceInput(
     private val context: Context,
@@ -27,17 +27,21 @@ class VoiceInput(
 ) {
     private var recognizer: SpeechRecognizer? = null
 
-    /** False when the mic permission is missing or the watch has no recognizer. */
-    fun start(): Boolean {
+    /**
+     * False when the mic permission is missing or the watch has no recognizer. To [goOn] after a pause the same
+     * recognizer is used: a new one would be cut off along with the old one, whose connection it shares.
+     */
+    fun start(goOn: Boolean): Boolean {
         val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!granted || !SpeechRecognizer.isRecognitionAvailable(context)) {
             Log.i(TAG, "voice unavailable (permission=$granted)")
             return false
         }
-        release()
-        val r = SpeechRecognizer.createSpeechRecognizer(context)
-        recognizer = r
-        r.setRecognitionListener(Listener(r))
+        if (!goOn) release()
+        val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also {
+            recognizer = it
+            it.setRecognitionListener(Listener(it))
+        }
         r.startListening(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)

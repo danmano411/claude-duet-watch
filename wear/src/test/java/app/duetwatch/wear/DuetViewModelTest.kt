@@ -51,7 +51,7 @@ class DuetViewModelTest {
             delivered
         },
         finishOnPhone = { id -> finished += id; finishOk },
-        startVoice = { calls += "startVoice"; voiceAvailable },
+        startVoice = { goOn -> calls += if (goOn) "goOn" else "startVoice"; voiceAvailable },
         stopVoice = { calls += "stopVoice" },
         openKeyboard = { keyboardOpened++; keyboardAvailable },
         speak = { text, queue -> spoken += text; queued += queue },
@@ -597,7 +597,7 @@ class DuetViewModelTest {
         assertEquals(UiState.Listening("remind me to"), vm.state.value)
         vm.onPartial("call Sam")
         assertEquals(UiState.Listening("remind me to call Sam"), vm.state.value)
-        assertEquals(3, calls.count { it == "startVoice" })
+        assertEquals(listOf("startVoice", "goOn", "goOn"), calls - "stopSpeaking") // one recognizer for all of it
         assertTrue(sent.isEmpty())
         vm.onEdgeButton()
         vm.onSpeech("call Sam at five")

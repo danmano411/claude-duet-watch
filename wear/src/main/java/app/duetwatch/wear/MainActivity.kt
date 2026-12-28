@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.WindowManager
@@ -55,6 +56,7 @@ private const val ROUTE_BLOCK = "block/{messageId}/{kind}/{nth}"
 /** A [blockRoute], as an intent may ask for one: navigating to anything else would crash. */
 private val BLOCK_ROUTE = Regex("""block/[^/?#]+/[a-z]+/\d+""")
 private const val INPUT_KEY = "text"
+private const val SAME_HOLD_MS = 1_500L
 private const val TAG = "DuetWatch"
 
 /** Each launch, even of the same route, is a new value so the nav host reacts to it. */
@@ -69,6 +71,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var vm: DuetViewModel
     private var request by mutableStateOf(Launch(ROUTE_VOICE, 0))
     private var pendingListen = false
+    private var askedAt = -SAME_HOLD_MS
 
     // Denied or not, listen(): without the permission it falls back to the system input.
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm.listen() }
@@ -127,7 +130,15 @@ class MainActivity : ComponentActivity() {
         val asked = if (intent.component?.className == MESSAGES_ALIAS) ROUTE_CONVERSATION else intent.getStringExtra(EXTRA_ROUTE)
         val route = if (asked != null && (asked == ROUTE_CONVERSATION || BLOCK_ROUTE.matches(asked))) asked else ROUTE_VOICE
         show(route)
-        pendingListen = route == ROUTE_VOICE && !vm.endDictation() // the key again while listening: done talking
+        if (route != ROUTE_VOICE) {
+            pendingListen = false
+            return
+        }
+        // One hold of the key can arrive twice. The second must not count as the key again, which ends dictation.
+        val now = SystemClock.elapsedRealtime()
+        val same = now - askedAt < SAME_HOLD_MS
+        askedAt = now
+        if (!same) pendingListen = !vm.endDictation()
     }
 
     override fun onResume() {

@@ -27,6 +27,7 @@ Open Duet Watch on the phone. The rows show what is done; only Auto-start has to
 | Unused app pause | Should read Off. If not, open the app settings from here and turn off "Pause app activity if unused". |
 | Auto-start (Redmagic) | Settings > Battery > Apps AI-control > By strategy: set Duet Watch and Claude Duet to Allowed under Auto-start, Secondary launch and Background running. Without it the phone can stop or freeze them when the screen is off. |
 | Updates | Tap Allow, so the app can install its own updates. |
+| Dictation | "You end it": pause as long as you like, then tap the mic, or hold the watch's key again, to send. "A pause ends it": the message goes out when you stop talking. Listening always stops after a minute without a new word, or after five minutes; what you said is sent. |
 | Watch-sized replies (optional) | Only about 170 characters of each Duet message reach the watch while Duet is closed. This opens a note that asks Duet for short messages, and tells it how to write schedules, tables and the rest. Read it and send it yourself. After that, watch messages end with ⌚ so Duet can tell them apart. |
 | Duet screen sync (optional) | Duet sends no notification while it is open on the phone. This accessibility service copies the open conversation to the watch, if it is the channel above. Duet has to be in English for that. It only reads: it never types or taps. |
 | Lock from watch (optional) | Adds a Lock phone button to the watch's Messages screen. After it, the phone wants its PIN. Turn it off here before you uninstall the app. |
@@ -39,7 +40,7 @@ If Google Play Protect shows "App scan recommended", tap Scan app, then Install.
 
 ## Button, tile and watch face
 
-- **Button:** Settings > Advanced features > Customize keys > Double press > Duet Watch.
+- **Button:** Settings > Advanced features > Customize keys > Double press > Duet Watch. To talk with a long press instead, make Duet Watch the digital assistant: Settings > Apps > Choose default apps > Digital assistant app.
 - **Tile:** swipe to the end of the tiles, tap Add tile, pick Duet Watch. Tap the text for the conversation, or for the day when it shows an event, and the mic to talk.
 - **Watch face:** in an image slot, Duet Watch opens the voice screen. In a short text slot, Duet countdown shows the time left to the next countdown in the conversation. For a face of its own, see [Duet Watch face](#duet-watch-face).
 
