@@ -31,6 +31,7 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -125,6 +126,8 @@ class MainActivity : Activity() {
                 ErrorCode.ERR_NO_USER_PERMISSION -> "Samsung Health has not allowed this app to read your scores yet."
                 else -> "Samsung Health error ${e.errorCode}."
             }
+        } catch (e: TimeoutCancellationException) {
+            "Samsung Health did not answer. Open it once, then come back."
         }
     }
 }
