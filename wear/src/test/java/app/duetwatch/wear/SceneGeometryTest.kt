@@ -42,12 +42,15 @@ class SceneGeometryTest {
 
     /** The hues of what a straight look from the eye meets first at a place on the screen, worked out without the painter: more than one if they are as good as equally near. */
     private fun truth(scene: Scene, eye: Eye, from: Point, equal: Float): Set<Hue?> {
+        fun ball(at: Point, radius: Float) = (at - from).let { c ->
+            val along = eye.nearness(c)
+            val left = radius * radius - (c.x * c.x + c.y * c.y + c.z * c.z - along * along)
+            if (left < 0) null else along + sqrt(left)
+        }
         val hits = scene.nodes.mapNotNull { n ->
-            if (n.shape == Shape.BALL) (n.points[0] - from).let { c ->
-                val along = eye.nearness(c)
-                val left = n.radius * n.radius - (c.x * c.x + c.y * c.y + c.z * c.z - along * along)
-                if (left < 0) null else along + sqrt(left) to n.hue
-            } else out(n.points[0], n.points[1], from, eye.near)?.let { it to n.hue }
+            if (n.shape == Shape.BALL) ball(n.points[0], n.radius)?.let { it to n.hue }
+            else if (n.shape == Shape.LINE) n.points.zipWithNext { a, b -> (0..100).mapNotNull { ball(a + (b - a) * (it / 100f), n.width!! / 2) } }.flatten().maxOrNull()?.let { it to n.hue }
+            else out(n.points[0], n.points[1], from, eye.near)?.let { it to n.hue }
         } + scene.bars.mapNotNull { b ->
             out(Point(b.columns.first.toFloat(), b.y.toFloat(), b.layers.first.toFloat()), Point(b.columns.last + 1f, b.y + 1f, b.layers.last + 1f), from, eye.near)?.let { it to b.hue }
         }
@@ -69,7 +72,9 @@ class SceneGeometryTest {
     }
 
     /** Every pixel shows what is in front there. Where two things meet, a pixel may be of either. */
-    private fun assertSeenRight(scene: Scene, eye: Eye, isStill: Boolean = false) {
+    private fun assertSeenRight(scene: Scene, eye: Eye, isStill: Boolean = false) = assertEquals("$scene ${eye.near}", 0, wrong(scene, eye, isStill))
+
+    private fun wrong(scene: Scene, eye: Eye, isStill: Boolean = false): Int {
         val extent = Extent(scene)
         val scale = SIZE / 2 / extent.reach
         val painter = ScenePainter(scene, extent, thin = 0.01f)
@@ -88,7 +93,19 @@ class SceneGeometryTest {
             if (listOf(i - 1, i + 1, i - side, i + side).any { truth[it] != truth[i] }) continue
             if (hue(painter.pixels[i], hues) !in truth[i]) wrong++
         }
-        assertEquals("$scene ${eye.near}", 0, wrong)
+        return wrong
+    }
+
+    @Test fun aWideLineIsAPipe() {
+        val road = "line -3,-2,0.1>3,-2,0.1>3,2,0.1 w0.8 red"
+        val lines = listOf(
+            scene("box 0,0,0 8x8x0.2 green", road),
+            scene("box 0,0,0.1 8x8x0.2 green", road),
+            scene("box 0,0,0 8x0.4x6 green", "line -3,0.2,0>3,0.2,0 w0.8 red"),
+            scene("box 0,0,0 2 green", "line -3,0,0>3,0,0 w0.8 red"),
+            scene("box 0,0,0 8x8x0.01 green", "line -3,0,-0.5>3,0,-0.5 w0.8 red"),
+        )
+        for (scene in lines) for (eye in views) assertTrue("$scene ${eye.near}", wrong(scene, eye) < 20) // of 25,600
     }
 
     private val views = listOf(-0.55f to 0.5f, 0.6f to 0.15f, 2.3f to 0.9f, 4f to -0.6f, 1.2f to 1.5f).map { (yaw, pitch) -> Eye(yaw, pitch) }
@@ -137,6 +154,8 @@ class SceneGeometryTest {
         }
         val rings = List(200) { "ring 0,0,0 r${if (it % 2 == 0) 3 else 4} w6 red" }.joinToString("; ")
         assertEquals(listOf(113, 113), listOf(side(rings, false), side(rings, true)))
+        assertEquals(113, side(List(200) { "ball 0,0,0 r3 hollow" }.joinToString("; "), false))
+        assertEquals(454, side("ring 0,0,0 r3 w2", false, zoom = 4f)) // most of it is not on the screen
         assertEquals(listOf(454, 908), listOf(side("box 0,0,0 2 red; ball 0,0,2 r1 blue", false), side("box 0,0,0 2 red; ball 0,0,2 r1 blue", true)))
     }
 

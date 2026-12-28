@@ -36,8 +36,7 @@ private const val WORK_STILL = 30e6f
 private const val BALL_WORK = 8f // of a pixel of a ball
 
 private const val SAME = 0.05f // pixels: of two things as near to you as this, the later one is seen
-private const val MIN_THIN = 0.5f // pixels: a line that is less falls between them
-private const val LINE_LAYERS = 3f // how often a line is painted over itself where it bends, more or less
+private const val MIN_THIN = 1f // pixels: a line that is less falls between them
 private const val OVERLAP = 0.02f // pixels, so that rounding leaves no gap between two sides that touch
 
 /** From -1 to 1, by how much a side that looks [right], [up] and [near] is turned to the light: that is on the left, above and behind you. */
@@ -52,7 +51,7 @@ private fun lightOn(right: Float, up: Float, near: Float) = -0.40f * right + 0.7
 internal class ScenePainter(private val scene: Scene, private val extent: Extent, private val thin: Float) {
     val cells = if (scene.bars.isEmpty()) null else Cells(scene)
     private val legs = scene.nodes.associateWith { it.legs() }
-    private val work = scene.nodes.map { it.work() } // of each node, at a scale of 1
+    private val areas = scene.nodes.flatMap { it.areas() }
     private var faces = IntArray(0)
     private var facesFor: Pair<Int, Int>? = null
 
@@ -79,9 +78,9 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
 
     /** The middle of the scene in the middle of the screen, a unit being [scale] pixels. Only the layers up to [layer], if there is one. If it [isStill], there is time to make each pixel of four. */
     fun render(eye: Eye, width: Int, height: Int, scale: Float, layer: Int? = null, isStill: Boolean = false) {
-        fun fits(grain: Float) = (grain <= 1 || isStill) && work(scale * grain, width * height * grain * grain) <= if (isStill) WORK_STILL else WORK_MOVING
-        val grain = GRAINS.firstOrNull(::fits) ?: GRAINS.last()
         this.eye = eye
+        fun fits(grain: Float) = (grain <= 1 || isStill) && work(scale * grain, width * grain, height * grain) <= if (isStill) WORK_STILL else WORK_MOVING
+        val grain = GRAINS.firstOrNull(::fits) ?: GRAINS.last()
         this.width = (width * grain).toInt()
         this.height = (height * grain).toInt()
         thinnest = maxOf(thin * grain, minOf(thin, MIN_THIN))
@@ -116,14 +115,27 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
         }
     }
 
-    /** What a frame costs, more or less, with [room] pixels on the screen. */
-    private fun work(scale: Float, room: Float): Float = work.fold(2 * room) { all, (area, layers, each) -> all + minOf(area * scale * scale, room * layers) * each }
+    /** Something that is painted in one go: how large it is, how far it goes from its [middle], and what a pixel of it costs. */
+    private class Area(val size: Float, val middle: Point, val reach: Float, val cost: Float = 1f)
 
-    /** The area of what is painted for a node, how often it can fill the screen, and what each pixel of it costs. */
-    private fun Node.work(): Triple<Float, Float, Float> = when {
-        shape == Shape.BALL && !hollow -> Triple((PI * radius * radius).toFloat(), 1f, BALL_WORK)
-        isSolid -> Triple((points[1] - points[0]).let { it.x * it.y + it.y * it.z + it.x * it.z }, 1f, 1f)
-        else -> Triple(legs.getValue(this).fold(0f) { all, (a, b) -> all + (width ?: 0f) * ((b - a).length + (width ?: 0f)) }, LINE_LAYERS, 1f)
+    private fun Node.areas(): List<Area> {
+        val wide = width ?: 0f
+        return when {
+            shape == Shape.BALL -> (radius + if (hollow) wide / 2 else 0f).let { listOf(Area((PI * it * it).toFloat(), points[0], it, if (hollow) 1f else BALL_WORK)) }
+            isSolid -> (points[1] - points[0]).let { side -> listOf(side.x * side.y, side.y * side.z, side.x * side.z).map { Area(it, points[0] + side * 0.5f, side.length / 2) } }
+            else -> legs.getValue(this).map { (a, b) -> (b - a).length.let { Area(wide * (it + wide), (a + b) * 0.5f, (it + wide) / 2) } }
+        }
+    }
+
+    /** What a frame costs, more or less: each area fills the screen at the most, and one that is not on it costs nothing. */
+    private fun work(scale: Float, width: Float, height: Float): Float {
+        var all = 2 * width * height
+        for (area in areas) {
+            val from = area.middle - extent.middle
+            if ((abs(eye.across(from)) - area.reach) * scale > width / 2 || (abs(eye.above(from)) - area.reach) * scale > height / 2) continue
+            all += minOf(area.size * scale * scale, width * height) * area.cost
+        }
+        return all
     }
 
     private val bitmaps = mutableMapOf<Float, Bitmap>() // by grain
@@ -228,11 +240,12 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
             val at = i.toFloat() / steps
             paintLine(x + dx * at, y + dy * at, d + dd * at, dx / steps, dy / steps, dd / steps, width, color lit brightness(d + dd * (at + 0.5f / steps)))
         }
-        paintDisc(x, y, d + inFront(width), width / 2, 0f, color lit brightness(d))
-        if (isEnd) paintDisc(x + dx, y + dy, d + dd + inFront(width), width / 2, 0f, color lit brightness(d + dd))
+        val isRound = node.shape == Shape.LINE // the bends of a ring are too slight, and too many
+        paintDisc(x, y, d + inFront(width), width / 2, 0f, color lit brightness(d), isRound)
+        if (isEnd) paintDisc(x + dx, y + dy, d + dd + inFront(width), width / 2, 0f, color lit brightness(d + dd), isRound)
     }
 
-    /** A line is flat, through its middle, but a little nearer than that: one that runs along a side is seen. */
+    /** How much nearer than its middle a line is at the least, even at its sides: one that runs along a side is seen. */
     private fun inFront(width: Float) = minOf(width / 2, thinnest)
 
     private fun paintLine(x: Float, y: Float, d: Float, dx: Float, dy: Float, dd: Float, width: Float, color: Int) {
@@ -240,12 +253,12 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
         if (length == 0f) return
         val acrossX = -dy / length * width
         val acrossY = dx / length * width
-        paintSide(x - acrossX / 2, y - acrossY / 2, d + inFront(width), dx, dy, dd, acrossX, acrossY, 0f, color, color, edge = 0f)
+        paintSide(x - acrossX / 2, y - acrossY / 2, d, dx, dy, dd, acrossX, acrossY, 0f, color, color, edge = 0f, round = width)
     }
 
-    /** A flat side from [x],[y], as near as [d], along a and b, with an [edge] of so many pixels in a color of its own. */
+    /** A flat side from [x],[y], as near as [d], along a and b, with an [edge] of so many pixels in a color of its own. Or, if [round] is its width along b, a pipe. */
     private fun paintSide(
-        x: Float, y: Float, d: Float, ax: Float, ay: Float, ad: Float, bx: Float, by: Float, bd: Float, color: Int, edgeColor: Int, edge: Float,
+        x: Float, y: Float, d: Float, ax: Float, ay: Float, ad: Float, bx: Float, by: Float, bd: Float, color: Int, edgeColor: Int, edge: Float, round: Float = 0f,
     ) {
         val area = ax * by - ay * bx
         if (abs(area) < 1e-3f) return // seen from its edge
@@ -260,6 +273,7 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
         val dPerY = ad * aPerY + bd * bPerY
         val pixels = pixels
         val nearness = nearness
+        val inFront = inFront(round)
         val first = firstPixel(y + minOf(0f, ay) + minOf(0f, by) - OVERLAP, height)
         val end = firstPixel(y + maxOf(0f, ay) + maxOf(0f, by) + OVERLAP, height)
         for (row in first until end) {
@@ -276,8 +290,9 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
             var b = b0 + bPerX * across
             var n = d + dPerY * downBy + dPerX * across
             for (i in row * width + from until row * width + until) {
-                if (n >= nearness[i] - SAME) {
-                    nearness[i] = n
+                val at = if (round == 0f) n else n + maxOf(inFront, round * sqrt((b * (1 - b)).coerceAtLeast(0f)))
+                if (at >= nearness[i] - SAME) {
+                    nearness[i] = at
                     pixels[i] = if (a < edge * aPixel || b < edge * bPixel || a > 1 - edge * aPixel || b > 1 - edge * bPixel) edgeColor else color
                 }
                 a += aPerX
@@ -323,16 +338,18 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
         }
     }
 
-    /** Facing you, all of it as near as [d], with a hole as wide as [inner]. */
-    private fun paintDisc(x: Float, y: Float, d: Float, r: Float, inner: Float, color: Int) {
+    /** Facing you, all of it as near as [d], with a hole as wide as [inner]. Or, if it [isRound], nearer towards its middle. */
+    private fun paintDisc(x: Float, y: Float, d: Float, r: Float, inner: Float, color: Int, isRound: Boolean = false) {
         for (row in firstPixel(y - r, height) until firstPixel(y + r, height)) {
             val downBy = row + 0.5f - y
             val half = sqrt((r * r - downBy * downBy).coerceAtLeast(0f))
             for (column in firstPixel(x - half, width) until firstPixel(x + half, width)) {
                 val across = column + 0.5f - x
                 val i = row * width + column
-                if (d < nearness[i] - SAME || across * across + downBy * downBy < inner * inner) continue
-                nearness[i] = d
+                val out = across * across + downBy * downBy
+                val at = if (isRound) maxOf(d, d - inFront(2 * r) + sqrt((r * r - out).coerceAtLeast(0f))) else d
+                if (at < nearness[i] - SAME || out < inner * inner) continue
+                nearness[i] = at
                 pixels[i] = color
             }
         }
