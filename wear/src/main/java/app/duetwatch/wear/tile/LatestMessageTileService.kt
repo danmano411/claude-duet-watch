@@ -41,6 +41,9 @@ import app.duetwatch.shared.toPhoneState
 import app.duetwatch.wear.EXTRA_ROUTE
 import app.duetwatch.wear.MainActivity
 import app.duetwatch.wear.R
+import app.duetwatch.wear.ROUTE_CONVERSATION
+import app.duetwatch.wear.blockRoute
+import com.google.android.gms.wearable.DataMap
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import java.time.Duration
@@ -88,7 +91,7 @@ class LatestMessageTileService : TileService() {
         val read = readState()
         val line = tileLine(read.getOrNull(), readFailed = read.isFailure, is24Hour = DateFormat.is24HourFormat(this))
         val layout = materialScope(this@LatestMessageTileService, requestParams.deviceConfiguration, false, colors) {
-            val toText = clickable(launch(line.route))
+            val toText = clickable(launch(line.schedule?.let { blockRoute(it.messageId, "schedule", it.nth) } ?: ROUTE_CONVERSATION))
             val toVoice = clickable(launch(null))
             primaryLayout(
                 mainSlot = {
@@ -137,10 +140,12 @@ class LatestMessageTileService : TileService() {
 }
 
 /** The phone's state item. Success(null): the phone never wrote it. Failure: the Wearable API could not be read. */
-internal suspend fun Context.readState(): Result<PhoneState?> = try {
-    val items = Wearable.getDataClient(this).getDataItems(Uri.parse("wear://*${Protocol.PATH_STATE}")).await()
+internal suspend fun Context.readState(): Result<PhoneState?> = readItem(Protocol.PATH_STATE) { it.toPhoneState() }
+
+internal suspend fun <T> Context.readItem(path: String, read: (DataMap) -> T): Result<T?> = try {
+    val items = Wearable.getDataClient(this).getDataItems(Uri.parse("wear://*$path")).await()
     try {
-        Result.success(items.firstOrNull()?.let { DataMapItem.fromDataItem(it).dataMap.toPhoneState() })
+        Result.success(items.firstOrNull()?.let { read(DataMapItem.fromDataItem(it).dataMap) })
     } finally {
         items.release()
     }

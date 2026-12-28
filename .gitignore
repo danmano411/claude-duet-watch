@@ -2,6 +2,8 @@
 .gradle/
 build/
 local.properties
+# Samsung's kit: may not be passed on.
+/scores/libs/
 *.apk
 *.aab
 captures/

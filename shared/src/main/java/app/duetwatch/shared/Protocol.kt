@@ -6,6 +6,7 @@ object Protocol {
     const val CAPABILITY_PHONE = "duet_phone" // advertised by mobile in res/values/wear.xml
     const val PATH_SEND = "/duet/send"        // watch -> phone message, payload = SendRequest.toBytes()
     const val PATH_STATE = "/duet/state"      // phone -> watch DataItem holding PhoneState
+    const val PATH_SCORES = "/duet/scores"    // phone -> watch DataItem holding Scores
     const val PATH_LOCK = "/duet/lock"        // watch -> phone: lock now, and ask for the PIN at the next unlock
     const val PATH_LOCKED = "/duet/locked"    // phone -> watch answer, payload = one byte, 1 = locked
     const val PATH_VERSION = "/duet/version"  // phone -> watch: empty, a question. watch -> phone: its version, + " blocked" if it may not install

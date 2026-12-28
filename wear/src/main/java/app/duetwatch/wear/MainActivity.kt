@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 
 /** Intent extra naming the screen to open; the Tile uses [ROUTE_CONVERSATION] or a [blockRoute]. */
 const val EXTRA_ROUTE = "route"
+private const val MESSAGES_ALIAS = "app.duetwatch.wear.MessagesActivity" // in the manifest
 const val ROUTE_VOICE = "voice"
 const val ROUTE_CONVERSATION = "conversation"
 private const val ROUTE_BLOCK = "block/{messageId}/{kind}/{nth}"
@@ -123,7 +124,7 @@ class MainActivity : ComponentActivity() {
 
     /** Launcher, ASSIST, VOICE_COMMAND or the Tile: open the asked-for screen, and start listening on the voice one. */
     private fun onLaunch(intent: Intent) {
-        val asked = intent.getStringExtra(EXTRA_ROUTE)
+        val asked = if (intent.component?.className == MESSAGES_ALIAS) ROUTE_CONVERSATION else intent.getStringExtra(EXTRA_ROUTE)
         val route = if (asked != null && (asked == ROUTE_CONVERSATION || BLOCK_ROUTE.matches(asked))) asked else ROUTE_VOICE
         show(route)
         pendingListen = route == ROUTE_VOICE

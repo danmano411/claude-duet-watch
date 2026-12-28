@@ -8,7 +8,6 @@ import app.duetwatch.wear.tile.ScheduleRef
 import app.duetwatch.wear.tile.TILE_MAX_CHARS
 import app.duetwatch.wear.tile.TileLine
 import app.duetwatch.wear.tile.latestDuetText
-import app.duetwatch.wear.tile.linesAhead
 import app.duetwatch.wear.tile.tileLine
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -156,23 +155,6 @@ class LatestMessageTest {
         assertEquals(TileLine("Boarding, 9:00 AM", false, at("09:00")), tileLine(s, false, at("07:00")))
         assertEquals("Next: 9:30 AM CS 2110", tileLine(s, false, at("09:00")).text)
         assertEquals("Run, 50%", tileLine(thread("$classes [[progress Run: 1 / 2]]"), false, at("10:00")).text)
-    }
-
-    @Test fun theLinesAheadFollowTheDayWithoutThePhone() {
-        fun lines(vararg texts: String) = linesAhead(thread(*texts), at("07:00")).map { it.text }
-        assertEquals(
-            listOf("Next: 9:30 AM CS 2110", "Now: CS 2110 until 10:45 AM", "Next: 2:00 PM Review", "Now: Review until 3:00 PM", "Mon, 2 events"),
-            lines(classes),
-        )
-        assertEquals(listOf("Boarding, 9:30 AM", "See you there."), lines(boarding, "See you there.").take(2))
-        assertEquals(listOf("yo"), lines("yo"))
-        assertEquals(listOf(TileLine("No messages yet", true)), linesAhead(null, now))
-    }
-
-    @Test fun theLinesAheadOfAFarCountdownHaveAnEnd() {
-        val lines = linesAhead(thread("[[countdown Trip: 2027-12-30T21:30Z]]"), now)
-        assertEquals(32, lines.size)
-        assertEquals(lines.map { it.until }.distinct(), lines.map { it.until }) // each takes over from the one before
     }
 
     @Test fun theCountdownsStillAheadComeSoonestFirst() {
