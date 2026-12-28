@@ -20,6 +20,7 @@ import app.duetwatch.wear.ui.minus
 import app.duetwatch.wear.ui.plus
 import app.duetwatch.wear.ui.times
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.sqrt
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -225,5 +226,26 @@ class SceneGeometryTest {
         val cell = voxels("8x1 z0", "4.#")
         assertEquals(false, behind(1.5f, cell, tilt = 0.1f)) // the eye is on the left, the cell on the right
         assertEquals(true, behind(-1.65f, cell, tilt = 0.1f))
+    }
+
+    @Test fun aNameIsWrittenOnItsOwnBox() {
+        val house = Scene(listOf("box 0,0,0.5 4x3x1", "box 0,0,1.5 4x3x1", "box 0,0,2.1 4.4x3.4x0.2", "box 0,-1.5,0.4 0.6x0.1x0.8", "box 0,0,0.5 1x1x0.5").map { space(it) })
+        val (ground, upper, roof, door, inside) = house.nodes
+        for (yaw in listOf(-0.6f, -0.3f, 0.3f, 0.6f)) for (tilt in listOf(0.2f, 0.5f)) for (isStill in listOf(false, true)) ScenePainter(house, Extent(house), thin = 1f).run {
+            render(Eye(yaw, tilt), SIZE, SIZE, 24f, isStill = isStill)
+            val names = listOf(roof, upper, ground).map { openSide(it)!!.at }
+            assertEquals(names, names.sortedBy { screenY(it) }) // from the top down, each on its own floor
+            assertEquals(2.2f, names[0].z, 0.001f)
+            assertEquals(listOf(1.5f, 0.5f), names.drop(1).map { it.z })
+            assertTrue(names[2].y != -1.5f) // the door is in front of that side
+            assertTrue(openSide(door)!!.room < openSide(upper)!!.room)
+            assertEquals(null, openSide(inside))
+            for (edgeOn in listOf(Eye(yaw, 1.5707964f), Eye(0.001f, tilt), Eye(yaw, 0.001f))) {
+                render(edgeOn, SIZE, SIZE, 40f)
+                assertEquals(null, openSide(inside))
+            }
+            render(Eye(yaw, tilt), SIZE, SIZE, 400f) // the walls are off the screen
+            for (box in house.nodes) openSide(box)?.let { assertTrue(hypot(screenX(it.at) - SIZE / 2, screenY(it.at) - SIZE / 2) <= SIZE / 2 + 1) }
+        }
     }
 }
