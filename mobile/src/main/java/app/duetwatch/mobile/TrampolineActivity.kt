@@ -81,7 +81,8 @@ class TrampolineActivity : Activity() {
  */
 fun Context.shareToDuet(pkg: String, text: String): Boolean {
     // Duet puts a share in whichever channel was open last, so the right one is opened first.
-    if (!openChannel(pkg)) toast("Check the channel in Duet before you send.")
+    // Named, because the message may have been spoken before another channel was chosen.
+    toast(if (openChannel(pkg)) "Channel: ${Settings(this).channel.title}" else "Check the channel in Duet before you send.")
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return try {
         startActivity(send)

@@ -99,7 +99,7 @@ class DuetScreenReader : AccessibilityService() {
         last = screen
         Log.i(TAG, "duet screen: ${screen.lines.size} messages, atEnd=${screen.atEnd}")
         val repo = StateRepository.get(this)
-        StateRepository.scope.launch { repo.update { it.withScreen(screen.lines, screen.atEnd) } }
+        StateRepository.scope.launch { repo.update { it.withScreen(screen, Settings(this@DuetScreenReader).channel) } }
     }
 
     override fun onInterrupt() = Unit

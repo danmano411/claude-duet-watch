@@ -57,8 +57,6 @@ private val Colors = darkColorScheme(
     surface = Color.Black, onSurface = Color.White,
 )
 
-private val Channel.title get() = if (name == MAIN) "Everything" else name
-
 private data class App(val label: String, val pkg: String)
 
 class MainActivity : ComponentActivity() {
@@ -89,6 +87,7 @@ private fun Checklist() {
     var watchError by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
     var channel by remember { mutableStateOf(settings.channel) }
+    val unnamed by DuetNotificationListener.unnamed.collectAsState()
     var pickingChannel by remember { mutableStateOf(false) }
     var watchReplies by remember { mutableStateOf(settings.watchReplies) }
     var noteSent by remember { mutableIntStateOf(settings.instructionsSent) }
@@ -149,8 +148,9 @@ private fun Checklist() {
             }
         }
 
-        Item("Duet channel", channel.title, true,
-            "Messages from the watch go to this channel, and only its messages reach the watch. Another channel can be picked here after its first notification.",
+        Item("Duet channel", if (unnamed) "Not named by Duet" else channel.title, !unnamed,
+            if (unnamed) "This version of Duet does not say which channel a message is from, so none is passed on. Update Claude Duet."
+            else "Messages from the watch go to this channel, and only its messages reach the watch. Another channel can be picked here after its first notification.",
             if (pickingChannel) "Cancel" else "Choose") { pickingChannel = !pickingChannel }
         if (pickingChannel) {
             Column(Modifier.background(Panel, Shape).padding(8.dp)) {

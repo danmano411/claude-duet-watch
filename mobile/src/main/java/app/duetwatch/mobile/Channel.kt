@@ -4,4 +4,6 @@ package app.duetwatch.mobile
 const val MAIN = ""
 
 /** One of Duet's channels, as its notifications name it. */
-data class Channel(val id: String, val name: String)
+data class Channel(val id: String, val name: String) {
+    val title get() = name.ifEmpty { "Everything" }
+}

@@ -10,6 +10,7 @@ import android.graphics.drawable.Icon
 import android.os.Process
 import android.service.notification.StatusBarNotification
 import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Status
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -106,9 +107,46 @@ class ChannelTest {
         settings.remember(Channel(news.id, "News of the day"))
         assertEquals(Channel(news.id, "News of the day"), settings.channel)
         assertEquals(listOf(settings.channel), settings.channels)
+        settings.channel = news // the picker still showed the old name
+        settings.remember(Channel(news.id, "News of the day"))
+        assertEquals("News of the day", settings.channel.name)
         settings.forgetChannels()
         assertEquals(Channel("", MAIN), settings.channel)
         assertEquals(emptyList<Channel>(), settings.channels)
+    }
+
+    @Test fun aPickedChannelDropsTheOldOnesReply() {
+        post(main())
+        settings.channel = news
+        DuetNotificationListener.channelChanged(context)
+        assertEquals(emptyList<String>(), sentTo())
+    }
+
+    @Test fun aHeldMessageWaitsForItsOwnChannel() {
+        val keyguard = shadowOf(context.getSystemService(android.app.KeyguardManager::class.java))
+        post(main())
+        keyguard.setIsDeviceLocked(true)
+        assertEquals(Status.HELD, runBlocking { DuetSender(context).send("hi") })
+        post(news())
+        keyguard.setIsDeviceLocked(false)
+        assertEquals(listOf("to main"), sentTo())
+    }
+
+    @Test fun onlyTheWatchedChannelIsReadOffTheScreen() {
+        fun texts(channel: String?) = PhoneState().withScreen(Screen(listOf(ScreenLine("hello", false)), atEnd = true, channel), settings.channel).messages.map { it.text }
+        assertEquals(listOf("hello"), texts(MAIN))
+        assertEquals(emptyList<String>(), texts("ai-news"))
+        assertEquals(emptyList<String>(), texts(null))
+        settings.channel = news
+        assertEquals(listOf("hello"), texts("ai-news"))
+        assertEquals(emptyList<String>(), texts(MAIN))
+    }
+
+    @Test fun aDuetThatNamesNoChannelIsPointedOut() {
+        post(notification(null, null, "x"))
+        assertEquals(true, DuetNotificationListener.unnamed.value)
+        post(news())
+        assertEquals(false, DuetNotificationListener.unnamed.value)
     }
 
     @Test fun aHeldMessageIsNeitherLostNorSentToTheNextChannel() {

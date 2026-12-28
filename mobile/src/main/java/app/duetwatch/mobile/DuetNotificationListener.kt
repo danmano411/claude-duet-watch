@@ -103,12 +103,13 @@ class DuetNotificationListener : NotificationListenerService() {
         val settings = Settings(this)
         val channel = NotificationParser.channel(sbn.notification)
         if (channel != null) settings.remember(channel)
+        val parsed = NotificationParser.parse(sbn)
+        if (channel != null || parsed.replyAction != null) unnamed.value = channel == null
         // Neither its messages nor its reply action: a watch message answered through it would land in that channel.
         if (!settings.isWatched(channel)) {
             Log.i(TAG, "ignored a notification from another Duet channel, named=${channel != null}")
             return
         }
-        val parsed = NotificationParser.parse(sbn)
         parsed.replyAction?.let { ReplyCache.set(pkg, it) }
         // Duet writes its refusal of a locked reply into the thread as if the user had said it.
         val (refusals, messages) = parsed.messages.partition { it.fromUser && LOCKED_NOTICE in it.text }
@@ -140,6 +141,9 @@ class DuetNotificationListener : NotificationListenerService() {
         /** True once the shade has been read into [ReplyCache] in this process. */
         val connected = MutableStateFlow(false)
 
+        /** Duet's newest message did not say which channel it is from, as before Duet had channels. */
+        val unnamed = MutableStateFlow(false)
+
         /** The chosen Duet app changed: forget the old app's channels, reply action and messages, then re-read the shade. */
         fun packageChanged(context: Context) {
             Settings(context).forgetChannels()
@@ -148,7 +152,7 @@ class DuetNotificationListener : NotificationListenerService() {
 
         /**
          * Another channel was chosen: its messages take the place of the old one's. What was not sent yet
-         * was meant for the old one, so it stays for the user to finish and never goes out by itself.
+         * was meant for the old one, so it never goes out by itself: the user can finish it, and is told which channel it goes to.
          */
         fun channelChanged(context: Context) = sourceChanged(context, ::unsent)
 

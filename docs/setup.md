@@ -22,13 +22,13 @@ Open Duet Watch on the phone. The rows show what is done; only Auto-start has to
 |---|---|
 | Notification access | Turn on Duet Watch. If the switch is grey: App info > menu > Allow restricted settings. |
 | Duet app | Pick Claude Duet. No other app's notifications are read. |
-| Duet channel | The one channel the watch writes to and reads from: Everything, unless you choose another. A channel can be chosen after its first notification. |
+| Duet channel | The one channel the watch writes to and reads from: Everything, unless you choose another. A channel can be chosen after its first notification. Tested with Claude Duet 1.261225; an older one may not name its channels. |
 | Battery | Tap Exempt. |
 | Unused app pause | Should read Off. If not, open the app settings from here and turn off "Pause app activity if unused". |
 | Auto-start (Redmagic) | Settings > Battery > Apps AI-control > By strategy: set Duet Watch and Claude Duet to Allowed under Auto-start, Secondary launch and Background running. Without it the phone can stop or freeze them when the screen is off. |
 | Updates | Tap Allow, so the app can install its own updates. |
 | Watch-sized replies (optional) | Only about 170 characters of each Duet message reach the watch while Duet is closed. This opens a note that asks Duet for short messages, and tells it how to write schedules, tables and the rest. Read it and send it yourself. After that, watch messages end with ⌚ so Duet can tell them apart. |
-| Duet screen sync (optional) | Duet sends no notification while it is open on the phone. This accessibility service copies the open conversation to the watch. It only reads: it never types or taps. |
+| Duet screen sync (optional) | Duet sends no notification while it is open on the phone. This accessibility service copies the open conversation to the watch, if it is the channel above. Duet has to be in English for that. It only reads: it never types or taps. |
 | Lock from watch (optional) | Adds a Lock phone button to the watch's Messages screen. After it, the phone wants its PIN. Turn it off here before you uninstall the app. |
 
 ## Updates
