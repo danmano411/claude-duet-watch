@@ -7,6 +7,8 @@
         <!-- Ground, unlit tick, time and scores, sleep, energy. -->
         <ColorConfiguration id="look" displayName="look" defaultValue="black">
             <ColorOption id="black" displayName="look_black" colors="#FF06080B #FF2B313A #FFF5F7F9 #FF9CD0FF #FFFFCF70" />
+            <ColorOption id="dark_gray" displayName="look_dark_gray" colors="#FF2A2C2F #FF4C4F54 #FFF5F7F9 #FF9CD0FF #FFFFCF70" />
+            <ColorOption id="light_gray" displayName="look_light_gray" colors="#FFDADCDF #FFB0B3B8 #FF1A1C1F #FF1557B0 #FFA85B00" />
             <ColorOption id="slate" displayName="look_slate" colors="#FFA9B5C3 #FF8F9CAC #FF142338 #FF154C9C #FFFFFFFF" />
         </ColorConfiguration>
     </UserConfigurations>

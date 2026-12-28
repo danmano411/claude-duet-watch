@@ -4,5 +4,7 @@
     <string name="messages">Duet messages</string>
     <string name="look">Look</string>
     <string name="look_black">Black</string>
+    <string name="look_dark_gray">Dark gray</string>
+    <string name="look_light_gray">Light gray</string>
     <string name="look_slate">Slate</string>
 </resources>

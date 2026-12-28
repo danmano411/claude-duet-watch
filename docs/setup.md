@@ -46,7 +46,7 @@ If Google Play Protect shows "App scan recommended", tap Scan app, then Install.
 
 A watch face with the time, your sleep score on the left, your energy score on the right, and a button that opens your Duet messages. The more ticks are lit, the higher the score. Tap a score to open it in Samsung Health. The scores need the extra app described under "Your scores". Without it the ticks stay unlit and the rest works.
 
-It needs Wear OS 4 or later. Update the watch app first, then install the face with `adb -s WATCH_IP:PORT install -r duet-watch-face-x.y.z.apk`. Press and hold the current watch face, swipe to the end, tap Add and pick Duet Watch face. For the slate look instead of the black one, press and hold the face, tap the pencil and pick Slate. The face does not update itself: install the new file by hand.
+It needs Wear OS 4 or later. Update the watch app first, then install the face with `adb -s WATCH_IP:PORT install -r duet-watch-face-x.y.z.apk`. Press and hold the current watch face, swipe to the end, tap Add and pick Duet Watch face. It comes in black, dark gray, light gray and slate: press and hold the face, tap the pencil and pick one. The face does not update itself: install the new file by hand.
 
 ## Your scores
 
