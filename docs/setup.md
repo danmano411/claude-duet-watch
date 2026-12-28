@@ -44,19 +44,39 @@ If Google Play Protect shows "App scan recommended", tap Scan app, then Install.
 
 ## Duet Watch face
 
-A watch face with the time, your sleep score on the left, your energy score on the right, and a button that opens your Duet messages. The more ticks are lit, the higher the score. Tap a score to open it in Samsung Health. The scores need the extra app described under "Your scores". Without it the ticks stay unlit and the rest works.
+A watch face with the time, a button that opens your Duet messages, and two sides that show what you choose. It starts with steps on the left and the battery on the right. A value with a scale, such as the battery, fills its side with light. A plain value, such as your heart rate, lights the whole side evenly.
 
-It needs Wear OS 4 or later. Update the watch app first, then install the face with `adb -s WATCH_IP:PORT install -r duet-watch-face-x.y.z.apk`. Press and hold the current watch face, swipe to the end, tap Add and pick Duet Watch face. It comes in black, dark gray, light gray and slate: press and hold the face, tap the pencil and pick one. The face does not update itself: install the new file by hand.
+It needs Wear OS 4 or later. Update the watch app first, then install the face with `adb -s WATCH_IP:PORT install -r duet-watch-face-x.y.z.apk`. Press and hold the current watch face, swipe to the end, tap Add and pick Duet Watch face. The face does not update itself: install the new file by hand.
+
+### Change the sides
+
+Press and hold the face and tap the pencil. Swipe between the pages, and turn the crown to change a look or a color:
+
+- **Look:** black, dark gray, light gray or slate.
+- **Left color** and **Right color:** green, gold, sky, coral, orange or white. On the light looks each one is darker, and white is black.
+- **The two sides:** on the last page, tap the left or the right one and pick what it shows. You can choose steps, battery, heart rate, notifications and whatever else the apps on the watch offer. For the sleep and energy score, see [Your scores](#your-scores).
+
+A tap on a side opens the app behind it, if that app wants it to.
+
+### Make a face of your own
+
+The face has no code, only drawings, and `face/make.py` writes them. The lines at its top hold the colors, the looks, what each side shows first and the number of ticks.
+
+1. Change them and run `python face/make.py`. A new color or look also needs a name in `face/src/main/res/values/strings.xml`.
+2. Change `applicationId` in `face/build.gradle.kts`, so that your face can stand next to this one.
+3. Run `./gradlew :face:assembleDebug` and install `face/build/outputs/apk/debug/face-debug.apk` on the watch.
 
 ## Your scores
 
-The watch face shows the sleep and energy score that Samsung Health works out. Samsung lets an app read them only with its own kit, which may not be passed on, so the small app that does it is not in the releases. To build it:
+The sides of the watch face can show the sleep and energy score that Samsung Health works out. Samsung lets an app read them only with its own kit, which may not be passed on, so the small app that does it is not in the releases. To build it:
 
 1. Get the [Samsung Health Data SDK](https://developer.samsung.com/health/data) and put its `.aar` file in `scores/libs/`.
 2. Run `./gradlew :scores:assembleRelease` and install `scores/build/outputs/apk/release/scores-release.apk` on the phone. Duet Watch must be signed with the same key, so build the phone and watch apps yourself, too. Remove the released ones first: Android does not install yours over them. Yours do not update themselves.
 3. Turn on Developer Mode for Data Read in Samsung Health: Settings > About Samsung Health, tap the version 10 times. Samsung means this mode for testing your own app.
 4. Open Duet Watch scores and tap Allow in Samsung Health.
 5. On a Redmagic, also set Duet Watch scores to Allowed under Secondary launch and Background running (Settings > Battery > Apps AI-control > By strategy). Otherwise the phone does not let Duet Watch wake it, and the scores stop updating.
+
+Then [change the sides](#change-the-sides) of the watch face: the scores are called Duet Watch sleep score and Duet Watch energy score. A tap on one opens it in Samsung Health.
 
 New scores reach the watch within about 15 minutes of reaching the phone. They go from the phone to your watch and nowhere else.
 
