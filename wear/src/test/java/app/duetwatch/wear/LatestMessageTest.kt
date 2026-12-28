@@ -4,6 +4,7 @@ import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Status
 import app.duetwatch.wear.complication.countdownsAhead
+import app.duetwatch.wear.tile.ScheduleRef
 import app.duetwatch.wear.tile.TILE_MAX_CHARS
 import app.duetwatch.wear.tile.TileLine
 import app.duetwatch.wear.tile.latestDuetText
@@ -98,6 +99,62 @@ class LatestMessageTest {
         val line = tileLine(thread("[[countdown Trip: 2026-12-30T21:30Z]]"), false, now, is24Hour = true)
         assertEquals("Trip, Wed 21:30", line.text)
         assertEquals(Instant.parse("2026-12-29T00:00:00Z"), line.until) // "Wed" is drawn again as the days pass
+    }
+
+    // 09:30-10:45 and 14:00-15:00 at -05:00; [now] is 07:00 there.
+    private val classes = "[[schedule 2026-12-28 -05:00: 09:30-10:45 CS 2110 @ Room 4 | 14:00-15:00 Review]]"
+    private fun at(time: String) = Instant.parse("2026-12-28T$time:00-05:00")
+    private val today = ScheduleRef("0", 0)
+
+    @Test fun tileShowsTheEventOnNowOrNext() {
+        fun tile(time: String) = tileLine(thread(classes), false, at(time))
+        assertEquals(TileLine("Next: 9:30 AM CS 2110", false, at("09:30"), "Room 4", today), tile("07:00"))
+        assertEquals(TileLine("Now: CS 2110 until 10:45 AM", false, at("10:45"), "Room 4", today), tile("10:00"))
+        assertEquals(TileLine("Next: 2:00 PM Review", false, at("14:00"), schedule = today), tile("12:00"))
+        assertEquals(TileLine("Mon, 2 events", false), tile("15:00")) // all ended
+        assertEquals("Now: Review until 15:00", tileLine(thread(classes), false, at("14:30"), is24Hour = true).text)
+        // A long title gives way to the time it ends.
+        val long = thread("[[schedule 2026-12-28 -05:00: 09:30-10:45 ${"Standup ".repeat(9)}]]")
+        assertEquals("Now: ${"Standup ".repeat(9).take(36)}… until 10:45 AM", tileLine(long, false, at("10:00")).text)
+    }
+
+    @Test fun tileShowsTheEventStartedLastOfThoseOnAtOnce() {
+        val s = thread("[[schedule 2026-12-28 -05:00: 09:00-12:00 Lab | 10:00-11:00 Call]]")
+        assertEquals(TileLine("Now: Lab until 12:00 PM", false, at("10:00"), schedule = today), tileLine(s, false, at("09:00")))
+        assertEquals("Now: Call until 11:00 AM", tileLine(s, false, at("10:30")).text)
+    }
+
+    @Test fun tileFollowsAnEventOverMidnight() {
+        val s = thread("[[schedule 2026-12-27 -05:00: 23:00-01:00 Party]]")
+        assertEquals(TileLine("Now: Party until 1:00 AM", false, at("01:00"), schedule = today), tileLine(s, false, at("00:30")))
+    }
+
+    @Test fun tileNamesTheDayOfAScheduleThatIsNotToday() {
+        val s = thread("[[schedule 2026-12-29 -05:00: 09:00-10:00 Dentist @ Main St | 11:00-12:00 Gym]]")
+        val midnight = Instant.parse("2026-12-29T05:00:00Z")
+        assertEquals(TileLine("Tue: Dentist", false, midnight, "Main St", today), tileLine(s, false, at("23:00")))
+        assertEquals("Next: 9:00 AM Dentist", tileLine(s, false, midnight).text)
+    }
+
+    @Test fun tileTellsTodayAndTimeInTheOffsetDuetWrote() {
+        val tokyo = thread("[[schedule 2026-12-29 +09:00: 08:00-09:00 Standup]]") // 23:00Z on the 28th
+        assertEquals("Next: 8:00 AM Standup", tileLine(tokyo, false, Instant.parse("2026-12-28T16:00:00Z")).text) // already the 29th there
+        assertEquals("Tue: Standup", tileLine(tokyo, false, Instant.parse("2026-12-28T14:00:00Z")).text)
+    }
+
+    @Test fun tileOpensTheBlockOfTheShownDayInTheNewestTurn() {
+        val tomorrow = "[[schedule 2026-12-29 -05:00: 09:00-10:00 Dentist]]"
+        val s = thread("$tomorrow $classes", "Anything else?")
+        assertEquals(ScheduleRef("0", 1), tileLine(s, false, at("07:00")).schedule)
+        assertEquals(ScheduleRef("0", 0), tileLine(s, false, at("16:00")).schedule)
+        assertEquals(TileLine("ok", false), tileLine(thread(classes, "me:thanks", "ok"), false, at("07:00"))) // an older turn's
+    }
+
+    @Test fun aMeterWinsOverAScheduleUntilItEnds() {
+        val s = thread("$classes [[countdown Boarding: 2026-12-28T09:00-05:00]]")
+        assertEquals(TileLine("Boarding, 9:00 AM", false, at("09:00")), tileLine(s, false, at("07:00")))
+        assertEquals("Next: 9:30 AM CS 2110", tileLine(s, false, at("09:00")).text)
+        assertEquals("Run, 50%", tileLine(thread("$classes [[progress Run: 1 / 2]]"), false, at("10:00")).text)
     }
 
     @Test fun theCountdownsStillAheadComeSoonestFirst() {

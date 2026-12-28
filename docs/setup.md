@@ -39,7 +39,7 @@ If Google Play Protect shows "App scan recommended", tap Scan app, then Install.
 ## Button, tile and watch face
 
 - **Button:** Settings > Advanced features > Customize keys > Double press > Duet Watch.
-- **Tile:** swipe to the end of the tiles, tap Add tile, pick Duet Watch. Tap the text for the conversation or the mic to talk.
+- **Tile:** swipe to the end of the tiles, tap Add tile, pick Duet Watch. Tap the text for the conversation, or for the day when it shows an event, and the mic to talk.
 - **Watch face:** in an image slot, Duet Watch opens the voice screen. In a short text slot, Duet countdown shows the time left to the next countdown in the conversation. Not yet tried on a real watch.
 
 ## Send with the screen off

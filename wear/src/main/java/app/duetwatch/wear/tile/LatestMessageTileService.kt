@@ -7,6 +7,7 @@ import android.text.format.DateFormat
 import android.util.Log
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ActionBuilders.AndroidStringExtra
+import androidx.wear.protolayout.LayoutElementBuilders.Column
 import androidx.wear.protolayout.LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE
 import androidx.wear.protolayout.ResourceBuilders.AndroidImageResourceByResId
 import androidx.wear.protolayout.ResourceBuilders.ImageResource
@@ -41,6 +42,7 @@ import app.duetwatch.wear.EXTRA_ROUTE
 import app.duetwatch.wear.MainActivity
 import app.duetwatch.wear.R
 import app.duetwatch.wear.ROUTE_CONVERSATION
+import app.duetwatch.wear.blockRoute
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import java.time.Duration
@@ -88,18 +90,21 @@ class LatestMessageTileService : TileService() {
         val read = readState()
         val line = tileLine(read.getOrNull(), readFailed = read.isFailure, is24Hour = DateFormat.is24HourFormat(this))
         val layout = materialScope(this@LatestMessageTileService, requestParams.deviceConfiguration, false, colors) {
-            val toConversation = clickable(launch(ROUTE_CONVERSATION))
+            val toText = clickable(launch(line.schedule?.let { blockRoute(it.messageId, "schedule", it.nth) } ?: ROUTE_CONVERSATION))
             val toVoice = clickable(launch(null))
             primaryLayout(
                 mainSlot = {
-                    text(
-                        LayoutString(line.text),
-                        modifier = LayoutModifier.clickable(toConversation),
+                    fun row(words: String, color: Int, lines: Int) = text(
+                        LayoutString(words),
+                        modifier = LayoutModifier.clickable(toText),
                         typography = Typography.BODY_LARGE,
-                        color = LayoutColor(if (line.notice) GRAY else WHITE),
-                        maxLines = TEXT_LINES,
+                        color = LayoutColor(color),
+                        maxLines = lines,
                         overflow = TEXT_OVERFLOW_ELLIPSIZE,
                     )
+                    val color = if (line.notice) GRAY else WHITE
+                    val text = row(line.text, color, TEXT_LINES)
+                    line.place?.let { Column.Builder().addContent(text).addContent(row(it, GRAY, 1)).build() } ?: text
                 },
                 bottomSlot = { iconEdgeButton(onClick = toVoice, modifier = LayoutModifier.contentDescription("Ask Duet")) { icon(MIC_ID) } },
             )
