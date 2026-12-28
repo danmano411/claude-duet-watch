@@ -50,7 +50,7 @@ It needs Wear OS 4 or later. Update the watch app first, then install the face w
 
 ### Change the sides
 
-Press and hold the face and tap the pencil. Swipe between the pages, and turn the crown to change a look or a color:
+Press and hold the face and tap the pencil. Swipe left or right between the pages. To change a look or a color, swipe up or down, or turn the crown:
 
 - **Look:** black, dark gray, light gray or slate.
 - **Left color** and **Right color:** green, gold, sky, coral, orange or white. On the light looks each one is darker, and white is black.
