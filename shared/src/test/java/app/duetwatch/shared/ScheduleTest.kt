@@ -101,6 +101,17 @@ class ScheduleTest {
         assertEquals(Upcoming(long, Due.NOW, instant("12:00")), upcomingAt("11:00", long, short))
     }
 
+    // On a trip the days have different offsets: it is a new day in one of them before the other.
+    @Test fun aLaterDayIsLookedAtAgainAtTheFirstMidnightOfAnyOffset() {
+        fun day(date: String, offset: String, times: String) = parts("[[schedule $date $offset: $times]]").single().let { (it as Part.Drawn).value as Day }
+        val here = day("2026-12-29", "-05:00", "09:00-10:00 Pack")
+        val there = day("2026-12-30", "+09:00", "08:00-09:00 Breakfast")
+        assertEquals(
+            Upcoming(here.events[0], Due.LATER, Instant.parse("2026-12-28T15:00:00Z")),
+            upcoming(listOf(there, here), Instant.parse("2026-12-28T14:00:00Z")),
+        )
+    }
+
     private fun lanesOf(vararg events: Event) = lanes(events.toList()).map { it.lane to it.lanes }
 
     @Test fun overlappingEventsShareTheWidth() {

@@ -214,6 +214,7 @@ private fun DuetApp(
     // A block opened from outside lies on the conversation, so that swiping back has somewhere to go.
     LaunchedEffect(launch) {
         if (BLOCK_ROUTE.matches(launch.route)) {
+            nav.popBackStack(ROUTE_BLOCK, inclusive = true)
             nav.show(ROUTE_CONVERSATION)
             nav.navigate(launch.route)
         } else {

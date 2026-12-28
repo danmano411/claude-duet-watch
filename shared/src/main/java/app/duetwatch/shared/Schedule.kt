@@ -62,8 +62,9 @@ fun upcoming(days: List<Day>, now: Instant): Upcoming? {
     }
     val next = ahead.filter { it.start.toLocalDate() == today(it) }.minByOrNull { it.start.toInstant() }
     if (next != null) return Upcoming(next, Due.NEXT, next.start.toInstant())
-    return ahead.firstOrNull { it.start.toLocalDate() > today(it) }
-        ?.let { Upcoming(it, Due.LATER, today(it).plusDays(1).atStartOfDay().toInstant(it.start.offset)) }
+    // A new day in any of the offsets can bring one of the events to today.
+    return ahead.minByOrNull { it.start.toInstant() }
+        ?.let { first -> Upcoming(first, Due.LATER, ahead.minOf { today(it).plusDays(1).atStartOfDay().toInstant(it.start.offset) }) }
 }
 
 /** [event] is drawn in column [lane] of [lanes]. */
