@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.MaterialTheme
+import app.duetwatch.shared.Hue
 
 /** One warm accent on black. Everything else is a neutral gray. */
 object DuetColors {
@@ -20,6 +21,23 @@ object DuetColors {
     val Surface = Color(0xFF2B2B2B) // incoming bubbles, small buttons
     val SurfaceDim = Color(0xFF1C1C1C)
 }
+
+/** The shades of a scene: warm and a little muted, each far enough from black and from the others. None of them is the accent. */
+internal val Hue.color
+    get() = when (this) {
+        Hue.WHITE -> Color(0xFFEDE8DF)
+        Hue.GRAY -> Color(0xFF96918A)
+        Hue.BLACK -> Color(0xFF45423E) // of a black thing on a black screen, this much is seen
+        Hue.RED -> Color(0xFFD9534A)
+        Hue.ORANGE -> Color(0xFFEB9A4B)
+        Hue.YELLOW -> Color(0xFFEBC75E)
+        Hue.GREEN -> Color(0xFF7DAF67)
+        Hue.TEAL -> Color(0xFF58B0A5)
+        Hue.BLUE -> Color(0xFF6A9BCC)
+        Hue.PURPLE -> Color(0xFFA48BCB)
+        Hue.PINK -> Color(0xFFE79DAE)
+        Hue.BROWN -> Color(0xFFA0714D)
+    }
 
 /** Horizontal margin of text and lists, as a fraction of the screen width. */
 const val CONTENT_MARGIN_FRACTION = 0.09f

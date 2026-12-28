@@ -35,6 +35,8 @@ import java.time.temporal.ChronoUnit
  *        route | places
  *        table | table2 (two columns) | longtable (five, long cells) | tablechat
  *        graph | biggraph (over several lines, with a way back) | chain
+ *        rooms | house | water | orbits | lattice | heart | pixels (16 by 16) | tree (voxels, with a label) | cube (8 by 8 by 8, hollow) |
+ *        lost (a part did not come) | maxshapes | maxpixels | maxvoxels (at the caps) | spacechat (the chips that open them)
  *        q12 | q40 | q40late (12- and 40-word questions) | a2 | a6 (2- and 6-line answers)
  */
 class DemoActivity : ComponentActivity() {
@@ -69,6 +71,8 @@ class DemoActivity : ComponentActivity() {
                         "graph" -> BlockScreen("graph", graphMessages("[[graph: Start > Check logs | Check logs > Restart = fails | Check logs > Done = works]]"))
                         "biggraph" -> BlockScreen("graph", graphMessages(*BIG_GRAPH))
                         "chain" -> BlockScreen("graph", graphMessages("[[graph: Idea > Plan | Plan > Build | Build > Test = nightly | Test > Build = red | Test > Ship = green | Ship > Rest]]"))
+                        "spacechat" -> ConversationScreen(messages(SCENES.getValue("heart") + SCENES.getValue("tree")), {}, {}, {}, {}, onLockPhone = null)
+                        in SCENES -> BlockScreen("space", messages(SCENES.getValue(demo)).drawing("0", "space")!!)
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
                 }
@@ -204,8 +208,69 @@ private val BIG_GRAPH = arrayOf(
     "[[graph: Works? > Done = yes | Works? > Pair again = no | Pair again > Works? = once more | Watch does not connect > Pair again = new phone]]",
 )
 
-private fun graphMessages(vararg blocks: String) =
-    blocks.mapIndexed { i, text -> ChatMessage("$i", text, false, System.currentTimeMillis(), Status.RECEIVED) }.drawing("0", "graph")!!
+private fun graphMessages(vararg blocks: String) = messages(blocks.toList()).drawing("0", "graph")!!
+
+private fun messages(blocks: List<String>) = blocks.mapIndexed { i, text -> ChatMessage("$i", text, false, System.currentTimeMillis(), Status.RECEIVED) }
+
+/** The blocks of each scene, as Duet would write them. */
+private val SCENES = mapOf(
+    "rooms" to listOf(
+        "[[space 2d 1/3: box 0,0>5,4 yellow = Living room | box 5,0>9,2.5 orange = Kitchen | box 5,2.5>9,4 teal = Bath | box 0,4>4,7 blue = Bed]]",
+        "[[space 2d 2/3: box 4,4>9,7 hollow w0.1 = Terrace | dot 8.4,6.4 r0.4 green | dot 4.6,6.4 r0.4 green | ring 1,3.2 r0.5 w0.12 brown]]",
+        "[[space 2d 3/3: line 2.2,4>3.4,4 w0.25 red | line 5,1>5,2 w0.25 red]]",
+    ),
+    "house" to listOf(
+        "[[space 3d 1/4: box 0,0,-0.1 9x7x0.2 green | box 0,0,1.2 5x4x2.4 | box 0,0,2.6 5.6x4.6x0.4 red | box 0,0,3 4x3x0.4 red | box 0,0,3.4 2.4x1.6x0.4 red]]",
+        "[[space 3d 2/4: box 1.6,-0.4,3.6 0.5x0.5x1.6 brown = Chimney | box 0,-2.05,0.7 0.8x0.1x1.4 brown = Door | box 0,-2.75,0.02 0.8x1.5x0.04 gray]]",
+        "[[space 3d 3/4: box -1.6,-2.05,1.4 1x0.1x0.8 blue | box 1.6,-2.05,1.4 1x0.1x0.8 blue | box 2.55,0,1.4 0.1x1.4x0.8 blue]]",
+        "[[space 3d 4/4: line 3.7,-2,0>3.7,-2,1.2 w0.3 brown | sphere 3.7,-2,1.9 r0.9 green = Oak]]",
+    ),
+    "water" to listOf(
+        "[[space 3d: sphere 0,0,0 r0.8 red = O | sphere 1.2,0,0.9 r0.5 = H | sphere -1.2,0,0.9 r0.5 = H | line -1.2,0,0.9>0,0,0>1.2,0,0.9 w0.25 gray]]",
+    ),
+    "orbits" to listOf(
+        "[[space 3d 1/2: sphere 0,0,0 r0.6 yellow = Sun | ring 0,0,0 r1.1 gray | ring 0,0,0 r2 gray | ring 0,0,0 r3.2 gray]]",
+        "[[space 3d 2/2: sphere 1.05,0.33,0 r0.18 orange = Mercury | sphere 0.6,1.9,0 r0.28 blue = Earth | sphere -2.2,-2.3,0 r0.4 red = Mars]]",
+    ),
+    "lattice" to lattice(),
+    "heart" to listOf("[[pixels 8x8 red w=white: 1.2#2.2# | #w6# | 8# | 1.6# | 2.4# | 3.2#]]"),
+    "pixels" to listOf(
+        "[[pixels 16x16 1/2 k=black o=orange w=white: 4.k6.k | 3.kok4.kok | 3.k2o4k2ok | 3.k8ok | 2.k10ok | 2.k2owk2okw2ok | 2.k2o2k2o2k2ok | 2.k10ok]]",
+        "[[pixels 16x16 2/2 row9 k=black o=orange w=white p=pink: 2.k4o2p4ok | 3.k3o2w3ok | 4.k6ok | 3.k8ok | k.k3o4w3ok | kok3o4w3ok | .k4o4w3ok | 2.11k]]",
+    ),
+    "tree" to listOf(
+        "[[voxels 8x8 1/4 z0 white n=brown: .6#|8#|8#|8#|8#|8#|8#|.6#|z1-2|.|.|.|3.2n|3.2n]]",
+        "[[voxels 8x8 2/4 z3-4 green r=red: 2.4#|.6#|8#|8#|7#r|8#|.r5#|2.4#]]",
+        "[[voxels 8x8 3/4 z5-6 green r=red: .|2.4#|.6#|.5#r|.6#|.6#|2.r3#|z7-8|.|.|2.4#|2.4#|2.4#|2.r2#|z9|.|.|.|3.2#|3.2#]]",
+        "[[space 3d 4/4: sphere 4,4,10.7 r0.7 yellow = Star]]",
+    ),
+    "cube" to listOf(
+        "[[voxels 8x8x8 z0 orange: 8#|8#|8#|8#|8#|8#|8#|8#|z7|8#|8#|8#|8#|8#|8#|8#|8#]]",
+        "[[voxels 8x8x8 z1-2 yellow r=red: 8#|#6.#|#6.#|#2.2r2.#|#2.2r2.#|#6.#|#6.#|8#]]",
+        "[[voxels 8x8x8 z3-4 teal r=red: 8#|#6.#|#.4r.#|#.4r.#|#.4r.#|#.4r.#|#6.#|8#]]",
+        "[[voxels 8x8x8 z5-6 blue r=red: 8#|#6.#|#6.#|#2.2r2.#|#2.2r2.#|#6.#|#6.#|8#]]",
+    ),
+    "lost" to listOf(
+        "[[voxels 8x8x8 1/4 z0-1 orange: 8#|8#|8#|8#|8#|8#|8#|8#]]",
+        "[[voxels 8x8x8 3/4 z4-5 blue: 8#|8#|8#|8#|8#|8#|8#|8#]]",
+    ),
+    // Two hundred shapes, half of them boxes; all cells of a picture; and 4,096 voxels of which none touches another.
+    "maxshapes" to List(5) { z ->
+        "[[space 3d: " + List(40) { i ->
+            val at = "${i % 8 * 2},${i / 8 * 2},${z * 2}"
+            when (i % 4) { 0 -> "ball $at red"; 1 -> "box $at blue"; 2 -> "box $at 1.5x1x0.5 yellow = $at"; else -> "ring $at r0.8 w0.2 green" }
+        }.joinToString(" | ") + "]]"
+    },
+    "maxpixels" to listOf("[[pixels 32x32 red o=teal: " + List(32) { if (it % 2 == 0) "#o".repeat(16) else "o#".repeat(16) }.joinToString("|") + "]]"),
+    "maxvoxels" to List(16) { z -> "[[voxels 32x16 z$z ${listOf("red", "yellow", "teal", "blue")[z % 4]}: " + List(16) { y -> if ((y + z) % 2 == 0) "#.".repeat(16) else ".#".repeat(16) }.joinToString("|") + "]]" },
+)
+
+/** Salt: two kinds of balls in turn, three to a side, and the lines between them. */
+private fun lattice(): List<String> {
+    val balls = List(27) { i -> Triple(i % 3 * 2, i / 3 % 3 * 2, i / 9 * 2).let { (x, y, z) -> "sphere $x,$y,$z " + if (i % 2 == 0) "r0.55 green" else "r0.4 white" } }
+    val ends = listOf(0, 2, 4).flatMap { a -> listOf(0, 2, 4).flatMap { b -> listOf("0,$a,$b>4,$a,$b", "$a,0,$b>$a,4,$b", "$a,$b,0>$a,$b,4") } }
+    return (balls.chunked(5) + ends.map { "line $it w0.1 gray" }.chunked(5)).map { "[[space 3d: ${it.joinToString(" | ")}]]" }
+}
 
 private fun laterMessage() = ChatMessage("3", "Never mind", true, System.currentTimeMillis(), Status.SENT)
 

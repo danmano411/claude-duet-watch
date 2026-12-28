@@ -251,8 +251,8 @@ internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String, nth
     // A label may take two lines; AM or PM does not go to the second one alone.
     val labels = drawings.map { blockLabel(it, is24Hour = is24Hour).replace(" AM", "\u00A0AM").replace(" PM", "\u00A0PM") }
     if (drawings.isNotEmpty()) ChipRow(labels, R.drawable.ic_open, lines = 2) { i ->
-        val kind = drawings[i].block.kind
-        onOpen(kind, drawings.take(i).count { it.block.kind == kind })
+        val kind = drawings[i].screen
+        onOpen(kind, drawings.take(i).count { it.screen == kind })
     }
 }
 
