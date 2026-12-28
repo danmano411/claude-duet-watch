@@ -26,6 +26,7 @@ private const val LISTENER = "listenerEnabled"
 private const val PACKAGE_SET = "duetPackageSet"
 private const val CAN_REPLY = "canReply"
 private const val CAN_LOCK = "canLock"
+private const val PAUSE_ENDS = "pauseEnds"
 private const val ID = "id"
 private const val TEXT = "text"
 private const val FROM_USER = "fromUser"
@@ -54,6 +55,7 @@ fun PhoneState.toDataMap(): DataMap = DataMap().apply {
     putBoolean(PACKAGE_SET, duetPackageSet)
     putBoolean(CAN_REPLY, canReply)
     putBoolean(CAN_LOCK, canLock)
+    putBoolean(PAUSE_ENDS, pauseEnds)
 }
 
 fun DataMap.toPhoneState(): PhoneState = PhoneState(
@@ -72,6 +74,7 @@ fun DataMap.toPhoneState(): PhoneState = PhoneState(
     duetPackageSet = getBoolean(PACKAGE_SET),
     canReply = getBoolean(CAN_REPLY),
     canLock = getBoolean(CAN_LOCK),
+    pauseEnds = getBoolean(PAUSE_ENDS), // absent from an older phone app: false
 )
 
 fun SendRequest.toBytes(): ByteArray = DataMap().apply {

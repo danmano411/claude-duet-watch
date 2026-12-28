@@ -26,6 +26,7 @@ data class PhoneState(
     val duetPackageSet: Boolean = false,
     val canReply: Boolean = false,                 // a reply action is cached right now
     val canLock: Boolean = false,                  // the phone app may lock the phone (its device admin is on)
+    val pauseEnds: Boolean = false,                // a pause ends dictation; otherwise the user does
 )
 
 /** All that Duet's notification says when it has no preview of a long reply. */

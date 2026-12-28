@@ -167,7 +167,7 @@ class DuetNotificationListener : NotificationListenerService() {
             val repo = StateRepository.get(context)
             val pkgSet = Settings(context).duetPackage != null
             StateRepository.scope.launch {
-                repo.update { PhoneState(kept(it.messages), listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet, canLock = it.canLock) }
+                repo.update { PhoneState(kept(it.messages), listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet, canLock = it.canLock, pauseEnds = it.pauseEnds) }
                 instance?.catchUp()
             }
             try {

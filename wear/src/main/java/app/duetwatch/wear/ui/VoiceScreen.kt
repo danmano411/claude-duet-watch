@@ -101,6 +101,7 @@ fun VoiceScreen(
     thread: List<ChatMessage> = emptyList(), // the phone's messages: whether the answer's chips are still live
     onReply: (messageId: String, label: String) -> Unit = { _, _ -> },
     onOpenBlock: (messageId: String, kind: String, nth: Int) -> Unit = { _, _, _ -> },
+    pauseEnds: Boolean = false, // otherwise the user has to end dictation, and is told how
 ) {
     val answer = state as? UiState.Answer
     val answering = answer != null
@@ -174,7 +175,7 @@ fun VoiceScreen(
                     }
                 } else {
                     item(key = "status") {
-                        StatusBlock(state, textMargin = screenWidth * STATUS_EXTRA_MARGIN_FRACTION, Modifier.height(statusHeight))
+                        StatusBlock(state, pauseEnds, textMargin = screenWidth * STATUS_EXTRA_MARGIN_FRACTION, Modifier.height(statusHeight))
                     }
                 }
                 item(key = "controls") {
@@ -224,9 +225,9 @@ private fun Modifier.fadingEdges() = graphicsLayer(compositingStrategy = Composi
 
 /** Main line(s) bottom-anchored so a growing transcript pushes upward, then a one-line hint. */
 @Composable
-private fun StatusBlock(state: UiState, textMargin: Dp, modifier: Modifier) {
+private fun StatusBlock(state: UiState, pauseEnds: Boolean, textMargin: Dp, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
-    val (main, hint) = state.words()
+    val (main, hint) = state.words(pauseEnds)
     val dim = state is UiState.Sending || state is UiState.Waiting
     val color by animateColorAsState(if (dim) DuetColors.TextSecondary else DuetColors.Text, tween(DIM_MS), label = "dim")
     val spoken = dim || (state is UiState.Listening && state.partial.isNotEmpty())
@@ -330,9 +331,9 @@ private val UiState.offersRetry
         this == UiState.NotConfirmed || this == UiState.NoSpeech || this == UiState.NoInput
 
 /** Title and hint. Both must stay on one line each on a small round screen. */
-private fun UiState.words(): Pair<String, String> = when (this) {
+private fun UiState.words(pauseEnds: Boolean): Pair<String, String> = when (this) {
     UiState.Idle -> "Ask Duet" to ""
-    is UiState.Listening -> partial.ifEmpty { "Ask Duet" } to "Listening…"
+    is UiState.Listening -> partial.ifEmpty { "Ask Duet" } to if (pauseEnds || partial.isEmpty()) "Listening…" else "Tap mic when done"
     is UiState.Sending -> text to "Sending…"
     is UiState.Waiting -> text to if (late) "Duet will reply in Messages" else "Waiting for Duet…"
     is UiState.Answer -> text to ""

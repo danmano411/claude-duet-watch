@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
         val asked = if (intent.component?.className == MESSAGES_ALIAS) ROUTE_CONVERSATION else intent.getStringExtra(EXTRA_ROUTE)
         val route = if (asked != null && (asked == ROUTE_CONVERSATION || BLOCK_ROUTE.matches(asked))) asked else ROUTE_VOICE
         show(route)
-        pendingListen = route == ROUTE_VOICE
+        pendingListen = route == ROUTE_VOICE && !vm.endDictation() // the key again while listening: done talking
     }
 
     override fun onResume() {
@@ -245,6 +245,7 @@ private fun DuetApp(
                     thread = phone?.messages.orEmpty(),
                     onReply = reply,
                     onOpenBlock = openBlock,
+                    pauseEnds = phone?.pauseEnds == true,
                 )
             }
             composable(ROUTE_CONVERSATION) {

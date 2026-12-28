@@ -12,6 +12,7 @@ import app.duetwatch.shared.proseText
 import app.duetwatch.shared.withoutOpenBlock
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -19,9 +20,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -35,6 +38,15 @@ const val ANSWER_TIMEOUT_MS = 60_000L
 
 /** Duet updates a streaming answer in place; each message of it is read aloud once its text stops changing this long. */
 const val SPEAK_SETTLE_MS = 1_500L
+
+/** The user ends dictation, but a forgotten mic must not stay open: it stops this long after the last new word... */
+const val QUIET_LIMIT_MS = 60_000L
+
+/** ...and after this long in any case. What was said is sent. */
+const val TALK_LIMIT_MS = 5 * 60_000L
+
+/** How long the recognizer may take over its last words once dictation has ended. */
+const val RESULT_TIMEOUT_MS = 5_000L
 
 private const val REJECTED = "" // never a message id
 
@@ -103,6 +115,10 @@ class DuetViewModel(
     private var retry: () -> Unit = ::listen
     private var hushed = false // a tap: nothing more of this answer is read
 
+    private var heard = "" // of this dictation, up to the last pause
+    private var ended = false // the user, or a limit, ended it: the next result is the last
+    private val pauseEnds get() = phone.value?.pauseEnds == true
+
     /** A send in flight always finishes (confirm, hand-off), so new input waits until it has. */
     private val busy get() = _state.value is UiState.Sending
 
@@ -110,8 +126,11 @@ class DuetViewModel(
         if (busy) return
         job?.cancel()
         stopSpeaking() // never transcribe our own voice
+        heard = ""
+        ended = false
         if (startVoice()) {
             _state.value = UiState.Listening()
+            launchJob { limit() }
         } else {
             _state.value = UiState.Idle
             keyboard()
@@ -129,20 +148,59 @@ class DuetViewModel(
         if (!busy) keyboard()
     }
 
-    fun onPartial(text: String) = updateListening { it.copy(partial = text) }
+    @OptIn(FlowPreview::class)
+    private suspend fun limit() {
+        withTimeoutOrNull(TALK_LIMIT_MS) {
+            state.map { (it as? UiState.Listening)?.partial }.distinctUntilChanged().debounce(QUIET_LIMIT_MS).first()
+        }
+        end()
+    }
+
+    /** Stops capturing. The recognizer still delivers what it heard; one that does not is not waited for. */
+    private fun end() {
+        if (_state.value !is UiState.Listening) return
+        ended = true
+        stopVoice()
+        launchJob {
+            delay(RESULT_TIMEOUT_MS)
+            (_state.value as? UiState.Listening)?.let { finish(it.partial) }
+        }
+    }
+
+    /** The key again while listening. False if that does not end anything, so it starts listening as usual. */
+    fun endDictation(): Boolean = (_state.value is UiState.Listening && !pauseEnds).also { if (it) end() }
+
+    /**
+     * The recognizer gives up at a pause. Unless that is to end the dictation, it is started again
+     * and what it hears next is added to what it [heard].
+     */
+    private fun goOn(): Boolean {
+        if (pauseEnds || ended || !startVoice()) return false
+        _state.value = UiState.Listening(heard)
+        return true
+    }
+
+    private fun finish(text: String) = if (text.isBlank()) fail(UiState.NoSpeech, ::listen) else submit(text, spoken = true)
+
+    private fun withHeard(text: String) = "$heard $text".trim()
+
+    fun onPartial(text: String) = updateListening { it.copy(partial = withHeard(text)) }
 
     fun onLevel(level: Float) = updateListening { it.copy(level = level) }
 
     fun onSpeech(text: String) {
         if (_state.value !is UiState.Listening) return
-        if (text.isBlank()) fail(UiState.NoSpeech, ::listen) else submit(text, spoken = true)
+        heard = withHeard(text)
+        if (!goOn()) finish(heard)
     }
 
     /** [noSpeech]: nothing was heard. Anything else means voice is not usable right now. */
     fun onVoiceError(noSpeech: Boolean) {
-        if (_state.value !is UiState.Listening) return
-        if (noSpeech) {
-            fail(UiState.NoSpeech, ::listen)
+        val listening = _state.value as? UiState.Listening ?: return
+        if (!pauseEnds) heard = listening.partial
+        if (noSpeech && goOn()) return
+        if (noSpeech || heard.isNotBlank()) {
+            finish(heard)
         } else {
             _state.value = UiState.Idle
             keyboard()
@@ -158,7 +216,7 @@ class DuetViewModel(
     }
 
     fun onEdgeButton() = when (_state.value) {
-        is UiState.Listening -> stopVoice()
+        is UiState.Listening -> end()
         UiState.PhoneNotConnected, UiState.SetupNeeded, UiState.SendFailed, UiState.NotConfirmed,
         UiState.NoSpeech, UiState.NoInput -> retry()
         else -> listen()
