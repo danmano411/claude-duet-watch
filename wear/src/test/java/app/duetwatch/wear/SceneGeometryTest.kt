@@ -14,6 +14,8 @@ import app.duetwatch.wear.ui.Extent
 import app.duetwatch.wear.ui.Eye
 import app.duetwatch.wear.ui.ScenePainter
 import app.duetwatch.wear.ui.color
+import app.duetwatch.wear.ui.legs
+import app.duetwatch.wear.ui.length
 import app.duetwatch.wear.ui.minus
 import app.duetwatch.wear.ui.plus
 import app.duetwatch.wear.ui.times
@@ -49,7 +51,10 @@ class SceneGeometryTest {
         }
         val hits = scene.nodes.mapNotNull { n ->
             if (n.shape == Shape.BALL) ball(n.points[0], n.radius)?.let { it to n.hue }
-            else if (n.shape == Shape.LINE) n.points.zipWithNext { a, b -> (0..100).mapNotNull { ball(a + (b - a) * (it / 100f), n.width!! / 2) } }.flatten().maxOrNull()?.let { it to n.hue }
+            else if (n.width != null) n.legs().flatMap { (a, b) -> // a pipe is a row of balls
+                val steps = ((b - a).length * 15).toInt() + 1
+                (0..steps).mapNotNull { ball(a + (b - a) * (it.toFloat() / steps), n.width!! / 2) }
+            }.maxOrNull()?.let { it to n.hue }
             else out(n.points[0], n.points[1], from, eye.near)?.let { it to n.hue }
         } + scene.bars.mapNotNull { b ->
             out(Point(b.columns.first.toFloat(), b.y.toFloat(), b.layers.first.toFloat()), Point(b.columns.last + 1f, b.y + 1f, b.layers.last + 1f), from, eye.near)?.let { it to b.hue }
@@ -103,6 +108,7 @@ class SceneGeometryTest {
             scene("box 0,0,0.1 8x8x0.2 green", road),
             scene("box 0,0,0 8x0.4x6 green", "line -3,0.2,0>3,0.2,0 w0.8 red"),
             scene("box 0,0,0 2 green", "line -3,0,0>3,0,0 w0.8 red"),
+            scene("box 0,0,0 8x8x0.2 green", "ring 0,0,0.1 r3 w0.8 red"),
             scene("box 0,0,0 8x8x0.01 green", "line -3,0,-0.5>3,0,-0.5 w0.8 red"),
         )
         for (scene in lines) for (eye in views) assertTrue("$scene ${eye.near}", wrong(scene, eye) < 20) // of 25,600
@@ -209,6 +215,13 @@ class SceneGeometryTest {
             }
         }
         assertEquals(listOf(true, false, false), listOf(0f, 1.5f, 3.1f).map { behind(it, space("box 0,-3,0", "box 0,0,0 3 hollow")) })
+        val road = space("line -3,0,0>3,0,0 w1")
+        for (yaw in listOf(0f, 0.7f)) for (isHidden in listOf(true, false)) Scene(listOf(road, space(if (isHidden) "box 0,-3,0 9x1x3" else "box 0,3,0 9x1x3"))).let { all ->
+            ScenePainter(all, Extent(all), thin = 1f).run {
+                render(Eye(yaw, 0.2f), SIZE, SIZE, 12f)
+                assertEquals(isHidden, isBehind(all.nodes[0], Point(0f, 0f, 0f)))
+            }
+        }
         val cell = voxels("8x1 z0", "4.#")
         assertEquals(false, behind(1.5f, cell, tilt = 0.1f)) // the eye is on the left, the cell on the right
         assertEquals(true, behind(-1.65f, cell, tilt = 0.1f))
