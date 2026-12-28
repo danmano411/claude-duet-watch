@@ -1,206 +1,319 @@
 package app.duetwatch.wear.ui
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import androidx.compose.ui.graphics.toArgb
 import app.duetwatch.shared.Hue
 import app.duetwatch.shared.Node
 import app.duetwatch.shared.Point
 import app.duetwatch.shared.Scene
 import app.duetwatch.shared.Shape
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import java.nio.IntBuffer
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.hypot
+import kotlin.math.sqrt
 
 // Tune on the watch.
-internal const val AMBIENT = 0.62f // the brightness of a side that is edge on to the light
-internal const val DIRECT = 0.38f
+private const val AMBIENT = 0.62f // the brightness of a side that is edge on to the light
+private const val BALL_AMBIENT = 0.72f // more than a flat side, as most of a ball is turned away
+private const val DIRECT = 0.38f
+private const val SHINE = 0.38f // how white the brightest spot of a ball is
 private const val FAR = 0.5f // of the brightness: what the farthest balls and lines lose
+private const val FAR_STEPS = 8 // shades of a line from the nearest to the farthest
 private const val LOWER_LAYERS = 0.5f // of the brightness, below the layer that is looked at
 private const val BOX_EDGE = 0.82f
-private const val OUTLINE_LEGS = 40
+private const val SEAM = 0.28f // of its brightness: what the edge of a cell loses, less if it is small
+private const val SEAM_WHOLE = 32f // pixels: how large a cell is for all of that
+
+private const val SAME = 0.05f // pixels: of two things as near to you as this, the later one is seen
+private const val OVERLAP = 0.02f // pixels, so that rounding leaves no gap between two sides that touch
 
 /** From -1 to 1, by how much a side that looks [right], [up] and [near] is turned to the light: that is on the left, above and behind you. */
-internal fun lightOn(right: Float, up: Float, near: Float) = -0.40f * right + 0.75f * up + 0.53f * near
+private fun lightOn(right: Float, up: Float, near: Float) = -0.40f * right + 0.75f * up + 0.53f * near
 
-/** Paints a scene in 3D: [thin] is the width of the thinnest line. All that does not change with the view is made once. */
-internal class ScenePainter(scene: Scene, private val extent: Extent, private val thin: Float) {
-    private val pieces = pieces(scene, extent.reach)
-    private val order = Order(pieces)
+/**
+ * Paints a scene in 3D, pixel by pixel: each one keeps how near to you it is, and only what is nearer
+ * goes over it. So it is right in any order, and where things go through each other. [thin] is the
+ * width of the thinnest line.
+ * ponytail: a hundred shapes that each fill the screen are slow to turn. Leave out what is all hidden then.
+ */
+internal class ScenePainter(private val scene: Scene, private val extent: Extent, private val thin: Float) {
     val cells = if (scene.bars.isEmpty()) null else Cells(scene)
+    private val legs = scene.nodes.associateWith { it.legs() }
+    private var faces = IntArray(0)
+    private var facesFor: Pair<Int, Int>? = null
 
-    /** All cells as one box, to tell what is all before or all behind them. */
-    private val block = cells?.let {
-        val all = Extent(scene.copy(lines = scene.lines.filter { it.grid != null }))
-        Piece(Node(Shape.BOX, listOf(all.low, all.high)), all.low, all.high)
-    }
-    private var faces: Faces? = null
-    private var facesUpTo = -1
+    // Red and blue change places: that is how a bitmap has them.
+    private val colors = IntArray(Hue.entries.size) { i -> Hue.entries[i].color.toArgb().let { (it and 0xFF00FF00.toInt()) or (it shr 16 and 255) or (it and 255 shl 16) } }
 
-    private val colors = IntArray(Hue.entries.size) { Hue.entries[it].color.toArgb() }
-    private val quads = Quads()
+    var pixels = IntArray(0)
+        private set
+    private var nearness = FloatArray(0) // of each pixel
+    private var width = 0
+    private var height = 0
+    private var grain = 1
 
-    // What is on the screen: the origin of the scene, and a step along each of its axes, to the right and down.
+    // The origin of the scene, and a step along each of its axes: to the right, down and towards you, in pixels.
     private var originX = 0f
     private var originY = 0f
     private val right = FloatArray(3)
     private val down = FloatArray(3)
-    private val shades = FloatArray(3) // of the three sides that can be seen
+    private val near = FloatArray(3)
     private var scale = 1f
     private lateinit var eye: Eye
 
-    /** The middle of the scene at [x],[y], a unit being [scale] pixels. Only the layers up to [layer], if there is one. */
-    fun paint(canvas: Canvas, eye: Eye, x: Float, y: Float, scale: Float, layer: Int?) {
+    /** The middle of the scene in the middle of the screen, a unit being [scale] pixels. Only the layers up to [layer], if there is one. With a [grain] of 2, each pixel is made of four. */
+    fun render(eye: Eye, width: Int, height: Int, scale: Float, layer: Int? = null, grain: Int = 1) {
         this.eye = eye
-        this.scale = scale
+        this.width = width * grain
+        this.height = height * grain
+        this.scale = scale * grain
+        this.grain = grain
+        val size = this.width * this.height
+        if (pixels.size < size) {
+            pixels = IntArray(size)
+            nearness = FloatArray(size)
+        }
+        pixels.fill(0, 0, size)
+        nearness.fill(Float.NEGATIVE_INFINITY, 0, size)
         for (axis in 0..2) {
-            val unit = AXES[axis]
-            right[axis] = eye.across(unit) * scale
-            down[axis] = -eye.above(unit) * scale
-            val out = if (eye.octant shr axis and 1 == 1) 1 else -1
-            shades[axis] = AMBIENT + DIRECT * out * lightOn(eye.across(unit), eye.above(unit), eye.nearness(unit))
+            right[axis] = eye.across(AXES[axis]) * this.scale
+            down[axis] = -eye.above(AXES[axis]) * this.scale
+            near[axis] = eye.nearness(AXES[axis]) * this.scale
         }
         originX = 0f
         originY = 0f
-        originX = x - screenX(extent.middle)
-        originY = y - screenY(extent.middle)
+        originX = this.width / 2f - x(extent.middle)
+        originY = this.height / 2f - y(extent.middle)
 
-        val sides = sides(layer)
-        var next = 0
-        quads.paint(canvas) {
-            for (i in order.from(eye)) {
-                val piece = pieces[i]
-                if (layer != null && piece.middle.z > layer + 1) continue
-                if (sides != null) next = addSides(sides, next, until = stepOf(piece), layer)
-                when {
-                    piece.isBox -> addBox(piece)
-                    piece.isBall -> addBall(piece)
-                    else -> addStretch(piece)
-                }
-            }
-            if (sides != null) addSides(sides, next, until = Float.POSITIVE_INFINITY, layer)
+        if (cells != null) paintCells(cells, layer)
+        for (node in scene.nodes) {
+            val color = colors[node.hue.ordinal]
+            if (layer != null && node.shape != Shape.LINE && (node.points.first().z + node.points.last().z) / 2 > layer + 1) continue
+            if (node.shape == Shape.BALL) paintBall(node, color)
+            else if (node.isSolid) paintBox(node, color)
+            else for ((a, b) in legs.getValue(node)) if (layer == null || (a.z + b.z) / 2 <= layer + 1) paintLeg(node, a, b, color)
         }
     }
 
-    fun screenX(p: Point) = originX + p.x * right[0] + p.y * right[1] + p.z * right[2]
-    fun screenY(p: Point) = originY + p.x * down[0] + p.y * down[1] + p.z * down[2]
+    private val bitmaps = arrayOfNulls<Bitmap>(2) // by grain
+    private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    private fun sides(layer: Int?): IntArray? {
-        if (cells == null) return null
-        val upTo = layer ?: cells.layers.last
-        if (upTo != facesUpTo) {
-            faces = Faces(cells, upTo)
-            facesUpTo = upTo
+    /** What was made last. */
+    fun paint(canvas: Canvas) {
+        val bitmap = bitmaps[grain - 1]?.takeIf { it.width == width && it.height == height }
+            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmaps[grain - 1] = it }
+        bitmap.copyPixelsFromBuffer(IntBuffer.wrap(pixels, 0, width * height))
+        canvas.drawBitmap(bitmap, null, Rect(0, 0, width / grain, height / grain), smooth)
+    }
+
+    /** Where a point is on the screen. */
+    fun screenX(p: Point) = x(p) / grain
+    fun screenY(p: Point) = y(p) / grain
+
+    /** Whether something else is in front of the middle [at] of a node. What is hollow is all round what is in it, so never behind. */
+    fun isBehind(node: Node, at: Point): Boolean {
+        val x = x(at).toInt()
+        val y = y(at).toInt()
+        if (node.hollow || node.shape == Shape.RING || x !in 0 until width || y !in 0 until height) return false
+        val front = when (node.shape) { // how much nearer its own surface is
+            Shape.BOX -> (node.points[1] - node.points[0]).let { minOf(it.x / abs(eye.near.x), it.y / abs(eye.near.y), it.z / abs(eye.near.z)) } / 2 * scale
+            Shape.BALL -> maxOf(node.radius * scale, thin * grain)
+            else -> lineWidth(node) / 2
         }
-        return faces!!.from(eye.octant)
+        return nearness[y * width + x] > near(at) + front + thin * grain
     }
 
-    // ponytail: a box as large as several cells and in among them goes by its middle. Boxes beside, under or over the cells are right.
-    private fun stepOf(piece: Piece) = when {
-        piece.hides(block!!, eye.octant) -> Float.POSITIVE_INFINITY
-        block.hides(piece, eye.octant) -> Float.NEGATIVE_INFINITY
-        else -> piece.middle.let { step(eye.octant, it.x - 0.5f, it.y - 0.5f, it.z - 0.5f) }
-    }
+    private fun x(p: Point) = originX + p.x * right[0] + p.y * right[1] + p.z * right[2]
+    private fun y(p: Point) = originY + p.x * down[0] + p.y * down[1] + p.z * down[2]
+    private fun near(p: Point) = p.x * near[0] + p.y * near[1] + p.z * near[2]
 
-    /** The sides of cells from the place [from] in [sides] to the first that is [until] steps near or more. Returns that place. */
-    private fun addSides(sides: IntArray, from: Int, until: Float, layer: Int?): Int {
-        val octant = eye.octant
-        var at = from
-        while (at < sides.size) {
-            val side = sides[at]
-            val x = Faces.x(side)
-            val y = Faces.y(side)
-            val z = Faces.z(side)
-            if (step(octant, x.toFloat(), y.toFloat(), z.toFloat()) >= until) break
-            val axis = Faces.axis(side)
-            val color = colors[Faces.hue(side)] lit (if (layer != null && z < layer) shades[axis] * LOWER_LAYERS else shades[axis])
-            val cornerX = x + (octant and 1)
-            val cornerY = y + (octant shr 1 and 1)
-            val cornerZ = z + (octant shr 2 and 1)
-            val a = if (axis == 0) 1 else 0
-            val b = if (axis == 2) 1 else 2
-            val outA = if (octant shr a and 1 == 1) -1 else 1 // from the corner nearest to you to the next one
-            val outB = if (octant shr b and 1 == 1) -1 else 1
-            quads.add(
-                Tile.CELL, scale, color,
-                originX + cornerX * right[0] + cornerY * right[1] + cornerZ * right[2], originY + cornerX * down[0] + cornerY * down[1] + cornerZ * down[2],
-                outA * right[a], outA * down[a], outB * right[b], outB * down[b],
-            )
-            at++
-        }
-        return at
-    }
+    private fun lineWidth(node: Node) = maxOf((node.width ?: 0f) * scale, thin * grain)
+    private fun shade(axis: Int) = AMBIENT + DIRECT * eye.side(axis) * lightOn(eye.across(AXES[axis]), eye.above(AXES[axis]), eye.nearness(AXES[axis]))
 
-    /** The three sides of a box that can be seen meet at its nearest corner. */
-    private fun addBox(piece: Piece) {
-        val nearX = if (eye.octant and 1 == 1) piece.b.x else piece.a.x
-        val nearY = if (eye.octant and 2 == 2) piece.b.y else piece.a.y
-        val nearZ = if (eye.octant and 4 == 4) piece.b.z else piece.a.z
-        val sideX = piece.a.x + piece.b.x - 2 * nearX // to the corner across from it
-        val sideY = piece.a.y + piece.b.y - 2 * nearY
-        val sideZ = piece.a.z + piece.b.z - 2 * nearZ
-        val x = originX + nearX * right[0] + nearY * right[1] + nearZ * right[2]
-        val y = originY + nearX * down[0] + nearY * down[1] + nearZ * down[2]
-        val color = colors[piece.node.hue.ordinal]
-        addSide(x, y, sideY * right[1], sideY * down[1], sideZ * right[2], sideZ * down[2], color lit shades[0])
-        addSide(x, y, sideX * right[0], sideX * down[0], sideZ * right[2], sideZ * down[2], color lit shades[1])
-        addSide(x, y, sideX * right[0], sideX * down[0], sideY * right[1], sideY * down[1], color lit shades[2])
-    }
-
-    /** The lines round it are soft, which makes its edges smooth. */
-    private fun addSide(x: Float, y: Float, ax: Float, ay: Float, bx: Float, by: Float, color: Int) {
-        quads.add(Tile.FULL, 1f, color, x, y, ax, ay, bx, by)
-        val edge = color lit BOX_EDGE
-        quads.addLine(edge, x, y, x + ax, y + ay, thin / 2)
-        quads.addLine(edge, x, y, x + bx, y + by, thin / 2)
-        quads.addLine(edge, x + ax, y + ay, x + ax + bx, y + ay + by, thin / 2)
-        quads.addLine(edge, x + bx, y + by, x + ax + bx, y + ay + by, thin / 2)
-    }
-
-    private fun addBall(piece: Piece) {
-        val x = screenX(piece.a)
-        val y = screenY(piece.a)
-        val r = maxOf(piece.node.radius * scale, thin)
-        val color = colors[piece.node.hue.ordinal] lit brightness(piece.a)
-        if (!piece.node.hollow) {
-            quads.addRound(Tile.BALL, color, x, y, r)
-            quads.addRound(Tile.SHINE, WHITE lit brightness(piece.a), x, y, r)
-            return
-        }
-        for (i in 0 until OUTLINE_LEGS) {
-            quads.addLine(color, x + r * COS[i], y + r * SIN[i], x + r * COS[i + 1], y + r * SIN[i + 1], width(piece))
-        }
-    }
-
-    private fun addStretch(piece: Piece) {
-        val color = colors[piece.node.hue.ordinal] lit brightness(piece.middle)
-        val fromX = screenX(piece.a)
-        val fromY = screenY(piece.a)
-        val toX = screenX(piece.b)
-        val toY = screenY(piece.b)
-        val width = width(piece)
-        quads.addLine(color, fromX, fromY, toX, toY, width)
-        // Round ends, which also fill the bends.
-        if (piece.isStart) quads.addRound(Tile.DISC, color, fromX, fromY, width / 2)
-        if (piece.isEnd) quads.addRound(Tile.DISC, color, toX, toY, width / 2)
-    }
-
-    private fun width(piece: Piece) = maxOf((piece.node.width ?: 0f) * scale, thin)
-
-    private fun brightness(p: Point): Float {
-        val away = ((1 - (eye.nearness(p) - eye.nearness(extent.middle)) / extent.reach) / 2).coerceIn(0f, 1f)
+    private fun brightness(near: Float): Float {
+        val away = ((1 - (near - near(extent.middle)) / (extent.reach * scale)) / 2).coerceIn(0f, 1f)
         return 1 - FAR * away * away
     }
+
+    private fun paintCells(cells: Cells, layer: Int?) {
+        val top = layer ?: cells.layers.last
+        if (facesFor != eye.octant to top) {
+            faces = cells.faces(eye, top)
+            facesFor = eye.octant to top
+        }
+        val shades = FloatArray(3) { shade(it) }
+        val seam = 1 - SEAM * minOf(1f, scale / grain / SEAM_WHOLE)
+        for (face in faces) {
+            val axis = Cells.axis(face)
+            val z = Cells.z(face)
+            val color = colors[Cells.hue(face)] lit (if (layer != null && z < layer) shades[axis] * LOWER_LAYERS else shades[axis])
+            val out = if (eye.side(axis) > 0) 1 else 0
+            val x = (Cells.x(face) + if (axis == 0) out else 0).toFloat()
+            val y = (Cells.y(face) + if (axis == 1) out else 0).toFloat()
+            val up = (z + if (axis == 2) out else 0).toFloat()
+            val a = if (axis == 0) 1 else 0
+            val b = if (axis == 2) 1 else 2
+            paintSide(
+                originX + x * right[0] + y * right[1] + up * right[2], originY + x * down[0] + y * down[1] + up * down[2], x * near[0] + y * near[1] + up * near[2],
+                right[a], down[a], near[a], right[b], down[b], near[b], color, color lit seam, edge = grain.toFloat(),
+            )
+        }
+    }
+
+    /** The three sides of a box that can be seen, and a line along their edges: that is what is left of a flat one from its side. */
+    private fun paintBox(node: Node, color: Int) {
+        val (low, high) = node.points
+        val size = floatArrayOf(high.x - low.x, high.y - low.y, high.z - low.z)
+        for (axis in 0..2) {
+            val by = if (eye.side(axis) > 0) size[axis] else 0f
+            val x = x(low) + by * right[axis]
+            val y = y(low) + by * down[axis]
+            val d = near(low) + by * near[axis]
+            val a = if (axis == 0) 1 else 0
+            val b = if (axis == 2) 1 else 2
+            val (ax, ay, ad) = Triple(size[a] * right[a], size[a] * down[a], size[a] * near[a])
+            val (bx, by1, bd) = Triple(size[b] * right[b], size[b] * down[b], size[b] * near[b])
+            val lit = color lit shade(axis)
+            paintSide(x, y, d, ax, ay, ad, bx, by1, bd, lit, lit, edge = 0f)
+            val edge = lit lit BOX_EDGE
+            val thin = thin * grain / 2
+            paintLine(x, y, d, ax, ay, ad, thin, edge)
+            paintLine(x, y, d, bx, by1, bd, thin, edge)
+            paintLine(x + ax, y + ay, d + ad, bx, by1, bd, thin, edge)
+            paintLine(x + bx, y + by1, d + bd, ax, ay, ad, thin, edge)
+        }
+    }
+
+    /** A stretch of a line, darker towards the far end, with round ends that also fill the bends. */
+    private fun paintLeg(node: Node, a: Point, b: Point, color: Int) {
+        val width = lineWidth(node)
+        val (x, y, d) = Triple(x(a), y(a), near(a))
+        val dx = x(b) - x
+        val dy = y(b) - y
+        val dd = near(b) - d
+        val steps = 1 + (abs(dd) / (2 * extent.reach * scale) * FAR_STEPS).toInt()
+        for (i in 0 until steps) {
+            val at = i.toFloat() / steps
+            paintLine(x + dx * at, y + dy * at, d + dd * at, dx / steps, dy / steps, dd / steps, width, color lit brightness(d + dd * (at + 0.5f / steps)))
+        }
+        paintDisc(x, y, d + width / 2, width / 2, 0f, color lit brightness(d))
+        paintDisc(x + dx, y + dy, d + dd + width / 2, width / 2, 0f, color lit brightness(d + dd))
+    }
+
+    private fun paintLine(x: Float, y: Float, d: Float, dx: Float, dy: Float, dd: Float, width: Float, color: Int) {
+        val length = hypot(dx, dy)
+        if (length == 0f) return
+        val acrossX = -dy / length * width
+        val acrossY = dx / length * width
+        paintSide(x - acrossX / 2, y - acrossY / 2, d + width / 2, dx, dy, dd, acrossX, acrossY, 0f, color, color, edge = 0f)
+    }
+
+    /** A flat side from [x],[y], as near as [d], along a and b, with an [edge] of so many pixels in a color of its own. */
+    private fun paintSide(
+        x: Float, y: Float, d: Float, ax: Float, ay: Float, ad: Float, bx: Float, by: Float, bd: Float, color: Int, edgeColor: Int, edge: Float,
+    ) {
+        val area = ax * by - ay * bx
+        if (abs(area) < 1e-3f) return // seen from its edge
+        // How far a pixel is along a and along b: from 0 to 1 on the side.
+        val aPerX = by / area
+        val aPerY = -bx / area
+        val bPerX = -ay / area
+        val bPerY = ax / area
+        val aPixel = hypot(aPerX, aPerY)
+        val bPixel = hypot(bPerX, bPerY)
+        val dPerX = ad * aPerX + bd * bPerX
+        val dPerY = ad * aPerY + bd * bPerY
+        val pixels = pixels
+        val nearness = nearness
+        val first = firstPixel(y + minOf(0f, ay) + minOf(0f, by) - OVERLAP, height)
+        val end = firstPixel(y + maxOf(0f, ay) + maxOf(0f, by) + OVERLAP, height)
+        for (row in first until end) {
+            val downBy = row + 0.5f - y
+            val a0 = aPerY * downBy
+            val b0 = bPerY * downBy
+            val left = maxOf(entry(a0, aPerX, aPixel), entry(b0, bPerX, bPixel))
+            val rightEnd = minOf(exit(a0, aPerX, aPixel), exit(b0, bPerX, bPixel))
+            if (left >= rightEnd) continue
+            val from = firstPixel(x + left, width)
+            val until = firstPixel(x + rightEnd, width)
+            val across = from + 0.5f - x
+            var a = a0 + aPerX * across
+            var b = b0 + bPerX * across
+            var n = d + dPerY * downBy + dPerX * across
+            for (i in row * width + from until row * width + until) {
+                if (n >= nearness[i] - SAME) {
+                    nearness[i] = n
+                    pixels[i] = if (a < edge * aPixel || b < edge * bPixel || a > 1 - edge * aPixel || b > 1 - edge * bPixel) edgeColor else color
+                }
+                a += aPerX
+                b += bPerX
+                n += dPerX
+            }
+        }
+    }
+
+    /** The first pixel whose middle is at [at] or after it, on a screen of [size]. */
+    private fun firstPixel(at: Float, size: Int) = ceil(at - 0.5f).toInt().coerceIn(0, size)
+
+    /** Where a row, to the right from [start] by [per] for each pixel, comes into 0 to 1, and where it goes out. */
+    private fun entry(start: Float, per: Float, pixel: Float) = crossing(start, per, pixel, isEntry = true)
+    private fun exit(start: Float, per: Float, pixel: Float) = crossing(start, per, pixel, isEntry = false)
+    private fun crossing(start: Float, per: Float, pixel: Float, isEntry: Boolean): Float {
+        val over = OVERLAP * pixel
+        if (abs(per) < 1e-9f) return if ((start >= -over && start <= 1 + over) == isEntry) Float.NEGATIVE_INFINITY else Float.POSITIVE_INFINITY
+        return ((if (per > 0 == isEntry) -over else 1 + over) - start) / per
+    }
+
+    private fun paintBall(node: Node, color: Int) {
+        val at = node.points[0]
+        val x = x(at)
+        val y = y(at)
+        val d = near(at)
+        val r = maxOf(node.radius * scale, thin * grain)
+        val bright = brightness(d)
+        if (node.hollow) return lineWidth(node).let { paintDisc(x, y, d, r + it / 2, r - it / 2, color lit bright) }
+        for (row in firstPixel(y - r, height) until firstPixel(y + r, height)) {
+            val downBy = row + 0.5f - y
+            val half = sqrt((r * r - downBy * downBy).coerceAtLeast(0f))
+            for (column in firstPixel(x - half, width) until firstPixel(x + half, width)) {
+                val across = column + 0.5f - x
+                val out = sqrt((half * half - across * across).coerceAtLeast(0f))
+                val i = row * width + column
+                if (d + out < nearness[i] - SAME) continue
+                nearness[i] = d + out
+                val light = lightOn(across / r, -downBy / r, out / r)
+                val fourth = light.coerceAtLeast(0f).let { it * it * it * it }
+                pixels[i] = color.lit((BALL_AMBIENT + DIRECT * light).coerceIn(0f, 1f) * bright, white = SHINE * fourth * fourth * fourth, bright)
+            }
+        }
+    }
+
+    /** Facing you, all of it as near as [d], with a hole as wide as [inner]. */
+    private fun paintDisc(x: Float, y: Float, d: Float, r: Float, inner: Float, color: Int) {
+        for (row in firstPixel(y - r, height) until firstPixel(y + r, height)) {
+            val downBy = row + 0.5f - y
+            val half = sqrt((r * r - downBy * downBy).coerceAtLeast(0f))
+            for (column in firstPixel(x - half, width) until firstPixel(x + half, width)) {
+                val across = column + 0.5f - x
+                val i = row * width + column
+                if (d < nearness[i] - SAME || across * across + downBy * downBy < inner * inner) continue
+                nearness[i] = d
+                pixels[i] = color
+            }
+        }
+    }
 }
 
-private const val WHITE = -1
 private val AXES = listOf(Point(1f, 0f, 0f), Point(0f, 1f, 0f), Point(0f, 0f, 1f))
-private val COS = FloatArray(OUTLINE_LEGS + 1) { cos(2 * PI * it / OUTLINE_LEGS).toFloat() }
-private val SIN = FloatArray(OUTLINE_LEGS + 1) { sin(2 * PI * it / OUTLINE_LEGS).toFloat() }
 
-/** A color, brighter or darker. */
-private infix fun Int.lit(by: Float): Int {
-    val r = ((this shr 16 and 255) * by).toInt().coerceAtMost(255)
-    val g = ((this shr 8 and 255) * by).toInt().coerceAtMost(255)
-    val b = ((this and 255) * by).toInt().coerceAtMost(255)
-    return (255 shl 24) or (r shl 16) or (g shl 8) or b
+/** A color, brighter or darker, with some [white] over it, itself as [bright] as that. */
+private fun Int.lit(by: Float, white: Float, bright: Float): Int {
+    fun part(shift: Int) = ((this shr shift and 255) * by * (1 - white) + 255 * bright * white).toInt().coerceAtMost(255) shl shift
+    return (255 shl 24) or part(16) or part(8) or part(0)
 }
+
+private infix fun Int.lit(by: Float) = lit(by, white = 0f, bright = 0f)

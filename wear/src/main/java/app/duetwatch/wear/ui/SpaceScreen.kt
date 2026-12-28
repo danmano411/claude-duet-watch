@@ -3,12 +3,14 @@ package app.duetwatch.wear.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -45,6 +47,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 // Tune on the watch.
@@ -56,6 +60,7 @@ private const val TURN_SPEED = 1.4f // 1: the outermost point of a scene keeps u
 private const val STRAIGHT_UP = (PI / 2).toFloat()
 private const val FULL_TURN = (2 * PI).toFloat()
 private val THINNEST = 1.5.dp // of a line
+private const val STILL_MS = 100L
 private val BOX_GAP = 1.5.dp // between two flat boxes that touch
 private const val CELL = 0.93f // of the room a flat cell has
 private const val LABEL_MAX_EMS = 6.4f
@@ -145,12 +150,21 @@ private fun TurningScene(scene: Scene, extent: Extent, labels: Labels, arrived: 
         with(density) { minOf(extent.fit(Eye(OPENING_TURN.x, OPENING_TURN.y), (radius - ROUND_MARGIN).toPx(), (radius - LINE_MARGIN).toPx()), radius.toPx() / extent.reach) }
     }
     val painter = remember(scene, density) { ScenePainter(scene, extent, with(density) { THINNEST.toPx() }) }
-    val solids = remember(scene) { scene.nodes.filter { it.isSolid } }
     val turn = remember(scene) {
         Animatable(OPENING_TURN, Offset.VectorConverter)
             .apply { updateBounds(Offset(Float.NEGATIVE_INFINITY, -STRAIGHT_UP), Offset(Float.POSITIVE_INFINITY, STRAIGHT_UP)) } // up stays up
     }
     val zoom = remember(scene) { Animatable(1f) }
+
+    // Smooth edges take four times the work, so they come once nothing has moved for a moment.
+    var isStill by remember(scene) { mutableStateOf(false) }
+    LaunchedEffect(scene) {
+        snapshotFlow { turn.value to zoom.value }.collectLatest {
+            isStill = false
+            delay(STILL_MS)
+            isStill = true
+        }
+    }
 
     // The bezel zooms, or takes off layers from the top while there is a layer it has got to.
     var layer by remember(scene) { mutableStateOf<Int?>(null) }
@@ -187,11 +201,12 @@ private fun TurningScene(scene: Scene, extent: Extent, labels: Labels, arrived: 
     ) {
         val eye = Eye(turn.value.x, turn.value.y)
         val scale = fit * zoom.value
-        drawIntoCanvas { painter.paint(it.nativeCanvas, eye, center.x, center.y, scale, layer) }
+        painter.render(eye, size.width.toInt(), size.height.toInt(), scale, layer, grain = if (isStill) 2 else 1)
+        drawIntoCanvas { painter.paint(it.nativeCanvas) }
         if (layer != null) return@DrawingCanvas
         labels.begin(this, arrived = isUntouched, scene.missing != null || isUntouched && layers != null)
         // What is behind something is named after the rest, and in gray.
-        labels.all.forEachIndexed { i, (n, _) -> labels.behind[i] = isBehind(n, n.anchor, eye, extent.reach, solids, painter.cells) }
+        labels.all.forEachIndexed { i, (n, _) -> labels.behind[i] = painter.isBehind(n, n.anchor) }
         for (behind in listOf(false, true)) labels.all.forEachIndexed { i, (n, _) ->
             if (labels.behind[i] != behind) return@forEachIndexed
             val at = n.anchor

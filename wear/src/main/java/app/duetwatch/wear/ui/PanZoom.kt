@@ -135,10 +135,12 @@ internal fun Modifier.canvasGestures(key: Any, onDrag: (Offset) -> Unit, onDoubl
         down.consume()
         var moved = Offset.Zero
         var isDown = true
+        var finger = down.id
         /** Until the finger is up, or has gone far enough to be a drag if [still]. */
         suspend fun AwaitPointerEventScope.follow(still: Boolean) {
             while (isDown && !(still && moved.getDistance() > viewConfiguration.touchSlop)) {
-                val change = awaitDragOrCancellation(down.id)
+                val change = awaitDragOrCancellation(finger)
+                if (change != null) finger = change.id // the one still down, once the first of two is lifted
                 isDown = change != null && !change.changedToUpIgnoreConsumed()
                 if (change == null || !isDown) continue
                 val by = change.positionChange()

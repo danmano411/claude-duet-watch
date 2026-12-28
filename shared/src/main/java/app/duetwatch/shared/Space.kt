@@ -169,9 +169,9 @@ private fun parseGrid(b: Block, is3d: Boolean): SceneLine? {
         words.take { ROW.matchEntire(it) }?.let { row = it.groupValues[1].toInt() }
     }
     move(head)
-    val paints = head.left.allOrNull { PAINT.matchEntire(it) }?.map { m -> m.groupValues[1].ifEmpty { "#" }[0] to (HUES[m.groupValues[2].lowercase()] ?: return null) }
+    val paints = head.left.allOrNull { PAINT.matchEntire(it) }?.map { m -> m.groupValues[1].ifEmpty { "#" } to (HUES[m.groupValues[2].lowercase()] ?: return null) }
         ?: return null
-    val hues = paints.toMap().ifEmpty { mapOf('#' to Hue.WHITE) }
+    val hues = paints.toMap().ifEmpty { mapOf("#" to Hue.WHITE) }
     if (paints.size > hues.size) return null // two colors for one sign
 
     for (item in b.items) {
@@ -187,7 +187,7 @@ private fun parseGrid(b: Block, is3d: Boolean): SceneLine? {
 }
 
 /** One row, "2.4#2.": how many of a sign, then the sign. A dot is an empty cell, and those at the end can be left out. */
-private fun bars(row: String, hues: Map<Char, Hue>, width: Int, y: Int, layers: IntRange): List<Bar>? {
+private fun bars(row: String, hues: Map<String, Hue>, width: Int, y: Int, layers: IntRange): List<Bar>? {
     val runs = RUN.findAll(row).toList()
     if (runs.sumOf { it.value.length } < row.length) return null // a number with no sign after it
     var x = 0
@@ -198,7 +198,7 @@ private fun bars(row: String, hues: Map<Char, Hue>, width: Int, y: Int, layers: 
             x += count.ifEmpty { "1" }.toInt()
             if (sign == "." || x == from) continue
             if (x > width) return null
-            add(Bar(from until x, y, layers, hues[sign[0]] ?: return null))
+            add(Bar(from until x, y, layers, hues[sign] ?: return null))
         }
     }
 }
@@ -221,23 +221,32 @@ data class Scene(val lines: List<SceneLine>) {
 
 /**
  * The scene that holds the line [tapped]. The lines of an answer are one scene as long as they agree:
- * all flat or all 3D, grids of one size, one count of parts and no part twice, within the caps.
- * A line that does not agree begins another scene.
+ * all flat or all 3D, grids of one size, one count of parts and no part twice, no cell filled twice
+ * unless they are numbered parts, within the caps. A line that does not agree begins another scene.
+ * One that came twice counts once, unless it is the first of another numbered scene.
  */
 fun mergeScenes(lines: List<SceneLine>, tapped: Int): Scene {
     val scenes = mutableListOf<MutableList<SceneLine>>()
-    for (line in lines.distinct()) {
-        val scene = scenes.lastOrNull { all ->
+    lateinit var found: List<SceneLine>
+    lines.forEachIndexed { i, line ->
+        val scene = scenes.lastOrNull { line in it && !Scene(it).isWhole } ?: scenes.lastOrNull { all ->
             all.all { it.agrees(line) } && (all + line).let { t -> t.sumOf { it.shapes } <= MAX_SHAPES && t.sumOf { it.cells } <= MAX_CELLS }
-        }
-        if (scene == null) scenes += mutableListOf(line) else scene += line
+        } ?: mutableListOf<SceneLine>().also { scenes += it }
+        if (line !in scene) scene += line
+        if (i == tapped) found = scene
     }
-    return Scene(scenes.first { lines[tapped] in it })
+    return Scene(scenes.first { it.containsAll(found) }) // one that only repeats parts of another is that other
 }
+
+private val Scene.isWhole get() = missing == null && lines.any { it.of != null }
 
 private fun SceneLine.agrees(other: SceneLine) = is3d == other.is3d &&
     (grid == null || other.grid == null || (grid.width == other.grid.width && grid.height == other.grid.height)) &&
-    (of == null || other.of == null || (of == other.of && part != other.part))
+    (if (of != null && other.of != null) of == other.of && part != other.part else !overlaps(other))
+
+private fun SceneLine.overlaps(other: SceneLine) = bars.any { a ->
+    other.bars.any { b -> a.y == b.y && a.columns.first <= b.columns.last && b.columns.first <= a.columns.last && a.layers.first <= b.layers.last && b.layers.first <= a.layers.last }
+}
 
 private fun name(is3d: Boolean, grid: Grid?, shapes: Int) = when {
     grid != null -> listOfNotNull(grid.width, grid.height, grid.depth).joinToString(" by ") + if (is3d) " voxel drawing" else " pixel drawing"

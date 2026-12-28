@@ -92,6 +92,12 @@ class SpaceTest {
         "[[voxels 4x4x2 z2: #]]", "[[voxels 4x4 z32: #]]", "[[voxels 4x4 z3-1: #]]", "[[voxels 4x4 z99999999999: #]]",
     )
 
+    // Two emoji can begin with the same half.
+    @Test fun aSignIsAllOfAnEmoji() {
+        assertEquals(Hue.RED, parse("[[pixels 8x1 \uD83D\uDFE5=red: 2\uD83D\uDFE5]]")!!.bars[0].hue)
+        assertText("[[pixels 8x1 \uD83D\uDFE5=red: 2\uD83D\uDFE6]]")
+    }
+
     @Test fun aDrawingHasAtMostFourThousandCells() {
         val layer = List(32) { "32#" }.joinToString("|")
         assertEquals(MAX_CELLS, parse("[[voxels 32x32 z0-3: $layer]]")!!.bars.sumOf { it.size })
@@ -136,6 +142,14 @@ class SpaceTest {
         // Two pictures in one answer, told apart by their numbers.
         val two = listOf(part(1, 2), part(2, 2), part(1, 2, "ring 0,0"), part(2, 2, "ring 5,5"), part(1, 3))
         assertEquals(listOf(two.take(2), two.take(2), two.subList(2, 4), two.subList(2, 4), two.takeLast(1)), two.indices.map { mergeScenes(two, it).lines })
+        // Before and after, with the same first part.
+        val same = listOf(part(1, 2), part(2, 2), part(1, 2), part(2, 2, "ring 5,5"))
+        assertEquals(listOf(same.take(2), same.take(2), same.takeLast(2), same.takeLast(2)), same.indices.map { mergeScenes(same, it).lines })
+        // A heart and a smiley without numbers; layers that only stand on each other are one.
+        val pictures = listOf("[[pixels 8x8 red: 8#]]", "[[pixels 8x8 yellow: 2.4#]]").map { parse(it)!! }
+        assertEquals(pictures.map { listOf(it) }, (0..1).map { mergeScenes(pictures, it).lines })
+        val house = listOf("[[voxels 8x8 z0-1 brown: 8#]]", "[[voxels 8x8 z2 red: 8#]]").map { parse(it)!! }
+        assertEquals(house, mergeScenes(house, 0).lines)
     }
 
     @Test fun theCapsHoldForTheWholeScene() {
