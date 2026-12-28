@@ -9,7 +9,10 @@ data class Block(val kind: String, val head: String, val items: List<String>)
 
 sealed interface Part {
     data class Prose(val text: String) : Part
-    data class Drawn(val block: Block, val value: Any) : Part
+    data class Drawn(val block: Block, val value: Any) : Part {
+        /** The kind whose screen draws it: shapes, voxels and pixels share one. */
+        val screen get() = if (value is SceneLine) "space" else block.kind
+    }
 }
 
 /** What each kind makes of a block; null: malformed, and the line stays text. */
@@ -23,6 +26,9 @@ val KINDS: Map<String, (Block) -> Any?> = mapOf(
     "places" to ::places,
     "table" to ::parseTable,
     "graph" to ::parseGraph,
+    "space" to ::parseSpace,
+    "pixels" to ::parsePixels,
+    "voxels" to ::parseVoxels,
 )
 
 /** No line break inside, and no brackets of another block. */
@@ -80,6 +86,7 @@ fun blockLabel(part: Part.Drawn, now: Instant = Instant.now(), is24Hour: Boolean
     is StopDay -> v.label
     is Table -> "${v.headers[0]} table".trim().replaceFirstChar { it.uppercase() } + v.rows.size.let { if (it == 1) ", 1 row" else ", $it rows" }
     is Graph -> "Graph, ${v.names.size} boxes"
+    is SceneLine -> v.label
     else -> part.block.kind.replaceFirstChar { it.uppercase() }
 }
 
@@ -108,9 +115,9 @@ val ChatMessage.drawings: List<Part.Drawn>
 /** What one screen draws. [tapped]: the place in [values] to open at; [arrivedAt]: when the newest of them came. */
 data class Drawing(val values: List<Any>, val tapped: Int, val arrivedAt: Long)
 
-/** All blocks of [kind] in the turn of message [id], opened at its [nth]; null if that message has gone, or has none any more. */
+/** All blocks of [kind], as [Part.Drawn.screen] has it, in the turn of message [id], opened at its [nth]; null if that message has gone, or has none any more. */
 fun List<ChatMessage>.drawing(id: String, kind: String, nth: Int = 0): Drawing? {
-    val drawn = turnAround(id).flatMap { m -> m.drawings.filter { it.block.kind == kind }.map { m to it.value } }
+    val drawn = turnAround(id).flatMap { m -> m.drawings.filter { it.screen == kind }.map { m to it.value } }
     val own = drawn.indices.filter { drawn[it].first.id == id }
     val tapped = own.getOrNull(nth) ?: own.lastOrNull()
     return if (tapped == null) null else Drawing(drawn.map { it.second }, tapped, drawn.maxOf { it.first.timeMillis })

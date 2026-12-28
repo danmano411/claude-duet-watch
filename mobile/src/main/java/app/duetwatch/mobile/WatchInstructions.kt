@@ -11,7 +11,7 @@ object WatchInstructions {
     private const val MARK = '\u231A' // the watch sign
 
     /** Raise when [TEXT] changes: the checklist then says Duet has an older note. */
-    const val VERSION = 4
+    const val VERSION = 5
 
     val TEXT = "When a message from me ends with $MARK, I am reading your answer on a small watch. " +
         "For those messages only: answer in one to five separate short messages, each under 160 characters, instead of one long one. " +
@@ -28,7 +28,14 @@ object WatchInstructions {
         "[[route DL123: ATL 2026-12-28T09:30-05:00 > JFK 2026-12-28T11:45-05:00]] (one leg per message)\n" +
         "[[places Day 1: High Museum @ 33.7901,-84.3856 10:00 | Ponce City Market @ 33.7726,-84.3655]]\n" +
         "[[table City; High; Low: Atlanta; 12; 3 | Boston; 2; -4]] (long tables: repeat the header in the next message)\n" +
-        "[[graph: Start > Check logs | Check logs > Restart = fails]]"
+        "[[graph: Start > Check logs | Check logs > Restart = fails]]\n" +
+        "For a shape, a layout or a small picture that fits none of these:\n" +
+        "[[space 3d: box 0,0,0 2x1x1 blue | sphere 0,0,1 r0.5 red = Ball | line 0,0,1>3,0,1 w0.1]] " +
+        "(x right, y away, z up, by its middle; also ring, hollow; 2d has x right, y up)\n" +
+        "[[pixels 8x8 red b=blue: 1.2#2.2# | 8# | 3#2b3# | 1.6# | 2.4# | 3.2#]] (rows from the top; 2.4# is 2 empty, 4 filled)\n" +
+        "[[voxels 8x8 z0-1 brown: . | . | . | 3.2# | 3.2#]] (layers seen from above, z0 the lowest)\n" +
+        "Colors: white gray black red orange yellow green teal blue purple pink brown. " +
+        "Several of these lines make one scene; number them in the head, as in [[voxels 8x8 2/3 z4 red: 8#]]"
 
     /** What Duet is given for a message of the user's. */
     fun forDuet(context: Context, text: String) = if (Settings(context).watchReplies) "$text $MARK" else text
