@@ -21,7 +21,7 @@ Read off Claude Duet in December 2026. This is its layout, not an API, and it ca
 | Card | One sentence | A row described "Made by Claude": a heading, then labels beside values |
 | Choices | One sentence | Not measured |
 | Draft or file | Only the sentence around it | Not measured |
-| Slow answer | An ongoing "Working on it" notification first | Not measured |
+| Slow answer | An ongoing "Working on it" notification with no text, replaced by the answer | The reply so far. Above it the name of the task and "Working", under a button. Below it a row on what Duet is doing ("Searching your email, 1 min") that has a description and no text |
 | The user's message | Not measured | A row described "You: ..." with the whole message |
 
 Also on the screen:

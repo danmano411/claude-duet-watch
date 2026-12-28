@@ -168,11 +168,14 @@ object ScreenParser {
     private fun ScreenNode.buttons(label: String) =
         flatten().filter { b -> b.button && b.flatten().any { (it.description ?: it.text) == label } }
 
+    /** Duet lays some buttons over their label, such as the name of the task a reply belongs to. */
+    private fun ScreenNode.covers(n: ScreenNode) = left <= n.left && top <= n.top && right >= n.right && bottom >= n.bottom
+
     /** The nodes with message text: not a button's label, nor the header of a code block or table. */
     private fun ScreenNode.texts(): List<ScreenNode> {
         val copy = buttons(COPY_CODE) + buttons(COPY_TABLE)
         fun walk(n: ScreenNode): List<ScreenNode> {
-            if (n.button) return emptyList()
+            if (n.button || n.children.any { it.button && it.covers(n) }) return emptyList()
             val own = n.takeIf { !it.editable && !it.text.isNullOrBlank() }
             return listOfNotNull(own) + n.children.flatMap(::walk)
         }

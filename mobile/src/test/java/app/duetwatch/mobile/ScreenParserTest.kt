@@ -72,6 +72,22 @@ class ScreenParserTest {
         assertEquals(listOf(ScreenLine("first", true), ScreenLine("second", false)), linesOf(second, first))
     }
 
+    // As measured while Duet works on a task: its name and state, under a button, then the reply so far
+    // and a line on what it is doing, which is only a description.
+    @Test fun theTaskAReplyBelongsToIsNotPartOfTheReply() {
+        val task = node(
+            left = 153, right = 945, top = 1380, bottom = 1536,
+            kids = arrayOf(
+                node(left = 153, right = 945, top = 1380, bottom = 1536, description = "Tidy up the garage, Working"),
+                node(left = 153, right = 945, top = 1408, bottom = 1564, kids = arrayOf(text("Tidy up the garage", 221, 1458), text("\u00b7", 774, 1458, right = 785), text("Working", 798, 1458))),
+                node(left = 153, right = 945, top = 1380, bottom = 1536, button = true),
+            ),
+        )
+        val reply = node(top = 1399, kids = arrayOf(node(left = 52, right = 945, top = 1396, kids = arrayOf(task)), text("On it.", 98, 1574, right = 1118)))
+        val doing = node(top = 1970, kids = arrayOf(node(left = 52, right = 1164, top = 1999, description = "Searching, 1 min")))
+        assertEquals(listOf(ScreenLine("On it.", false)), linesOf(reply, doing))
+    }
+
     // One rich reply as measured: a heading row with a list, numbers, a code block and a table, then a last paragraph.
     private fun text(text: String, left: Int, top: Int, right: Int = left + 100, bottom: Int = top + 60) =
         node(text, left, right, top = top, bottom = bottom)
