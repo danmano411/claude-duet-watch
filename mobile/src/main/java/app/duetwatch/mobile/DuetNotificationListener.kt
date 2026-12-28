@@ -146,8 +146,14 @@ class DuetNotificationListener : NotificationListenerService() {
             sourceChanged(context) { emptyList() }
         }
 
-        /** Another channel was chosen: its messages take the place of the old one's. What was not sent yet goes to the new one. */
-        fun channelChanged(context: Context) = sourceChanged(context) { old -> old.filter { it.fromUser && (it.status == Status.HELD || it.status == Status.NEEDS_PHONE) } }
+        /**
+         * Another channel was chosen: its messages take the place of the old one's. What was not sent yet
+         * was meant for the old one, so it stays for the user to finish and never goes out by itself.
+         */
+        fun channelChanged(context: Context) = sourceChanged(context, ::unsent)
+
+        internal fun unsent(old: List<ChatMessage>): List<ChatMessage> =
+            old.filter { it.fromUser && (it.status == Status.HELD || it.status == Status.NEEDS_PHONE) }.map { it.copy(status = Status.NEEDS_PHONE) }
 
         private fun sourceChanged(context: Context, kept: (List<ChatMessage>) -> List<ChatMessage>) {
             DuetScreenReader.sourceChanged()

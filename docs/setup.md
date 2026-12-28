@@ -22,6 +22,7 @@ Open Duet Watch on the phone. The rows show what is done; only Auto-start has to
 |---|---|
 | Notification access | Turn on Duet Watch. If the switch is grey: App info > menu > Allow restricted settings. |
 | Duet app | Pick Claude Duet. No other app's notifications are read. |
+| Duet channel | The one channel the watch writes to and reads from: Everything, unless you choose another. A channel can be chosen after its first notification. |
 | Battery | Tap Exempt. |
 | Unused app pause | Should read Off. If not, open the app settings from here and turn off "Pause app activity if unused". |
 | Auto-start (Redmagic) | Settings > Battery > Apps AI-control > By strategy: set Duet Watch and Claude Duet to Allowed under Auto-start, Secondary launch and Background running. Without it the phone can stop or freeze them when the screen is off. |
@@ -75,5 +76,5 @@ To avoid the wait, add the watch as a trusted device in Android's Extend Unlock.
 | Messages arrive empty | Android 15 hides texts that look like login codes. Run `adb -d shell appops set app.duetwatch RECEIVE_SENSITIVE_NOTIFICATIONS allow`, then turn notification access off and on. |
 | "Finish on phone" | There is no Duet notification to reply to, for example after a restart. Tap Send in Duet once; the next answer brings the reply button back. |
 | "Not sent, Phone couldn't deliver it" | Duet refused the message. Send it again. |
-| An answer shows in Duet but not on the watch | Duet was open on the phone. Leave it in the background, or turn on Duet screen sync. |
+| An answer shows in Duet but not on the watch | It is in another channel than the one under Duet channel, or Duet was open on the phone. Leave it in the background, or turn on Duet screen sync. |
 | An update will not install | It must be signed with the same key as the installed app. Your own builds never update from here. |

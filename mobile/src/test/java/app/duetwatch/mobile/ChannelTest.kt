@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Process
 import android.service.notification.StatusBarNotification
+import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Status
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -108,6 +109,12 @@ class ChannelTest {
         settings.forgetChannels()
         assertEquals(Channel("", MAIN), settings.channel)
         assertEquals(emptyList<Channel>(), settings.channels)
+    }
+
+    @Test fun aHeldMessageIsNeitherLostNorSentToTheNextChannel() {
+        fun message(id: String, status: Status, fromUser: Boolean = true) = ChatMessage(id, id, fromUser, 1L, status)
+        val thread = listOf(message("held", Status.HELD), message("sent", Status.SENT), message("answer", Status.RECEIVED, false), message("open", Status.NEEDS_PHONE))
+        assertEquals(listOf("held" to Status.NEEDS_PHONE, "open" to Status.NEEDS_PHONE), DuetNotificationListener.unsent(thread).map { it.id to it.status })
     }
 
     @Test fun duetOpensInTheWatchsChannelBeforeAShare() {
