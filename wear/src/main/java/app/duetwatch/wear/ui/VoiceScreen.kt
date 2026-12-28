@@ -331,7 +331,7 @@ private fun UiState.words(): Pair<String, String> = when (this) {
     UiState.Idle -> "Ask Duet" to ""
     is UiState.Listening -> partial.ifEmpty { "Ask Duet" } to "Listening…"
     is UiState.Sending -> text to "Sending…"
-    is UiState.Waiting -> text to if (late) "The reply will be in Messages. A draft waits on the phone." else "Waiting for Duet…"
+    is UiState.Waiting -> text to if (late) "Duet will reply in Messages" else "Waiting for Duet…"
     is UiState.Answer -> text to ""
     UiState.PhoneNotConnected -> "Phone not connected" to "Check Bluetooth"
     UiState.SetupNeeded -> "Set up your phone" to "Open Duet Watch there"
