@@ -56,6 +56,7 @@ The watch face shows the sleep and energy score that Samsung Health works out. S
 2. Run `./gradlew :scores:assembleRelease` and install `scores/build/outputs/apk/release/scores-release.apk` on the phone. Duet Watch must be signed with the same key, so build the phone and watch apps yourself, too. Remove the released ones first: Android does not install yours over them. Yours do not update themselves.
 3. Turn on Developer Mode for Data Read in Samsung Health: Settings > About Samsung Health, tap the version 10 times. Samsung means this mode for testing your own app.
 4. Open Duet Watch scores and tap Allow in Samsung Health.
+5. On a Redmagic, also set Duet Watch scores to Allowed under Secondary launch and Background running (Settings > Battery > Apps AI-control > By strategy). Otherwise the phone does not let Duet Watch wake it, and the scores stop updating.
 
 New scores reach the watch within about 15 minutes of reaching the phone. They go from the phone to your watch and nowhere else.
 
