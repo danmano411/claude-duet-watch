@@ -211,11 +211,11 @@ private fun TurningScene(scene: Scene, extent: Extent, labels: Labels, arrived: 
         labels.all.forEachIndexed { i, (n, _) -> labels.behind[i] = sides[i] == null && painter.isBehind(n, n.anchor) }
         for (behind in listOf(false, true)) labels.all.forEachIndexed { i, (n, _) ->
             if (labels.behind[i] != behind) return@forEachIndexed
-            // On the box itself if it is wide enough: just under it may be the next box.
+            val color = if (behind) DuetColors.TextSecondary else DuetColors.Text
+            fun name(at: Point, drop: Float) = labels.draw(this, i, Offset(painter.screenX(at), painter.screenY(at)), drop, color, hasPlate = true)
+            // On the box itself if there is room: just under it may be the next box.
             val side = sides[i]?.takeIf { it.room >= labels.width(this, i) }
-            val at = side?.at ?: n.anchor
-            val drop = if (side != null || n.shape == Shape.LINE) 0f else n.halfHeight(eye) * scale
-            labels.draw(this, i, Offset(painter.screenX(at), painter.screenY(at)), drop, if (behind) DuetColors.TextSecondary else DuetColors.Text, hasPlate = true)
+            if (side == null || !name(side.at, 0f)) name(n.anchor, if (n.shape == Shape.LINE) 0f else n.halfHeight(eye) * scale)
         }
     }
 }
@@ -265,12 +265,11 @@ private class Labels(val all: List<Pair<Node, TextLayoutResult>>) {
         return true
     }
 
-    /** Label [i] under what is [drop] high below [at], or above it if there is no room; right on it if [drop] is 0. */
-    fun draw(scope: DrawScope, i: Int, at: Offset, drop: Float, color: Color, hasPlate: Boolean) = with(scope) {
-        if ((at - center).getDistance() > size.minDimension / 2) return@with // what it belongs to is off the screen
-        val text = all[i].second
-        val away = if (drop == 0f) 0f else drop + text.size.height / 2 + LABEL_PADDING.toPx() / 2
-        if (!place(i, at.x, at.y + away, color, hasPlate) && away != 0f) place(i, at.x, at.y - away, color, hasPlate)
+    /** Label [i] under what is [drop] high below [at], or above it if there is no room; right on it if [drop] is 0. False if there is no room at all. */
+    fun draw(scope: DrawScope, i: Int, at: Offset, drop: Float, color: Color, hasPlate: Boolean): Boolean = with(scope) {
+        if ((at - center).getDistance() > size.minDimension / 2) return false // what it belongs to is off the screen
+        val away = if (drop == 0f) 0f else drop + all[i].second.size.height / 2 + LABEL_PADDING.toPx() / 2
+        place(i, at.x, at.y + away, color, hasPlate) || away != 0f && place(i, at.x, at.y - away, color, hasPlate)
     }
 
     /** How wide label [i] is, with the plate under it. */
