@@ -5,12 +5,12 @@
     <Metadata key="PREVIEW_TIME" value="10:08:00" />
     <UserConfigurations>
         <ColorConfiguration id="look" displayName="look" defaultValue="black">
-            <ColorOption id="black" displayName="black" colors="#FF06080B #FF2B313A #FFF5F7F9 #00FFFFFF" />
-            <ColorOption id="dark_gray" displayName="dark_gray" colors="#FF2A2C2F #FF4C4F54 #FFF5F7F9 #00FFFFFF" />
-            <ColorOption id="light_gray" displayName="light_gray" colors="#FFDADCDF #FFB0B3B8 #FF1A1C1F #FFFFFFFF" />
-            <ColorOption id="slate" displayName="slate" colors="#FFA9B5C3 #FF8F9CAC #FF142338 #FFFFFFFF" />
+            <ColorOption id="black" displayName="black" colors="#FF06080B #FF2B313A #FFF5F7F9 #00FFFFFF #73FFFFFF" />
+            <ColorOption id="dark_gray" displayName="dark_gray" colors="#FF2A2C2F #FF4C4F54 #FFF5F7F9 #00FFFFFF #73FFFFFF" />
+            <ColorOption id="light_gray" displayName="light_gray" colors="#FFDADCDF #FFB0B3B8 #FF1A1C1F #FFFFFFFF #A6FFFFFF" />
+            <ColorOption id="slate" displayName="slate" colors="#FFA9B5C3 #FF8F9CAC #FF142338 #FFFFFFFF #A6FFFFFF" />
         </ColorConfiguration>
-        <ColorConfiguration id="leftColor" displayName="leftColor" defaultValue="green">
+        <ColorConfiguration id="leftColor" displayName="leftColor" defaultValue="sky">
             <ColorOption id="green" displayName="green" colors="#FF7EDC9A #FF0A6638" />
             <ColorOption id="gold" displayName="gold" colors="#FFFFCF70 #FF7A4B00" />
             <ColorOption id="sky" displayName="sky" colors="#FF9CD0FF #FF1557B0" />
@@ -176,43 +176,43 @@
                         <PartDraw x="0" y="0" width="480" height="480" renderMode="MASK"><Rectangle x="0" y="0" width="480" height="480"><Fill color="[CONFIGURATION.look.3]" /></Rectangle></PartDraw>
                     </Group>
                     <Group name="left_shapes" x="0" y="0" width="480" height="480" renderMode="MASK">
-                        <Group name="left_glow" x="0" y="0" width="480" height="480" alpha="115"><PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="213"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="217"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="221"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="225"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="229"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="233"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="237"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="241"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="245"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="249"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="253"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="257"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="261"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="265"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="269"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="273"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="277"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="281"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="285"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="289"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="293"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="297"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="301"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="305"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="309"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="313"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="317"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="321"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="325"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="329"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="333"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="337"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="341"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="345"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="349"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="353"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-</Group>
+                        <PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="213"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="217"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="221"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="225"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="229"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="233"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="237"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="241"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="245"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="249"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="253"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="257"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="261"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="265"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="269"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="273"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="277"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="281"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="285"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="289"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="293"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="297"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="301"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="305"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="309"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="313"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="317"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="321"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="325"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="329"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="333"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="337"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="341"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="345"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="349"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="353"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+
                         <Group name="left_icon" x="32" y="194" width="100" height="32"><Transform target="x" value="32 + (textLength([COMPLICATION.TEXT]) &gt; 2 ? 8 : 0)" />
                             <PartImage x="34" y="0" width="32" height="32"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
                         </Group>
@@ -396,43 +396,43 @@
                         <PartDraw x="0" y="0" width="480" height="480" renderMode="MASK"><Rectangle x="0" y="0" width="480" height="480"><Fill color="[CONFIGURATION.look.3]" /></Rectangle></PartDraw>
                     </Group>
                     <Group name="right_shapes" x="0" y="0" width="480" height="480" renderMode="MASK">
-                        <Group name="right_glow" x="0" y="0" width="480" height="480" alpha="115"><PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="147"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="143"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="139"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="135"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="131"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="127"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="123"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="119"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="115"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="111"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="107"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="103"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="99"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="95"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="91"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="87"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="83"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="79"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="75"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="71"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="67"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="63"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="59"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="55"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="51"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="47"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="43"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="39"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="35"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="31"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="27"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="23"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="19"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="15"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="11"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="7"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="#FFFFFFFF" thickness="5" cap="ROUND" /></Line></PartDraw>
-</Group>
+                        <PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="147"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="143"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="139"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="135"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="131"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="127"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="123"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="119"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="115"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="111"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="107"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="103"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="99"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="95"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="91"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="87"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="83"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="79"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="75"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="71"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="67"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="63"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="59"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="55"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="51"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="47"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="43"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="39"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="35"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="31"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="27"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="23"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="19"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="15"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="11"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+<PartDraw x="236" y="3" width="8" height="34" pivotX="0.5" pivotY="6.9706" angle="7"><Line startX="4" startY="4" endX="4" endY="30"><Stroke color="[CONFIGURATION.look.4]" thickness="5" cap="ROUND" /></Line></PartDraw>
+
                         <Group name="right_icon" x="348" y="194" width="100" height="32"><Transform target="x" value="348 + (textLength([COMPLICATION.TEXT]) &gt; 2 ? -8 : 0)" />
                             <PartImage x="34" y="0" width="32" height="32"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
                         </Group>

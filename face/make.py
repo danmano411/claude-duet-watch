@@ -33,7 +33,7 @@ LOOKS = {
 # The color of a side and its source, until someone picks others. The sources every watch has, such as WATCH_BATTERY, are at
 # https://developer.android.com/reference/wear-os/wff/complication/default-provider-policy
 # They give steps without a scale, so Samsung's own, which has one, is tried first.
-LEFT = ("green", {
+LEFT = ("sky", {
     "primaryProvider": "com.samsung.android.wear.shealth/com.samsung.android.wear.shealth.complications.steps.StepsComplicationProviderService",
     "primaryProviderType": "RANGED_VALUE",
     "defaultSystemProvider": "STEP_COUNT",
@@ -47,7 +47,7 @@ SIZES = {2: 42, 3: 38, 4: 30, 5: 27, 6: 22, 7: 21}
 # ---- The drawing. ----
 
 RES = Path(__file__).parent / "src/main/res"
-GROUND, UNLIT, INK, IS_LIGHT = (f"[CONFIGURATION.look.{n}]" for n in range(4))
+GROUND, UNLIT, INK, IS_LIGHT, GLOW = (f"[CONFIGURATION.look.{n}]" for n in range(5))
 ALL = 'x="0" y="0" width="480" height="480"'
 TEXT = "[COMPLICATION.TEXT]"
 IMAGE = "[COMPLICATION.MONOCHROMATIC_IMAGE]"
@@ -142,7 +142,7 @@ def side(slot, name, first, last, x, inwards, source):
             </Complication>
             <!-- A plain value has no scale: the whole side glows evenly. -->
             <Complication type="SHORT_TEXT">
-                <PartDraw {ALL}>{cover()}</PartDraw>{in_color(name, f'<Group name="{name}_glow" {ALL} alpha="115">{"".join(tick(a, 207, 5) for a in angles)}</Group>' + icon)}{value}
+                <PartDraw {ALL}>{cover()}</PartDraw>{in_color(name, "".join(tick(a, 207, 5, GLOW) for a in angles) + icon)}{value}
             </Complication>
         </ComplicationSlot>
 """
@@ -172,7 +172,8 @@ def choice(name, default, options):
 
 
 def face():
-    looks = {n: (*colors, "#FFFFFFFF" if light else "#00FFFFFF") for n, (*colors, light) in LOOKS.items()}
+    # The last one is how strongly a side without a scale glows: softer than a full scale, and more on a light ground, where it fades.
+    looks = {n: (*colors, *(("#FFFFFFFF", "#A6FFFFFF") if light else ("#00FFFFFF", "#73FFFFFF"))) for n, (*colors, light) in LOOKS.items()}
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <!-- Written by make.py: change it there. Drawn on 480 x 480. The fonts are cut from Outfit (FONT_LICENSE.txt). -->
 <WatchFace width="480" height="480" clipShape="CIRCLE">
