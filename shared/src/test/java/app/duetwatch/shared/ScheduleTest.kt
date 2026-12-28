@@ -1,8 +1,10 @@
 package app.duetwatch.shared
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScheduleTest {
@@ -74,6 +76,39 @@ class ScheduleTest {
         assertEquals(
             listOf(Day(LocalDate.parse("2026-12-27"), listOf(other)), Day(day, listOf(b, a))),
             mergeDays(listOf(Day(day, listOf(a)), Day(LocalDate.parse("2026-12-27"), listOf(other)), Day(day, listOf(b, a)))),
+        )
+    }
+
+    private fun upcomingAt(time: String, vararg events: Event) =
+        upcoming(listOf(Day(LocalDate.parse("2026-12-28"), events.toList())), Instant.parse("2026-12-28T$time:00-05:00"))
+
+    private fun instant(time: String) = Instant.parse("2026-12-28T$time:00-05:00")
+
+    @Test fun theEventOnNowOrNextTodayIsUpcoming() {
+        val a = at("09:00", "10:00")
+        val b = at("11:00", "12:00")
+        assertEquals(Upcoming(a, Due.NEXT, instant("09:00")), upcomingAt("08:00", a, b))
+        assertEquals(Upcoming(a, Due.NOW, instant("10:00")), upcomingAt("09:00", a, b))
+        assertEquals(Upcoming(b, Due.NEXT, instant("11:00")), upcomingAt("10:00", a, b))
+        assertNull(upcomingAt("12:00", a, b))
+    }
+
+    @Test fun ofEventsOnAtOnceTheLastStartedIsShownUntilTheNextBegins() {
+        val long = at("09:00", "12:00")
+        val short = at("10:00", "10:30")
+        assertEquals(Upcoming(long, Due.NOW, instant("10:00")), upcomingAt("09:30", long, short))
+        assertEquals(Upcoming(short, Due.NOW, instant("10:30")), upcomingAt("10:15", long, short))
+        assertEquals(Upcoming(long, Due.NOW, instant("12:00")), upcomingAt("11:00", long, short))
+    }
+
+    // On a trip the days have different offsets: it is a new day in one of them before the other.
+    @Test fun aLaterDayIsLookedAtAgainAtTheFirstMidnightOfAnyOffset() {
+        fun day(date: String, offset: String, times: String) = parts("[[schedule $date $offset: $times]]").single().let { (it as Part.Drawn).value as Day }
+        val here = day("2026-12-29", "-05:00", "09:00-10:00 Pack")
+        val there = day("2026-12-30", "+09:00", "08:00-09:00 Breakfast")
+        assertEquals(
+            Upcoming(here.events[0], Due.LATER, Instant.parse("2026-12-28T15:00:00Z")),
+            upcoming(listOf(there, here), Instant.parse("2026-12-28T14:00:00Z")),
         )
     }
 

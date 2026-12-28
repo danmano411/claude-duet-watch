@@ -24,7 +24,7 @@ The events of one day. The head is the date and its offset from UTC; an item is 
 
     [[schedule 2026-12-28 -05:00: 09:30-10:45 CS 2110 @ Room 4 | 14:00-15:00 Review]]
 
-A chip opens the day as a timeline. The schedule lines of one answer are its days, a swipe apart; a day too long for one line is several lines with the same date. An end before its start is on the next day. Times are drawn as written, whatever the watch's own time zone.
+A chip opens the day as a timeline. The schedule lines of one answer are its days, a swipe apart; a day too long for one line is several lines with the same date. An end before its start is on the next day. Times are drawn as written, whatever the watch's own time zone. The tile shows the event on now or next from Duet's newest answer, and a tap on it opens that day.
 
 ## card
 
