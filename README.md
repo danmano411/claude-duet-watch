@@ -14,7 +14,7 @@
 - See schedules, boarding passes, countdowns, tables, flights, places, flow charts and 2D or 3D drawings made for the small screen.
 - Open links, files and maps on the phone, or lock the phone, from the watch.
 - Glance at the latest message, or the event on now or next, on a tile.
-- Add the [watch face](docs/setup.md#duet-watch-face), with your sleep and energy score and a button to your messages.
+- Add the [watch face](docs/setup.md#duet-watch-face), choose what its two sides show and in which color, and open your messages with one tap.
 
 There are two apps, one on the watch and one on the phone, and an optional watch face. The phone app reads Claude Duet's notifications, passes them to the watch, and sends your messages back through the notification's reply button.
 

@@ -1,10 +1,18 @@
 <resources>
-    <string name="sleep">Sleep score</string>
-    <string name="energy">Energy score</string>
+    <string name="left">Left side</string>
+    <string name="right">Right side</string>
     <string name="messages">Duet messages</string>
     <string name="look">Look</string>
-    <string name="look_black">Black</string>
-    <string name="look_dark_gray">Dark gray</string>
-    <string name="look_light_gray">Light gray</string>
-    <string name="look_slate">Slate</string>
+    <string name="black">Black</string>
+    <string name="dark_gray">Dark gray</string>
+    <string name="light_gray">Light gray</string>
+    <string name="slate">Slate</string>
+    <string name="leftColor">Left color</string>
+    <string name="rightColor">Right color</string>
+    <string name="green">Green</string>
+    <string name="gold">Gold</string>
+    <string name="sky">Sky</string>
+    <string name="coral">Coral</string>
+    <string name="orange">Orange</string>
+    <string name="white">White</string>
 </resources>

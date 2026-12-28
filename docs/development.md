@@ -43,3 +43,5 @@ adb -s WATCH_IP:PORT shell am start -n app.duetwatch/app.duetwatch.wear.DemoActi
 ```
 
 The names for `demo` are in `wear/src/debug`.
+
+It also has sources with fixed values for the [watch face](setup.md#change-the-sides), all named Sample.
