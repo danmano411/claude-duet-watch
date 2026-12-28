@@ -27,5 +27,5 @@ dependencies {
     // The kit needs these two and does not say so.
     implementation(libs.gson)
     implementation(libs.parcelize.runtime)
-    implementation(libs.coroutines.play.services)
+    implementation(libs.coroutines.android)
 }
