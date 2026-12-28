@@ -2,8 +2,10 @@ package app.duetwatch.wear.complication
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.drawable.Icon
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
@@ -13,6 +15,7 @@ import app.duetwatch.shared.Protocol
 import app.duetwatch.shared.Score
 import app.duetwatch.shared.Scores
 import app.duetwatch.shared.toScores
+import app.duetwatch.wear.R
 import app.duetwatch.wear.tile.readItem
 import java.time.Instant
 import java.time.ZoneId
@@ -22,6 +25,7 @@ private const val HEALTH = "com.samsung.android.wear.shealth"
 /** A score from Samsung Health, sent by the phone; empty once it is too old. A tap opens Samsung's own [screen] on it. */
 abstract class ScoreComplicationService(
     private val name: String,
+    private val icon: Int,
     private val requestCode: Int,
     private val screen: String,
     private val pick: (Scores) -> Score?,
@@ -42,14 +46,15 @@ abstract class ScoreComplicationService(
         // Samsung's screens share a task, so without CLEAR_TASK the last one opened comes back.
         val open = Intent().setClassName(HEALTH, "$HEALTH.app.$screen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val tap = PendingIntent.getActivity(this, requestCode, open, PendingIntent.FLAG_IMMUTABLE)
+        val image = MonochromaticImage.Builder(Icon.createWithResource(this, icon)).build()
         return when (type) {
-            ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder((score ?: 0).toFloat(), 0f, 100f, spoken).setText(text).setTapAction(tap).build()
-            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text, spoken).setTapAction(tap).build()
+            ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder((score ?: 0).toFloat(), 0f, 100f, spoken).setText(text).setMonochromaticImage(image).setTapAction(tap).build()
+            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text, spoken).setMonochromaticImage(image).setTapAction(tap).build()
             else -> null
         }
     }
 }
 
-class SleepScoreComplicationService : ScoreComplicationService("Sleep score", 2, "sleep.view.SleepActivity", Scores::sleep)
+class SleepScoreComplicationService : ScoreComplicationService("Sleep score", R.drawable.ic_sleep, 2, "sleep.view.SleepActivity", Scores::sleep)
 
-class EnergyScoreComplicationService : ScoreComplicationService("Energy score", 3, "vitality.view.VitalityActivity", Scores::energy)
+class EnergyScoreComplicationService : ScoreComplicationService("Energy score", R.drawable.ic_energy, 3, "vitality.view.VitalityActivity", Scores::energy)
