@@ -80,6 +80,8 @@ class TrampolineActivity : Activity() {
  * opened with the text on the clipboard. False when the text got to neither. Call from an activity.
  */
 fun Context.shareToDuet(pkg: String, text: String): Boolean {
+    // Duet puts a share in whichever channel was open last, so the right one is opened first.
+    if (!openChannel(pkg)) toast("Check the channel in Duet before you send.")
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return try {
         startActivity(send)
@@ -90,7 +92,20 @@ fun Context.shareToDuet(pkg: String, text: String): Boolean {
     }
 }
 
+/** Opens the watch's channel in Duet by Duet's own link. Without an id the link is to the main channel. */
+private fun Context.openChannel(pkg: String): Boolean {
+    val link = Uri.parse("https://claude.ai/messages").buildUpon()
+    Settings(this).channel.id.takeIf { it.isNotEmpty() }?.let(link::appendPath)
+    return try {
+        startActivity(Intent(Intent.ACTION_VIEW, link.build()).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    }
+}
+
 private fun Context.launchDuet(pkg: String): Boolean {
+    if (openChannel(pkg)) return true
     val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return false
     return try {
         startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

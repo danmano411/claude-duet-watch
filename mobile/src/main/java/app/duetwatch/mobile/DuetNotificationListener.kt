@@ -10,8 +10,10 @@ import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.content.ContextCompat
+import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Protocol
+import app.duetwatch.shared.Status
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,6 +100,14 @@ class DuetNotificationListener : NotificationListenerService() {
             }
             return
         }
+        val settings = Settings(this)
+        val channel = NotificationParser.channel(sbn.notification)
+        if (channel != null) settings.remember(channel)
+        // Neither its messages nor its reply action: a watch message answered through it would land in that channel.
+        if (!settings.isWatched(channel)) {
+            Log.i(TAG, "ignored a notification from another Duet channel, named=${channel != null}")
+            return
+        }
         val parsed = NotificationParser.parse(sbn)
         parsed.replyAction?.let { ReplyCache.set(pkg, it) }
         // Duet writes its refusal of a locked reply into the thread as if the user had said it.
@@ -130,14 +140,22 @@ class DuetNotificationListener : NotificationListenerService() {
         /** True once the shade has been read into [ReplyCache] in this process. */
         val connected = MutableStateFlow(false)
 
-        /** The chosen Duet app changed: forget the old app's reply action and messages, then re-read the shade. */
+        /** The chosen Duet app changed: forget the old app's channels, reply action and messages, then re-read the shade. */
         fun packageChanged(context: Context) {
-            DuetScreenReader.packageChanged()
+            Settings(context).forgetChannels()
+            sourceChanged(context) { emptyList() }
+        }
+
+        /** Another channel was chosen: its messages take the place of the old one's. What was not sent yet goes to the new one. */
+        fun channelChanged(context: Context) = sourceChanged(context) { old -> old.filter { it.fromUser && (it.status == Status.HELD || it.status == Status.NEEDS_PHONE) } }
+
+        private fun sourceChanged(context: Context, kept: (List<ChatMessage>) -> List<ChatMessage>) {
+            DuetScreenReader.sourceChanged()
             ReplyCache.clear()
             val repo = StateRepository.get(context)
             val pkgSet = Settings(context).duetPackage != null
             StateRepository.scope.launch {
-                repo.update { PhoneState(listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet) }
+                repo.update { PhoneState(kept(it.messages), listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet, canLock = it.canLock) }
                 instance?.catchUp()
             }
             try {

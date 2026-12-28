@@ -23,8 +23,11 @@ data class ScreenLine(
     val attachments: List<Attachment> = emptyList(),
 )
 
-/** The messages Duet's conversation shows, top to bottom. [atEnd]: the list is scrolled to its newest message. */
-data class Screen(val lines: List<ScreenLine>, val atEnd: Boolean)
+/**
+ * The messages Duet's conversation shows, top to bottom. [atEnd]: the list is scrolled to its newest
+ * message. [channel]: the name of the channel they are in, null when the screen does not say.
+ */
+data class Screen(val lines: List<ScreenLine>, val atEnd: Boolean, val channel: String? = null)
 
 /** The part of an accessibility node the parser needs, so the parser can be tested without Android. */
 class ScreenNode(
@@ -81,6 +84,8 @@ class DuetScreenReader : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (root.packageName != pkg) return
         val screen = ScreenParser.parse(root.toScreenNode(Budget(MAX_NODES)), resources.displayMetrics.density)
+        // Every channel, project and session looks alike but for its header.
+        if (screen.channel != Settings(this).channel.name) return
         if (screen.lines.isEmpty() || screen == last) return
         val now = SystemClock.uptimeMillis()
         if (screen != seen) {
@@ -137,7 +142,12 @@ class DuetScreenReader : AccessibilityService() {
 
         val connected = MutableStateFlow(false)
 
-        /** The chosen Duet app changed: follow it. */
-        fun packageChanged() { instance?.restrict() }
+        /** The chosen Duet app or channel changed: follow it, and read again what is on screen. */
+        fun sourceChanged() {
+            instance?.apply {
+                last = null
+                restrict()
+            }
+        }
     }
 }
