@@ -183,12 +183,14 @@ object ScreenParser {
      * icon's description begins, and it stays in the text.
      */
     private fun ScreenNode.attachments(): List<Attachment> {
-        val nodes = flatten()
-        if (isUsers() || nodes.any { it.description == CARD }) return emptyList()
-        return nodes.mapNotNull { n ->
+        if (!hasFiles()) return emptyList()
+        return flatten().mapNotNull { n ->
             n.fileOrLink() ?: n.task()?.let { attachment(it.groupValues[2].replace('\u00A0', ' ').trimEnd('.', ','), it.groupValues[1]) }
         }
     }
+
+    /** Whether what looks like a file or a link in this row is one: in your own messages and in cards it is part of the words. */
+    private fun ScreenNode.hasFiles() = !isUsers() && flatten().none { it.description == CARD }
 
     private fun ScreenNode.fileOrLink(): Attachment? {
         val texts = coveredTexts() ?: return null
@@ -231,8 +233,10 @@ object ScreenParser {
      */
     private fun ScreenNode.texts(): List<ScreenNode> {
         val copy = buttons(COPY_CODE) + buttons(COPY_TABLE)
+        val isClaudes = !isUsers()
+        val hasFiles = hasFiles()
         fun walk(n: ScreenNode): List<ScreenNode> {
-            if (n.button || n.fileOrLink() != null || n.coveredTexts()?.contains("\u00b7") == true) return emptyList()
+            if (n.button || hasFiles && n.fileOrLink() != null || isClaudes && n.coveredTexts()?.contains("\u00b7") == true) return emptyList()
             val own = n.takeIf { !it.editable && !it.text.isNullOrBlank() }
             return listOfNotNull(own) + n.children.flatMap(::walk)
         }
