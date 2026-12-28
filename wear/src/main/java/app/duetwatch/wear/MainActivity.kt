@@ -46,16 +46,21 @@ import app.duetwatch.wear.ui.DuetTheme
 import app.duetwatch.wear.ui.VoiceScreen
 import kotlinx.coroutines.launch
 
-/** Intent extra naming the screen to open; the Tile uses [ROUTE_CONVERSATION]. */
+/** Intent extra naming the screen to open; the Tile uses [ROUTE_CONVERSATION] or a [blockRoute]. */
 const val EXTRA_ROUTE = "route"
 const val ROUTE_VOICE = "voice"
 const val ROUTE_CONVERSATION = "conversation"
 private const val ROUTE_BLOCK = "block/{messageId}/{kind}/{nth}"
+/** A [blockRoute], as an intent may ask for one: navigating to anything else would crash. */
+private val BLOCK_ROUTE = Regex("""block/[^/?#]+/[a-z]+/\d+""")
 private const val INPUT_KEY = "text"
 private const val TAG = "DuetWatch"
 
 /** Each launch, even of the same route, is a new value so the nav host reacts to it. */
 data class Launch(val route: String, val count: Int)
+
+/** The screen of the [nth] block of [kind] in message [messageId]. */
+fun blockRoute(messageId: String, kind: String, nth: Int) = "block/${Uri.encode(messageId)}/$kind/$nth"
 
 class MainActivity : ComponentActivity() {
     private lateinit var speaker: Speaker
@@ -118,7 +123,8 @@ class MainActivity : ComponentActivity() {
 
     /** Launcher, ASSIST, VOICE_COMMAND or the Tile: open the asked-for screen, and start listening on the voice one. */
     private fun onLaunch(intent: Intent) {
-        val route = if (intent.getStringExtra(EXTRA_ROUTE) == ROUTE_CONVERSATION) ROUTE_CONVERSATION else ROUTE_VOICE
+        val asked = intent.getStringExtra(EXTRA_ROUTE)
+        val route = if (asked != null && (asked == ROUTE_CONVERSATION || BLOCK_ROUTE.matches(asked))) asked else ROUTE_VOICE
         show(route)
         pendingListen = route == ROUTE_VOICE
     }
@@ -203,12 +209,21 @@ private fun DuetApp(
         }
     }
 
-    val openBlock: (String, String, Int) -> Unit = { id, kind, nth -> nav.navigate("block/${Uri.encode(id)}/$kind/$nth") { launchSingleTop = true } }
+    val openBlock: (String, String, Int) -> Unit = { id, kind, nth -> nav.navigate(blockRoute(id, kind, nth)) { launchSingleTop = true } }
 
-    LaunchedEffect(launch) { nav.show(launch.route) }
+    // A block opened from outside lies on the conversation, so that swiping back has somewhere to go.
+    LaunchedEffect(launch) {
+        if (BLOCK_ROUTE.matches(launch.route)) {
+            nav.popBackStack(ROUTE_BLOCK, inclusive = true)
+            nav.show(ROUTE_CONVERSATION)
+            nav.navigate(launch.route)
+        } else {
+            nav.show(launch.route)
+        }
+    }
 
     AppScaffold {
-        SwipeDismissableNavHost(nav, startDestination = remember { launch.route }) {
+        SwipeDismissableNavHost(nav, startDestination = remember { if (BLOCK_ROUTE.matches(launch.route)) ROUTE_CONVERSATION else launch.route }) {
             composable(ROUTE_VOICE) {
                 LifecycleStartEffect(vm) {
                     vm.voiceScreenShowing = true
