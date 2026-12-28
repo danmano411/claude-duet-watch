@@ -11,17 +11,18 @@
 ## What it does
 
 - Send messages by voice, typing or a tap on a suggested reply.
-- See schedules, boarding passes, countdowns, tables, flights, places and flow charts drawn for the small screen.
-- Open links and maps on the phone, or lock the phone, from the watch.
-- Glance at the latest message on a tile.
+- See schedules, boarding passes, countdowns, tables, flights, places, flow charts and 2D or 3D drawings made for the small screen.
+- Open links, files and maps on the phone, or lock the phone, from the watch.
+- Glance at the latest message, or the event on now or next, on a tile.
+- Add the [watch face](docs/setup.md#duet-watch-face), with your sleep and energy score and a button to your messages.
 
-There are two apps: one on the watch, one on the phone. The phone app reads Claude Duet's notifications, passes them to the watch, and sends your messages back through the notification's reply button.
+There are two apps, one on the watch and one on the phone, and an optional watch face. The phone app reads Claude Duet's notifications, passes them to the watch, and sends your messages back through the notification's reply button.
 
 ## Install
 
 You need a Wear OS 3+ watch, an Android 12+ phone with Claude Duet and, for the first install only, a computer with [adb](https://developer.android.com/tools/releases/platform-tools).
 
-1. Download both APKs from the **[latest release](https://github.com/danmano411/claude-duet-watch/releases/latest)**.
+1. Download the phone and watch APKs from the **[latest release](https://github.com/danmano411/claude-duet-watch/releases/latest)**.
 2. Turn on USB debugging on the phone, plug it in, and run:
 
    ```bash
