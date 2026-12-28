@@ -16,7 +16,7 @@ internal operator fun Point.plus(p: Point) = Point(x + p.x, y + p.y, z + p.z)
 internal operator fun Point.minus(p: Point) = Point(x - p.x, y - p.y, z - p.z)
 internal operator fun Point.times(by: Float) = Point(x * by, y * by, z * by)
 private infix fun Point.dot(p: Point) = x * p.x + y * p.y + z * p.z
-private val Point.length get() = sqrt(this dot this)
+internal val Point.length get() = sqrt(this dot this)
 
 /** The corners of what lies between two opposite ones: four of them, twice, if it is flat. */
 private fun corners(low: Point, high: Point) = List(8) { Point(if (it and 1 == 0) low.x else high.x, if (it and 2 == 0) low.y else high.y, if (it and 4 == 0) low.z else high.z) }

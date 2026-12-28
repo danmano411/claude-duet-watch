@@ -69,11 +69,12 @@ class SceneGeometryTest {
     }
 
     /** Every pixel shows what is in front there. Where two things meet, a pixel may be of either. */
-    private fun assertSeenRight(scene: Scene, eye: Eye, grain: Int = 1) {
+    private fun assertSeenRight(scene: Scene, eye: Eye, isStill: Boolean = false) {
         val extent = Extent(scene)
         val scale = SIZE / 2 / extent.reach
         val painter = ScenePainter(scene, extent, thin = 0.01f)
-        painter.render(eye, SIZE, SIZE, scale, grain = grain)
+        painter.render(eye, SIZE, SIZE, scale, isStill = isStill)
+        val grain = if (isStill) 2 else 1
         val hues = (scene.nodes.map { it.hue } + scene.bars.map { it.hue }).distinct()
         val side = SIZE * grain
         val truth = List(side * side) { i ->
@@ -97,7 +98,7 @@ class SceneGeometryTest {
         val car = scene("box 0,0,1 4x2x1 red", "box 0,0,1.8 2x1.6x0.8 blue", "ball -1.2,-1,0.5 r0.5 green", "ball 1.2,-1,0.5 r0.5 green", "ball -1.2,1,0.5 r0.5 green", "ball 1.2,1,0.5 r0.5 green")
         val house = scene("box 0,0,1 4x3x2 yellow", "box 0,0,2.2 4.4x3.4x0.4 red", "box -1,-1.5,0.7 0.8x0.1x1.4 green", "box 2,0,1.2 0.1x0.8x0.8 blue")
         for (scene in listOf(die, car, house)) for (eye in views) assertSeenRight(scene, eye)
-        assertSeenRight(die, views[0], grain = 2)
+        assertSeenRight(die, views[0], isStill = true)
     }
 
     @Test fun whatStandsInUnderAndOverCellsIsSeenRight() {
@@ -126,6 +127,17 @@ class SceneGeometryTest {
         assertEquals(3 * 64, Cells(solid).faces(above, top = 7).size)
         assertEquals(64 + 2 * 8 * 3, Cells(solid).faces(above, top = 2).size) // with the layers above taken off
         for (eye in views) assertSeenRight(solid, eye)
+    }
+
+    // On a computer these took 0.6 to 8.6 seconds a frame at full size.
+    @Test fun aSceneOfTooMuchIsPaintedCoarser() {
+        fun side(line: String, isStill: Boolean, zoom: Float = 1f) = Scene(listOf(space(*line.split("; ").toTypedArray()))).let { scene ->
+            val scale = SIZE / 2 / Extent(scene).reach * zoom
+            ScenePainter(scene, Extent(scene), thin = 1f).run { render(Eye(0.6f, 0.5f), 454, 454, scale * 454 / SIZE, isStill = isStill); width }
+        }
+        val rings = List(200) { "ring 0,0,0 r${if (it % 2 == 0) 3 else 4} w6 red" }.joinToString("; ")
+        assertEquals(listOf(113, 113), listOf(side(rings, false), side(rings, true)))
+        assertEquals(listOf(454, 908), listOf(side("box 0,0,0 2 red; ball 0,0,2 r1 blue", false), side("box 0,0,0 2 red; ball 0,0,2 r1 blue", true)))
     }
 
     @Test fun aLineGoesIntoThingsAndAFlatFloorHasAnEdge() {

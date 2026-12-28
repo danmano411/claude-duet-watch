@@ -130,6 +130,6 @@ Number the lines, and the watch can say when some did not come:
     [[voxels 8x8 1/2 z0-3 red: 8# | 8# | 8# | 8# | 8# | 8# | 8# | 8#]]
     [[space 3d 2/2: sphere 4,4,5 r1 yellow = Lamp]]
 
-Lines that do not agree are scenes of their own: 2D and 3D, grids of two sizes, two counts of parts, or a part number that was there already, as when a second picture begins at `1/2`.
+Lines that do not agree are scenes of their own: 2D and 3D, grids of two sizes, two counts of parts, or a part number that was there already, as when a second picture begins at `1/2`. So is a line without a number that fills cells already filled: number the lines of a picture that paint over each other.
 
 A scene has at most 200 shapes, each stretch of a line counting as one, and 4,096 cells. No number is beyond 999. A line past that stays text, and one that would take its scene past it begins another.

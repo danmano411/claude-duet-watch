@@ -155,19 +155,19 @@ private fun TurningScene(scene: Scene, extent: Extent, labels: Labels, arrived: 
             .apply { updateBounds(Offset(Float.NEGATIVE_INFINITY, -STRAIGHT_UP), Offset(Float.POSITIVE_INFINITY, STRAIGHT_UP)) } // up stays up
     }
     val zoom = remember(scene) { Animatable(1f) }
+    var layer by remember(scene) { mutableStateOf<Int?>(null) } // the top one shown, if any are taken off
 
     // Smooth edges take four times the work, so they come once nothing has moved for a moment.
     var isStill by remember(scene) { mutableStateOf(false) }
     LaunchedEffect(scene) {
-        snapshotFlow { turn.value to zoom.value }.collectLatest {
+        snapshotFlow { Triple(turn.value, zoom.value, layer) }.collectLatest {
             isStill = false
             delay(STILL_MS)
             isStill = true
         }
     }
 
-    // The bezel zooms, or takes off layers from the top while there is a layer it has got to.
-    var layer by remember(scene) { mutableStateOf<Int?>(null) }
+    // The bezel zooms, or takes off layers from the top while [layer] is set.
     val layers = painter.cells?.layers?.takeIf { it.first < it.last }
     val steps = rememberSteps(
         last = if (layer == null) ZOOMS.lastIndex else layers!!.last - layers.first,
@@ -201,7 +201,7 @@ private fun TurningScene(scene: Scene, extent: Extent, labels: Labels, arrived: 
     ) {
         val eye = Eye(turn.value.x, turn.value.y)
         val scale = fit * zoom.value
-        painter.render(eye, size.width.toInt(), size.height.toInt(), scale, layer, grain = if (isStill) 2 else 1)
+        painter.render(eye, size.width.toInt(), size.height.toInt(), scale, layer, isStill)
         drawIntoCanvas { painter.paint(it.nativeCanvas) }
         if (layer != null) return@DrawingCanvas
         labels.begin(this, arrived = isUntouched, scene.missing != null || isUntouched && layers != null)
