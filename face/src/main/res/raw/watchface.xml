@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn on 480 x 480. Text stands in the middle of its box, so a box's centre is the middle of the capitals.
+     The fonts are cut from Figtree (FONT_LICENSE.txt): the digits in two weights, and Latin text in two. -->
+<WatchFace width="480" height="480" clipShape="CIRCLE">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+    <Metadata key="PREVIEW_TIME" value="10:08:00" />
+    <Metadata key="STEP_GOAL" value="8000" />
+    <Scene backgroundColor="#FF000000">
+
+        <!-- The ground, the edge ring, and today's steps as an arc on it. -->
+        <Group name="ground" x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <PartDraw x="0" y="0" width="480" height="480">
+                <Rectangle x="0" y="0" width="480" height="480">
+                    <Fill color="#FFA3AFBC" />
+                </Rectangle>
+                <Ellipse x="14" y="14" width="452" height="452">
+                    <Stroke color="#FF8897A8" thickness="2" />
+                </Ellipse>
+                <Ellipse x="16" y="16" width="448" height="448">
+                    <Stroke color="#FFBAC4CE" thickness="1" />
+                </Ellipse>
+                <Arc centerX="240" centerY="240" width="452" height="452" startAngle="0" endAngle="0">
+                    <Stroke color="#FF105BAD" thickness="6" cap="ROUND" />
+                    <Transform target="endAngle" value="clamp([STEP_COUNT] / [STEP_GOAL], 0, 1) * 360" />
+                </Arc>
+            </PartDraw>
+        </Group>
+
+        <DigitalClock x="80" y="36" width="242" height="330">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="242" height="180">
+                <Font family="time" size="178" color="#FFDDE4EA" />
+            </TimeText>
+            <TimeText format="mm" align="CENTER" x="0" y="147" width="242" height="180">
+                <Font family="time" size="178" color="#FF105BAD" />
+            </TimeText>
+        </DigitalClock>
+
+        <!-- Always on: only the time, thin and dim. -->
+        <DigitalClock x="80" y="36" width="242" height="330" alpha="0">
+            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <TimeText format="hh" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="242" height="180">
+                <Font family="time_thin" size="178" color="#FF8D99A6" />
+            </TimeText>
+            <TimeText format="mm" align="CENTER" x="0" y="147" width="242" height="180">
+                <Font family="time_thin" size="178" color="#FF3F7FC4" />
+            </TimeText>
+        </DigitalClock>
+
+        <!-- Samsung keeps the energy score to its own apps, so this is a button to it, not a value. -->
+        <Group name="energy" x="312" y="44" width="148" height="108">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Launch target="com.samsung.android.wear.shealth/com.samsung.android.wear.shealth.app.vitality.view.VitalityActivity" />
+            <ScreenReader stringId="open_energy" />
+            <PartDraw x="10" y="33" width="44" height="44">
+                <Ellipse x="0" y="0" width="44" height="44">
+                    <Fill color="#FFC6D0D9" />
+                </Ellipse>
+            </PartDraw>
+            <PartImage x="16" y="39" width="32" height="32" tintColor="#FF105BAD">
+                <Image resource="ic_energy" />
+            </PartImage>
+            <PartText x="10" y="78" width="120" height="32">
+                <Text align="START">
+                    <Font family="text" size="23" color="#FF17273A">Energy</Font>
+                </Text>
+            </PartText>
+        </Group>
+
+        <ComplicationSlot slotId="1" name="sleep" displayName="slot_sleep" supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY"
+            x="312" y="152" width="148" height="93">
+            <DefaultProviderPolicy
+                primaryProvider="com.samsung.android.wear.shealth/com.samsung.android.wear.shealth.complications.sleep.SleepComplicationProviderService"
+                primaryProviderType="SHORT_TEXT"
+                secondaryProvider="com.samsung.android.wear.shealth/com.samsung.android.wear.shealth.complications.sleep.SleepComplicationProviderService"
+                secondaryProviderType="RANGED_VALUE"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="148" height="93" />
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <!-- A name under the value, or the source's icon when it gives no name. -->
+            <Complication type="SHORT_TEXT">
+                <Condition>
+                    <Expressions>
+                        <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 6]]></Expression>
+                    </Expressions>
+                    <Compare expression="long">
+                        <PartText x="9" y="17" width="134" height="48">
+                            <Text align="START" ellipsis="TRUE" maxLines="1">
+                                <Font family="text_bold" size="32" color="#FF17273A">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Default>
+                        <PartText x="9" y="17" width="134" height="48">
+                            <Text align="START" ellipsis="TRUE" maxLines="1">
+                                <Font family="text_bold" size="38" color="#FF17273A">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Default>
+                </Condition>
+                <Condition>
+                    <Expressions>
+                        <Expression name="title"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
+                        <Expression name="icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="title">
+                        <PartText x="10" y="56" width="126" height="32">
+                            <Text align="START" ellipsis="TRUE" maxLines="1">
+                                <Font family="text" size="23" color="#FF17273A">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Compare expression="icon">
+                        <PartImage x="10" y="60" width="24" height="24" tintColor="#FF17273A">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <Condition>
+                    <Expressions>
+                        <Expression name="none"><![CDATA[[COMPLICATION.TEXT] == null]]></Expression>
+                        <Expression name="long"><![CDATA[textLength([COMPLICATION.TEXT]) > 6]]></Expression>
+                    </Expressions>
+                    <Compare expression="none">
+                        <PartText x="9" y="17" width="134" height="48">
+                            <Text align="START" ellipsis="TRUE" maxLines="1">
+                                <Font family="text_bold" size="38" color="#FF17273A">
+                                    <Template>%s<Parameter expression="numberFormat(&quot;#&quot;, [COMPLICATION.RANGED_VALUE_VALUE])" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Compare expression="long">
+                        <PartText x="9" y="17" width="134" height="48">
+                            <Text align="START" ellipsis="TRUE" maxLines="1">
+                                <Font family="text_bold" size="32" color="#FF17273A">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Default>
+                        <PartText x="9" y="17" width="134" height="48">
+                            <Text align="START" ellipsis="TRUE" maxLines="1">
+                                <Font family="text_bold" size="38" color="#FF17273A">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Default>
+                </Condition>
+                <Condition>
+                    <Expressions>
+                        <Expression name="title"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
+                        <Expression name="icon"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="title">
+                        <PartText x="10" y="56" width="126" height="32">
+                            <Text align="START" ellipsis="TRUE" maxLines="1">
+                                <Font family="text" size="23" color="#FF17273A">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                    <Compare expression="icon">
+                        <PartImage x="10" y="60" width="24" height="24" tintColor="#FF17273A">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        </PartImage>
+                    </Compare>
+                </Condition>
+            </Complication>
+        </ComplicationSlot>
+
+        <Group name="steps" x="312" y="245" width="148" height="93">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Launch target="com.samsung.android.wear.shealth/com.samsung.android.wear.shealth.app.steps.view.StepsActivity" />
+            <ScreenReader stringId="open_steps">
+                <Parameter expression="[STEP_COUNT]" />
+            </ScreenReader>
+            <PartText x="9" y="11" width="134" height="48">
+                <Text align="START" ellipsis="TRUE" maxLines="1">
+                    <Font family="text_bold" size="38" color="#FF17273A">
+                        <Template>%s<Parameter expression="numberFormat(&quot;#,##0&quot;, [STEP_COUNT])" /></Template>
+                    </Font>
+                </Text>
+            </PartText>
+            <PartText x="10" y="50" width="120" height="32">
+                <Text align="START">
+                    <Font family="text" size="23" color="#FF17273A">Steps</Font>
+                </Text>
+            </PartText>
+        </Group>
+
+        <Group name="battery" x="24" y="164" width="76" height="62">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <PartDraw x="32" y="12" width="11" height="19">
+                <RoundRectangle x="0" y="2" width="11" height="17" cornerRadiusX="3" cornerRadiusY="3">
+                    <Fill color="#FF2F4054" />
+                </RoundRectangle>
+                <RoundRectangle x="3" y="0" width="5" height="4" cornerRadiusX="1" cornerRadiusY="1">
+                    <Fill color="#FF2F4054" />
+                </RoundRectangle>
+            </PartDraw>
+            <PartText x="0" y="32" width="76" height="28">
+                <Text align="CENTER">
+                    <Font family="text" size="21" color="#FF2F4054">
+                        <Template>%s%%<Parameter expression="[BATTERY_PERCENT]" /></Template>
+                    </Font>
+                </Text>
+            </PartText>
+        </Group>
+
+        <Group name="flashlight" x="6" y="226" width="86" height="106">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Launch target="com.samsung.android.watch.flashlight/com.samsung.android.watch.flashlight.main.FlashLightActivity" />
+            <ScreenReader stringId="open_flashlight" />
+            <PartImage x="38" y="30" width="36" height="36" tintColor="#FF17273A">
+                <Image resource="ic_flashlight" />
+            </PartImage>
+        </Group>
+
+        <ComplicationSlot slotId="2" name="duet" displayName="slot_duet" supportedTypes="LONG_TEXT EMPTY"
+            x="75" y="340" width="330" height="46">
+            <DefaultProviderPolicy
+                primaryProvider="app.duetwatch/app.duetwatch.wear.complication.LatestMessageComplicationService"
+                primaryProviderType="LONG_TEXT"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="330" height="46" />
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Complication type="LONG_TEXT">
+                <PartText x="0" y="6" width="330" height="36">
+                    <Text align="CENTER" ellipsis="TRUE" maxLines="1">
+                        <Font family="text" size="24" color="#FF17273A">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Opens the watch app listening. The mark is the app's: two linked rings. -->
+        <Group name="talk" x="130" y="388" width="220" height="92">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Launch target="app.duetwatch/app.duetwatch.wear.MainActivity" />
+            <ScreenReader stringId="ask_duet" />
+            <PartDraw x="0" y="0" width="220" height="92">
+                <RoundRectangle x="16" y="2" width="188" height="52" cornerRadiusX="26" cornerRadiusY="26">
+                    <Fill color="#FFD97757" />
+                </RoundRectangle>
+                <Ellipse x="91" y="18" width="20" height="20">
+                    <Stroke color="#FF1B120E" thickness="4" />
+                </Ellipse>
+                <Ellipse x="109" y="18" width="20" height="20">
+                    <Stroke color="#FF1B120E" thickness="4" />
+                </Ellipse>
+            </PartDraw>
+        </Group>
+    </Scene>
+</WatchFace>

@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "duet-watch"
-include(":shared", ":mobile", ":wear")
+include(":shared", ":mobile", ":wear", ":face")

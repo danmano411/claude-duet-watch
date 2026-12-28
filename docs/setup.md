@@ -40,7 +40,11 @@ If Google Play Protect shows "App scan recommended", tap Scan app, then Install.
 
 - **Button:** Settings > Advanced features > Customize keys > Double press > Duet Watch.
 - **Tile:** swipe to the end of the tiles, tap Add tile, pick Duet Watch. Tap the text for the conversation, or for the day when it shows an event, and the mic to talk.
-- **Watch face:** in an image slot, Duet Watch opens the voice screen. In a short text slot, Duet countdown shows the time left to the next countdown in the conversation. Not yet tried on a real watch.
+- **Watch face:** in an image slot, Duet Watch opens the voice screen. In a short text slot, Duet countdown shows the time left to the next countdown in the conversation. In a long text slot, Duet line shows what the tile shows. Not yet tried on a real watch.
+
+## Duet Watch face
+
+A watch face with the time, steps, sleep, a button to the energy score, the line the tile shows, a button to talk to Duet, the flashlight and the battery. It needs Wear OS 4 or later, and its health and flashlight buttons need a Galaxy Watch. Install it with `adb -s WATCH_IP:PORT install -r duet-watch-face-x.y.z.apk`. Then press and hold the current watch face, swipe to the end, tap Add and pick Duet Watch face. To put something else in the sleep or Duet place, press and hold the face and tap the pencil. The face does not update itself: install the new file by hand.
 
 ## Send with the screen off
 

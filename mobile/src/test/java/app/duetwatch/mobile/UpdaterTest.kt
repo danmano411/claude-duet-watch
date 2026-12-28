@@ -17,6 +17,7 @@ class UpdaterTest {
     @Test
     fun aReleaseGivesItsVersionAndBothApps() {
         val r = Updater.parse(release(
+            "duet-watch-face-0.2.1.apk" to "$base/duet-watch-face-0.2.1.apk", // not an app: left alone
             "duet-watch-watch-0.2.1.apk" to "$base/duet-watch-watch-0.2.1.apk",
             "SHA256SUMS.txt" to "$base/SHA256SUMS.txt",
             "duet-watch-phone-0.2.1.apk" to "$base/duet-watch-phone-0.2.1.apk",

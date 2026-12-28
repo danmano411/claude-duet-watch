@@ -1,8 +1,9 @@
 name: Release
 
 # Push a tag such as v0.2.0 (it must match appVersion in gradle.properties) to build both apps
-# and attach them to a DRAFT release. Nothing is published until you press "Publish release" on
+# and the watch face, and attach them to a DRAFT release. Nothing is published until you press "Publish release" on
 # GitHub. Installed apps follow the newest published release, so publishing is what updates them.
+# They look for the names duet-watch-phone- and duet-watch-watch-, and leave the face alone.
 on:
   push:
     tags: ['v*']
@@ -39,10 +40,10 @@ jobs:
         run: |
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2"
           "$aapt2" dump resources mobile/build/outputs/apk/release/mobile-release.apk | grep -q android_wear_capabilities
-      - name: Both apps carry the project's signature
+      - name: Both apps and the face carry the project's signature
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner"
-          for apk in mobile/build/outputs/apk/release/mobile-release.apk wear/build/outputs/apk/release/wear-release.apk; do
+          for apk in mobile/build/outputs/apk/release/mobile-release.apk wear/build/outputs/apk/release/wear-release.apk face/build/outputs/apk/release/face-release.apk; do
             "$apksigner" verify --print-certs "$apk" \
               | grep -q 'SHA-256 digest: db53ccc609254d595a390fb0e1052139ed23fabf7e0c5c327bd797cb322eb035'
           done
@@ -53,6 +54,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           cp mobile/build/outputs/apk/release/mobile-release.apk "duet-watch-phone-$version.apk"
           cp wear/build/outputs/apk/release/wear-release.apk "duet-watch-watch-$version.apk"
+          cp face/build/outputs/apk/release/face-release.apk "duet-watch-face-$version.apk"
           sha256sum duet-watch-*.apk > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" duet-watch-*.apk SHA256SUMS.txt \
             --draft --generate-notes --title "Duet Watch $version"
