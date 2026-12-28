@@ -1,6 +1,6 @@
 # Building, testing and releasing
 
-`shared` holds the protocol and the parsers, `mobile` the phone app, `wear` the watch app with its tile and complications, and `face` a watch face made only of resources. The two apps talk over the Wearable Data Layer.
+`shared` holds the protocol and the parsers, `mobile` the phone app, `wear` the watch app with its tile and complications, and `face` a watch face made only of resources. `scores` is a small phone app that reads two health scores; it is built only when Samsung's kit is in `scores/libs`, and is never in a release (see [Your scores](setup.md#your-scores)). The two apps talk over the Wearable Data Layer.
 
 ## Build
 

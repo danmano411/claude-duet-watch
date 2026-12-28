@@ -40,11 +40,22 @@ If Google Play Protect shows "App scan recommended", tap Scan app, then Install.
 
 - **Button:** Settings > Advanced features > Customize keys > Double press > Duet Watch.
 - **Tile:** swipe to the end of the tiles, tap Add tile, pick Duet Watch. Tap the text for the conversation, or for the day when it shows an event, and the mic to talk.
-- **Watch face:** in an image slot, Duet Watch opens the voice screen. In a short text slot, Duet countdown shows the time left to the next countdown in the conversation. In a long text slot, Duet line shows what the tile shows. Not yet tried on a real watch.
+- **Watch face:** in an image slot, Duet Watch opens the voice screen. In a short text slot, Duet countdown shows the time left to the next countdown in the conversation. For a face of its own, see [Duet Watch face](#duet-watch-face).
 
 ## Duet Watch face
 
 A watch face with the time, steps, sleep, a button to the energy score, the line the tile shows, a button to talk to Duet, the flashlight and the battery. It needs Wear OS 4 or later, and its health and flashlight buttons need a Galaxy Watch. Update the watch app first, then install it with `adb -s WATCH_IP:PORT install -r duet-watch-face-x.y.z.apk`. Then press and hold the current watch face, swipe to the end, tap Add and pick Duet Watch face. To put something else in the sleep or Duet place, press and hold the face and tap the pencil. The face does not update itself: install the new file by hand.
+
+## Your scores
+
+The watch face shows the sleep and energy score that Samsung Health works out. Samsung lets an app read them only with its own kit, which may not be passed on, so the small app that does it is not in the releases. To build it:
+
+1. Get the [Samsung Health Data SDK](https://developer.samsung.com/health/data) and put its `.aar` file in `scores/libs/`.
+2. Run `./gradlew :scores:assembleRelease` and install `scores/build/outputs/apk/release/scores-release.apk` on the phone. Duet Watch must be signed with the same key, so build and install both apps yourself, too.
+3. Turn on Developer Mode for Data Read in Samsung Health: Settings > About Samsung Health, tap the version 10 times. Samsung means this mode for testing your own app.
+4. Open Duet Watch scores and tap Allow in Samsung Health.
+
+New scores reach the watch within about 15 minutes of reaching the phone. They go from the phone to your watch and nowhere else.
 
 ## Send with the screen off
 
