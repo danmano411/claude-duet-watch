@@ -41,8 +41,6 @@ import app.duetwatch.shared.toPhoneState
 import app.duetwatch.wear.EXTRA_ROUTE
 import app.duetwatch.wear.MainActivity
 import app.duetwatch.wear.R
-import app.duetwatch.wear.ROUTE_CONVERSATION
-import app.duetwatch.wear.blockRoute
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
 import java.time.Duration
@@ -90,7 +88,7 @@ class LatestMessageTileService : TileService() {
         val read = readState()
         val line = tileLine(read.getOrNull(), readFailed = read.isFailure, is24Hour = DateFormat.is24HourFormat(this))
         val layout = materialScope(this@LatestMessageTileService, requestParams.deviceConfiguration, false, colors) {
-            val toText = clickable(launch(line.schedule?.let { blockRoute(it.messageId, "schedule", it.nth) } ?: ROUTE_CONVERSATION))
+            val toText = clickable(launch(line.route))
             val toVoice = clickable(launch(null))
             primaryLayout(
                 mainSlot = {

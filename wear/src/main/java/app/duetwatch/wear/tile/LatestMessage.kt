@@ -16,6 +16,8 @@ import app.duetwatch.shared.proseText
 import app.duetwatch.shared.replyChips
 import app.duetwatch.shared.turnAround
 import app.duetwatch.shared.upcoming
+import app.duetwatch.wear.ROUTE_CONVERSATION
+import app.duetwatch.wear.blockRoute
 import java.time.Instant
 import java.time.format.TextStyle
 import java.util.Locale
@@ -92,6 +94,9 @@ data class TileLine(
     val schedule: ScheduleRef? = null,
 )
 
+/** The screen a tap on the line opens. */
+val TileLine.route: String get() = schedule?.let { blockRoute(it.messageId, "schedule", it.nth) } ?: ROUTE_CONVERSATION
+
 /** [state] is null when the phone never wrote one; [readFailed] when the Data Layer could not be read. */
 fun tileLine(state: PhoneState?, readFailed: Boolean, now: Instant = Instant.now(), is24Hour: Boolean = false): TileLine = when {
     readFailed -> TileLine("Can't reach phone", true)
@@ -105,3 +110,12 @@ fun tileLine(state: PhoneState?, readFailed: Boolean, now: Instant = Instant.now
         }
         ?: TileLine("No messages yet", true)
 }
+
+// ponytail: a countdown weeks away has a new line every day. After this many the last one stays until the phone writes again.
+private const val MAX_LINES_AHEAD = 32
+
+/** The line at [now] and those that take its place as time passes, each when the one before it is no longer true. */
+fun linesAhead(state: PhoneState?, now: Instant, is24Hour: Boolean = false): List<TileLine> =
+    generateSequence(tileLine(state, readFailed = false, now, is24Hour)) { line ->
+        line.until?.let { tileLine(state, readFailed = false, it, is24Hour) }
+    }.take(MAX_LINES_AHEAD).toList()
