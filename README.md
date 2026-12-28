@@ -4,9 +4,9 @@
 
 <p align="center">Talk to Claude Duet from your wrist.<br>Press a button on the watch, ask out loud, and read or hear the answer.</p>
 
-<p align="center"><a href="assets/film.mp4?raw=true"><img src="assets/film.webp" alt="Preview of the film: the watch wakes, a question travels to the phone, and the answer comes back" width="800"></a></p>
+<p align="center"><a href="assets/film.mp4?raw=true"><img src="assets/film.webp" alt="Preview of the film: a press, a question, an answer with replies to tap, a plane and a building that come apart on the watch, and the watch face" width="800"></a></p>
 
-<p align="center"><a href="assets/film.mp4?raw=true"><b>Download the whole film with sound</b></a> (79 seconds, 9.5 MB)<br><sub>The watch screens are the real app with sample data. The devices and the phone's web page are drawn.</sub></p>
+<p align="center"><a href="assets/film.mp4?raw=true"><b>Download the whole film with sound</b></a> (101 seconds, 10.5 MB)<br><sub>The watch screens are the real app with sample data. The devices, the phone's web page and everything above the glass are drawn.</sub></p>
 
 ## What it does
 
