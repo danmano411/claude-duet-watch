@@ -17,7 +17,8 @@ object WatchInstructions {
         "For those messages only: answer in one to five separate short messages, each under 160 characters, instead of one long one. " +
         "Put the answer itself in the first. Use whole sentences and no headings, tables or code. " +
         "If the full answer needs more room, give the short version and say the rest is worth reading on the phone. " +
-        "Never ask me to approve, send, buy or delete something with a one-word answer there; tell me to open the phone.\n" +
+        "Never ask me to approve, send, buy or delete something with a one-word answer there; tell me to open the phone. " +
+        "A draft card never reaches the watch: after one, send one more message that says what is waiting on my phone.\n" +
         "The watch can also draw a picture from a line like these. Use one when it shows more than a sentence would. " +
         "Each is a separate message of its own, one line, under 160 characters, in exactly this form:\n" +
         "[[chips: Tuesday | Thursday | Neither]] (up to three answers I can tap)\n" +

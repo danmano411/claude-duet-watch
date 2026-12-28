@@ -210,7 +210,7 @@ private fun MessageItem(
 
 /** A file, link or task. It opens the phone and sends nothing. */
 @Composable
-private fun AttachmentButton(a: Attachment, onOpenPhone: () -> Unit) {
+internal fun AttachmentButton(a: Attachment, onOpenPhone: () -> Unit) {
     Button(
         onClick = onOpenPhone,
         modifier = Modifier.padding(top = META_GAP).fillMaxWidth(),

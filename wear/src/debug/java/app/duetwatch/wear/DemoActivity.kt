@@ -121,6 +121,7 @@ private fun sampleState(demo: String): UiState = when (demo) {
     "long" -> answer(LONG_ANSWER)
     "multi" -> answer(MULTI_ANSWER) // several messages, as the view model joins them
     "scheduleanswer" -> UiState.Answer(scheduleMessages().drop(1))
+    "attachedanswer" -> UiState.Answer(attachedMessages().drop(1).take(1))
     "phone" -> UiState.PhoneNotConnected
     "setup" -> UiState.SetupNeeded
     "failed" -> UiState.SendFailed

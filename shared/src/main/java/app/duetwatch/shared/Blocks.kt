@@ -146,16 +146,20 @@ private fun sentence(card: Card): String {
     return if (all.last() in ".!?") all else "$all."
 }
 
-/** [shownText] for speech and the tile: the prose, with [blockLabel] (a card: its sentence) where each block stood. */
+/**
+ * [shownText] for speech and the tile: the prose, with [blockLabel] (a card: its sentence) where each block
+ * stood, then the names of files, links and tasks it does not mention itself.
+ */
 fun ChatMessage.proseText(now: Instant = Instant.now(), is24Hour: Boolean = false): String {
     val parts = ownParts
-    if (parts.none { it is Part.Drawn }) return shownText
-    return parts.joinToString("\n") {
+    val text = if (parts.none { it is Part.Drawn }) shownText else parts.joinToString("\n") {
         when (it) {
             is Part.Prose -> it.text
             is Part.Drawn -> (it.value as? Card)?.let(::sentence) ?: blockLabel(it, now, is24Hour)
         }
     }
+    fun String.plain() = replace('\u00A0', ' ')
+    return (listOf(text) + attachments.map { it.name }.filter { it !in text.plain() }).joinToString("\n")
 }
 
 /** [proseText] as of now. */
