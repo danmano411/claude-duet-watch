@@ -1,8 +1,8 @@
 <resources>
-    <string name="open_energy">Energy score</string>
-    <string name="open_steps">%s steps</string>
-    <string name="open_flashlight">Flashlight</string>
-    <string name="ask_duet">Ask Duet</string>
-    <string name="slot_sleep">Sleep</string>
-    <string name="slot_duet">Line from Duet</string>
+    <string name="sleep">Sleep score</string>
+    <string name="energy">Energy score</string>
+    <string name="messages">Duet messages</string>
+    <string name="look">Look</string>
+    <string name="look_black">Black</string>
+    <string name="look_slate">Slate</string>
 </resources>

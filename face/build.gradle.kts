@@ -17,7 +17,7 @@ android {
         require(parts.size == 3 && parts.all { it != null && it in 0..99 }) { "appVersion must be X.Y.Z, each part 0 to 99" }
         versionCode = parts.fold(0) { code, part -> code * 100 + part!! }
     }
-    // The icon and the two rings are the watch app's.
+    // The icon is the watch app's.
     sourceSets["main"].res.directories.add("../shared/src/main/res")
     buildTypes {
         // Shrinking the code leaves no dex file, and a face may not have one. Resources stay: the watch finds them by name.
