@@ -504,4 +504,11 @@ class StateLogicTest {
         ))
         assertEquals(thread, thread.withScreen(listOf(richLine(*rows)), atEnd = false, now = 400L))
     }
+
+    @Test fun theSameWordsAgainAreANewAnswerWhenTheUserSpokeInBetween() {
+        val read = PhoneState().withScreen(screen(">start it", "Done.", ">and the other one"), now = 200L)
+        assertEquals(listOf("start it", "Done.", "and the other one", "Done."), read.withIncoming(listOf(msg("n2", "Done.", false, time = 210L))).texts())
+        // The notification of the first answer, read late, adds nothing.
+        assertEquals(read.texts(), read.withIncoming(listOf(msg("n1", "Done.", false, time = 150L))).texts())
+    }
 }

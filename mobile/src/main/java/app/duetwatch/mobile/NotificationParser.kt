@@ -19,6 +19,17 @@ object NotificationParser {
 
     private val EMPTY = Parsed(emptyList(), null)
 
+    // ponytail: read off Claude Duet 1.261225 (December 2026). If Duet renames them, no notification
+    // says where it is from, and none is used: better no message than one in the wrong channel.
+    const val EXTRA_CHANNEL = "com.anthropic.claude.notification.extra.SESSION_NOTIF_GROUP_ID"
+    const val EXTRA_THREAD = "com.anthropic.claude.notification.extra.SESSION_NOTIF_THREAD_ID"
+
+    /** The Duet channel [n] is from: a channel has its name as the conversation's title, the main one has none. Null if it does not say. */
+    fun channel(n: Notification): Channel? {
+        val id = n.extras.getString(EXTRA_CHANNEL)?.takeIf { it.startsWith("chan_") } ?: return null
+        return Channel(id, n.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty().trim())
+    }
+
     /** Call only after the package check has passed: this reads the notification's content. */
     fun parse(sbn: StatusBarNotification): Parsed = parse(sbn.key, sbn.notification)
 
@@ -66,9 +77,10 @@ object NotificationParser {
         cut = text.length >= NOTIFICATION_MAX_CHARS || (!fromUser && text == NO_PREVIEW),
     )
 
+    // A reply to a thread stays in that thread, so its action is not one for the channel.
     @Suppress("DEPRECATION")
     private fun replyAction(n: Notification): Notification.Action? =
-        (n.actions.orEmpty().asList() + Notification.WearableExtender(n).actions)
+        if (n.extras.getString(EXTRA_THREAD) != null) null else (n.actions.orEmpty().asList() + Notification.WearableExtender(n).actions)
             .firstOrNull { a -> a.freeFormInput() != null }
 
     fun Notification.Action.freeFormInput(): RemoteInput? = remoteInputs?.firstOrNull { it.allowFreeFormInput }

@@ -56,7 +56,8 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
                     )
             }
             // A message behind that line which is older than this one rules the line out: this one is new.
-            if (i != null && list.drop(i + 1).none { !it.id.startsWith(SCREEN_ID) && it.timeMillis < m.timeMillis }) {
+            // A line off the screen has no time of its own, so only the user's counts, for an answer in the same words.
+            if (i != null && list.drop(i + 1).none { (!it.id.startsWith(SCREEN_ID) || (it.fromUser && !m.fromUser)) && it.timeMillis < m.timeMillis }) {
                 out = list.toMutableList().also { it[i] = it[i].copy(id = m.id) }
             }
         }
@@ -74,6 +75,10 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
     }
     return copy(messages = out)
 }
+
+/** What Duet's screen shows, if that is the [watched] channel. */
+fun PhoneState.withScreen(screen: Screen, watched: Channel): PhoneState =
+    if (screen.channel == watched.name) withScreen(screen.lines, screen.atEnd) else this
 
 /**
  * A message sent from the watch. Duet may echo it before we get here, so drop an echo (same
