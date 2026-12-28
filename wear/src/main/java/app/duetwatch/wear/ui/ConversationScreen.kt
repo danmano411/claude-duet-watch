@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -62,6 +64,8 @@ private val BUBBLE_SENDER_CORNER = 4.dp // the top corner on the sender's side
 private val BUBBLE_PADDING_H = 12.dp
 private val BUBBLE_PADDING_V = 8.dp
 private val ITEM_GAP = 4.dp
+private val REPLY_GAP = 4.dp
+private val REPLY_PADDING = 6.dp // little, so that three short words fit beside each other
 private val META_GAP = 2.dp // timestamp/status to bubble
 private val STATUS_TOUCH_PADDING = 10.dp // makes a small tappable label a usable target
 private const val TIME_GAP_MS = 10 * 60 * 1000L // show a timestamp when messages are further apart
@@ -240,8 +244,34 @@ private fun PhoneLabel(text: String, onClick: () -> Unit) {
  */
 @Composable
 internal fun ReplyChips(chips: Chips, live: Boolean, onReply: (label: String) -> Unit, onOpenPhone: () -> Unit) {
-    if (chips.labels.isNotEmpty()) ChipRow(chips.labels, icon = null, enabled = live) { onReply(chips.labels[it]) }
+    if (chips.labels.isNotEmpty()) EvenRow {
+        chips.labels.forEach { label ->
+            CompactButton(
+                onClick = { onReply(label) },
+                enabled = live,
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                contentPadding = PaddingValues(horizontal = REPLY_PADDING),
+                label = { Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
+        }
+    }
     if (chips.openOnPhone) ChipRow(listOf("Open on phone"), R.drawable.ic_phone) { onOpenPhone() }
+}
+
+/** Its children all get the same width: beside each other when each fits its share of the line, or else one per line. */
+@Composable
+private fun EvenRow(content: @Composable () -> Unit) = Layout(content, Modifier.fillMaxWidth().padding(top = META_GAP)) { chips, limits ->
+    val gap = REPLY_GAP.roundToPx()
+    val share = (limits.maxWidth - gap * (chips.size - 1)) / chips.size
+    val oneLine = chips.all { it.maxIntrinsicWidth(limits.maxHeight) <= share }
+    val placed = chips.map { it.measure(limits.copy(minWidth = if (oneLine) share else limits.maxWidth, maxWidth = if (oneLine) share else limits.maxWidth, minHeight = 0)) }
+    layout(limits.maxWidth, if (oneLine) placed.maxOf { it.height } else placed.sumOf { it.height }) {
+        var at = 0
+        placed.forEach {
+            if (oneLine) it.placeRelative(at, 0) else it.placeRelative(0, at)
+            at += if (oneLine) share + gap else it.height
+        }
+    }
 }
 
 /** One chip per drawing of a message. It opens the screen that draws it: the [nth] of its kind in the message. */
@@ -260,9 +290,8 @@ internal fun DrawingChips(drawings: List<Part.Drawn>, onOpen: (kind: String, nth
 @Composable
 fun ChipRow(
     labels: List<String>,
-    @DrawableRes icon: Int?,
+    @DrawableRes icon: Int,
     overflow: TextOverflow = TextOverflow.Ellipsis,
-    enabled: Boolean = true,
     lines: Int = 1,
     onClick: (Int) -> Unit,
 ) {
@@ -270,9 +299,8 @@ fun ChipRow(
         labels.forEachIndexed { i, label ->
             CompactButton(
                 onClick = { onClick(i) },
-                enabled = enabled,
                 colors = ButtonDefaults.filledTonalButtonColors(),
-                icon = icon?.let { { Icon(painterResource(it), contentDescription = null, tint = DuetColors.Accent) } },
+                icon = { Icon(painterResource(icon), contentDescription = null, tint = DuetColors.Accent) },
                 label = { Text(label, maxLines = lines, overflow = overflow) },
             )
         }

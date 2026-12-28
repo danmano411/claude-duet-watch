@@ -30,6 +30,7 @@ import java.time.temporal.ChronoUnit
  *
  * demo = prompt | listening | sending | waiting | late | answer | long | phone | setup | failed |
  *        notconfirmed | finish | nospeech | noinput | conversation | tall | cut | multi | links | chips | oldchips | empty
+ *        chipsanswer (the chips under the answer; both take --es labels "'Ramen | Pizza | Tacos'")
  *        schedule | event (its detail) | schedulechat | scheduleanswer (the chips that open it)
  *        card | progress | countdown | ended (the screens behind a chip)
  *        route | places
@@ -43,6 +44,7 @@ class DemoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val demo = intent.getStringExtra("demo") ?: "conversation"
+        val chips = chipMessages(intent.getStringExtra("labels") ?: "Tuesday | Thursday | Send it")
         setContent {
             DuetTheme {
                 AppScaffold {
@@ -52,8 +54,8 @@ class DemoActivity : ComponentActivity() {
                         "cut" -> ConversationScreen(sampleMessages().dropLast(2) + cutNewest(), {}, {}, {}, {}, onLockPhone = null)
                         "links" -> ConversationScreen(linkMessages(), {}, {}, {}, {}, onLockPhone = null)
                         "attached" -> ConversationScreen(attachedMessages(), {}, {}, {}, {}, onLockPhone = null)
-                        "chips" -> ConversationScreen(chipMessages(), {}, {}, {}, {}, onLockPhone = null)
-                        "oldchips" -> ConversationScreen(chipMessages() + laterMessage(), {}, {}, {}, {}, onLockPhone = null)
+                        "chips" -> ConversationScreen(chips, {}, {}, {}, {}, onLockPhone = null)
+                        "oldchips" -> ConversationScreen(chips + laterMessage(), {}, {}, {}, {}, onLockPhone = null)
                         "card" -> BlockScreen("card", sampleCard())
                         "progress" -> BlockScreen("progress", drawing("[[progress Reading goal: 12 / 30]]", "[[progress Steps: 8200 / 10000]]"))
                         "countdown" -> BlockScreen("countdown", drawing("[[countdown Boarding: ${fromNow(95)}]]"))
@@ -73,6 +75,7 @@ class DemoActivity : ComponentActivity() {
                         "chain" -> BlockScreen("graph", graphMessages("[[graph: Idea > Plan | Plan > Build | Build > Test = nightly | Test > Build = red | Test > Ship = green | Ship > Rest]]"))
                         "spacechat" -> ConversationScreen(messages(SCENES.getValue("heart") + SCENES.getValue("tree")), {}, {}, {}, {}, onLockPhone = null)
                         in SCENES -> BlockScreen("space", messages(SCENES.getValue(demo)).drawing("0", "space")!!)
+                        "chipsanswer" -> VoiceScreen(UiState.Answer(chips.drop(1)), muted = false, {}, {}, {}, {}, {}, {}, thread = chips)
                         else -> VoiceScreen(sampleState(demo), muted = demo == "late", {}, {}, {}, {}, {}, {})
                     }
                 }
@@ -178,9 +181,9 @@ private fun linkMessages() = listOf(
 )
 
 // "Send it" reads as permission, so it is not offered: "Open on phone" stands in for it.
-private fun chipMessages() = listOf(
+private fun chipMessages(labels: String) = listOf(
     ChatMessage("1", "When should we meet?", true, System.currentTimeMillis() - 60_000L, Status.SENT),
-    ChatMessage("2", "Sam is free on two days. Which one?\n[[chips: Tuesday | Thursday | Send it]]", false, System.currentTimeMillis() - 30_000L, Status.RECEIVED),
+    ChatMessage("2", "Sam is free on two days. Which one?\n[[chips: $labels]]", false, System.currentTimeMillis() - 30_000L, Status.RECEIVED),
 )
 
 /** Today, in two lines, and tomorrow, somewhere where it is past ten: there is always a "now" line among the events. */
