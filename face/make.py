@@ -30,10 +30,16 @@ LOOKS = {
     "slate": ("#FFA9B5C3", "#FF8F9CAC", "#FF142338", True),
 }
 
-# What a side shows, and its color, until someone picks something else. The sources a watch always has are listed at
+# The color of a side and its source, until someone picks others. The sources every watch has, such as WATCH_BATTERY, are at
 # https://developer.android.com/reference/wear-os/wff/complication/default-provider-policy
-LEFT = {"color": "green", "source": "STEP_COUNT", "type": "SHORT_TEXT"}
-RIGHT = {"color": "gold", "source": "WATCH_BATTERY", "type": "RANGED_VALUE"}
+# They give steps without a scale, so Samsung's own, which has one, is tried first.
+LEFT = ("green", {
+    "primaryProvider": "com.samsung.android.wear.shealth/com.samsung.android.wear.shealth.complications.steps.StepsComplicationProviderService",
+    "primaryProviderType": "RANGED_VALUE",
+    "defaultSystemProvider": "STEP_COUNT",
+    "defaultSystemProviderType": "SHORT_TEXT",
+})
+RIGHT = ("gold", {"defaultSystemProvider": "WATCH_BATTERY", "defaultSystemProviderType": "RANGED_VALUE"})
 
 # The size of a value by its number of characters, so that a long one stays clear of the time and the ticks.
 SIZES = {2: 42, 3: 38, 4: 30, 5: 27, 6: 22, 7: 21}
@@ -83,7 +89,7 @@ def in_color(side, shapes):
                 </Group>"""
 
 
-def side(slot, name, first, last, x, inwards, default):
+def side(slot, name, first, last, x, inwards, source):
     """One side: its unlit ticks, always there, and the slot that lights them with whatever source was picked."""
     step = (last - first) / (TICKS - 1)
     angles = [first + step * i for i in range(TICKS)]
@@ -100,19 +106,18 @@ def side(slot, name, first, last, x, inwards, default):
                         <Group name="{name}_icon" x="{x - 50}" y="194" width="100" height="32">{move}
                             <PartImage x="34" y="0" width="32" height="32"><Image resource="{IMAGE}" /></PartImage>
                         </Group>"""
-    sizes = sorted(SIZES)
-    tests = "".join(f'<Expression name="up_to_{n}"><![CDATA[textLength({TEXT}) <= {n}]]></Expression>' for n in sizes[:-1])
-    texts = [f"""<PartText x="12" y="0" width="76" height="60"><Text align="CENTER" maxLines="1" ellipsis="TRUE">
+    # One text for each size, and only the one that fits the length is seen. Not a Condition: the watch does not ask
+    # it again when a value grows by a digit.
+    lengths = [0, *sorted(SIZES)[:-1], 99]
+    texts = "".join(f"""
+                    <PartText x="12" y="0" width="76" height="60" alpha="0">{transform("alpha", f"textLength({TEXT}) &gt; {over} &amp;&amp; textLength({TEXT}) &lt;= {to} ? 255 : 0")}
+                        <Text align="CENTER" maxLines="1" ellipsis="TRUE">
                             <Font family="value" size="{SIZES[n]}" color="{INK}"><Template>%s<Parameter expression="{TEXT}" /></Template></Font>
-                        </Text></PartText>""" for n in sizes]
+                        </Text>
+                    </PartText>""" for n, over, to in zip(sorted(SIZES), lengths, lengths[1:]))
     # Without an icon the value moves up to the middle.
     value = f"""
-                <Group name="{name}_value" x="{x - 50}" y="221" width="100" height="60">{move}{transform("y", f"{IMAGE} == null ? 200 : 221")}
-                    <Condition>
-                        <Expressions>{tests}</Expressions>
-                        {"".join(f'<Compare expression="up_to_{n}">{text}</Compare>' for n, text in zip(sizes, texts[:-1]))}
-                        <Default>{texts[-1]}</Default>
-                    </Condition>
+                <Group name="{name}_value" x="{x - 50}" y="221" width="100" height="60">{move}{transform("y", f"{IMAGE} == null ? 200 : 221")}{texts}
                 </Group>"""
     # Brighter towards the last one lit, which is longer.
     beam = "".join(
@@ -125,7 +130,7 @@ def side(slot, name, first, last, x, inwards, default):
             {"".join(tick(a, 217, 3.6, UNLIT) for a in angles)}
         </Group>
         <ComplicationSlot slotId="{slot}" name="{name}" displayName="{name}" supportedTypes="RANGED_VALUE SHORT_TEXT EMPTY" {ALL}>
-            <DefaultProviderPolicy defaultSystemProvider="{default["source"]}" defaultSystemProviderType="{default["type"]}" />
+            <DefaultProviderPolicy {" ".join(f'{k}="{v}"' for k, v in source.items())} />
             <!-- What the slot draws is cut to this shape, and a tap inside it opens the source. -->
             <BoundingArc centerX="240" centerY="240" width="480" height="480" thickness="132" startAngle="{start - 3}" endAngle="{end + 3}" />
             <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -173,15 +178,15 @@ def face():
 <WatchFace width="480" height="480" clipShape="CIRCLE">
     <Metadata key="CLOCK_TYPE" value="DIGITAL" />
     <Metadata key="PREVIEW_TIME" value="10:08:00" />
-    <UserConfigurations>{choice("look", next(iter(LOOKS)), looks)}{choice("leftColor", LEFT["color"], COLORS)}{choice("rightColor", RIGHT["color"], COLORS)}
+    <UserConfigurations>{choice("look", next(iter(LOOKS)), looks)}{choice("leftColor", LEFT[0], COLORS)}{choice("rightColor", RIGHT[0], COLORS)}
     </UserConfigurations>
     <Scene backgroundColor="#FF000000">
         <Group name="ground" {ALL}>
             <Variant mode="AMBIENT" target="alpha" value="0" />
             {sheet(GROUND)}
         </Group>
-{side(1, "left", 213, 353, 82, 8, LEFT)}\
-{side(2, "right", 147, 7, 398, -8, RIGHT)}\
+{side(1, "left", 213, 353, 82, 8, LEFT[1])}\
+{side(2, "right", 147, 7, 398, -8, RIGHT[1])}\
 {clock("hour", "minute", INK, INK, ambient=False)}
         <!-- Always on: only the time, thin and dim. -->\
 {clock("hour", "hour", "#FF7C8691", "#FFB4BDC7", ambient=True)}
