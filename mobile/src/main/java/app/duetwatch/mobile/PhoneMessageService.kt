@@ -69,6 +69,8 @@ class PhoneMessageService : WearableListenerService() {
             val repo = StateRepository.get(context)
             val sender = DuetSender(context)
             for (m in repo.current().messages.filter { it.fromUser && it.status == Status.HELD }) {
+                // Another channel may have been chosen while the one before it went out.
+                if (repo.current().messages.none { it.id == m.id && it.status == Status.HELD }) continue
                 val started = System.currentTimeMillis()
                 val status = sender.send(m.text)
                 // No reply action right now (the listener may be reconnecting) is no reason to give

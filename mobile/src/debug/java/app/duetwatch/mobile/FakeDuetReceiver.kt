@@ -11,6 +11,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import app.duetwatch.shared.SendRequest
@@ -23,6 +24,7 @@ import kotlinx.coroutines.launch
  * (like a real chat app) and has a reply action that answers 1.5 s later.
  *
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_DUET --es text "'hi'"
+ *   (with --es channel ai-news it comes from that channel instead of the main one)
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.SELECT_FAKE
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_SEND --es text "'hi'"
  *   am broadcast -n app.duetwatch/app.duetwatch.mobile.FakeDuetReceiver -a app.duetwatch.FAKE_FORGET --es contains "'test text'"
@@ -31,13 +33,14 @@ import kotlinx.coroutines.launch
  */
 class FakeDuetReceiver : BroadcastReceiver() {
 
-    private class Line(val text: String, val time: Long, val fromUser: Boolean)
+    private class Line(val text: String, val time: Long, val fromUser: Boolean, val channel: String)
 
     override fun onReceive(context: Context, intent: Intent) {
+        val channel = intent.getStringExtra("channel") ?: MAIN
         when (intent.action) {
             ACTION_FAKE -> {
-                history += Line(intent.getStringExtra("text") ?: "Hello from the fake Duet", System.currentTimeMillis(), false)
-                post(context)
+                history += Line(intent.getStringExtra("text") ?: "Hello from the fake Duet", System.currentTimeMillis(), false, channel)
+                post(context, channel)
             }
             ACTION_SEND -> {
                 // Same entry point as a /duet/send message from the watch.
@@ -84,38 +87,40 @@ class FakeDuetReceiver : BroadcastReceiver() {
             }
             ACTION_REPLY -> {
                 val said = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString() ?: return
-                history += Line(said, System.currentTimeMillis(), true)
-                post(context)
+                history += Line(said, System.currentTimeMillis(), true, channel)
+                post(context, channel)
                 val pending = goAsync()
                 Handler(Looper.getMainLooper()).postDelayed({
-                    history += Line("Canned answer from the fake Duet.", System.currentTimeMillis(), false)
-                    post(context)
+                    history += Line("Canned answer from the fake Duet.", System.currentTimeMillis(), false, channel)
+                    post(context, channel)
                     pending.finish()
                 }, 1500)
             }
         }
     }
 
-    private fun post(context: Context) {
+    private fun post(context: Context, channel: String) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Fake Duet", NotificationManager.IMPORTANCE_DEFAULT))
         val me = Person.Builder().setName("You").setKey("me").build()
         val duet = Person.Builder().setName("Duet").setKey("duet").build()
         val style = Notification.MessagingStyle(me)
-        history.forEach { style.addMessage(it.text, it.time, if (it.fromUser) me else duet) }
+        if (channel != MAIN) style.conversationTitle = channel
+        history.filter { it.channel == channel }.forEach { style.addMessage(it.text, it.time, if (it.fromUser) me else duet) }
         val reply = PendingIntent.getBroadcast(
-            context, 0,
-            Intent(ACTION_REPLY).setComponent(ComponentName(context, FakeDuetReceiver::class.java)),
+            context, channel.hashCode(),
+            Intent(ACTION_REPLY).setComponent(ComponentName(context, FakeDuetReceiver::class.java)).putExtra("channel", channel),
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val action = Notification.Action.Builder(Icon.createWithResource(context, android.R.drawable.ic_menu_send), "Reply", reply)
             .addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel("Reply").build())
             .build()
-        nm.notify(1, Notification.Builder(context, CHANNEL)
+        nm.notify(channel.hashCode(), Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_email)
             .setStyle(style)
             .addAction(action)
             .setOnlyAlertOnce(true)
+            .addExtras(Bundle().apply { putString(NotificationParser.EXTRA_CHANNEL, "chan_fake$channel") })
             .build())
     }
 

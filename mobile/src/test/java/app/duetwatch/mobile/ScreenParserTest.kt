@@ -54,6 +54,26 @@ class ScreenParserTest {
         assertEquals(Screen(listOf(ScreenLine("An old answer", false)), atEnd = false), parse(node(kids = arrayOf(list, box))))
     }
 
+    private fun channelOf(vararg header: ScreenNode, row: ScreenNode = bubble(52, 600, node("hi", left = 98, right = 400))) =
+        parse(node(kids = arrayOf(node(scrollable = true, kids = arrayOf(row)), box, *header))).channel
+
+    private fun button(description: String) = node(button = true, description = description)
+
+    @Test fun theHeaderSaysWhichChannelIsOpen() {
+        val others = arrayOf(button("Account"), button("Channels"), button("Add to chat"))
+        assertEquals("ai-news", channelOf(button("ai-news channel"), *others))
+        assertEquals(MAIN, channelOf(button("Claude"), *others))
+        // A project or a session: neither. Duet's label for the whole screen can be of the channel before.
+        assertEquals(null, channelOf(button("Go back"), button("More options"), node(description = "Everything")))
+        assertEquals("ai-news", channelOf(button("ai-news channel"), node(description = "Everything")))
+    }
+
+    @Test fun aButtonInAMessageDoesNotNameTheChannel() {
+        val message = bubble(52, 600, node("hi", left = 98, right = 400), button("ai-news channel"), button("Claude"))
+        assertEquals(null, channelOf(button("Go back"), row = message))
+        assertEquals(MAIN, channelOf(button("Claude"), row = message))
+    }
+
     private fun linesOf(vararg rows: ScreenNode, moreAbove: Boolean = true) =
         parse(node(kids = arrayOf(node(scrollable = true, moreAbove = moreAbove, kids = rows), box))).lines
 

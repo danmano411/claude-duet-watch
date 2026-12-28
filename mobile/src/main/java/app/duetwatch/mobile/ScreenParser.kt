@@ -19,6 +19,7 @@ import app.duetwatch.shared.parts
 object ScreenParser {
     /** Starts every line of a code block, its "Code:" header too. Not seen on screen. */
     internal const val CODE_MARK = '\u2063'
+    private const val CHANNEL = " channel"
     private const val CARD = "Made by Claude"
     private const val COPY_CODE = "Copy code"
     private const val COPY_TABLE = "Copy table"
@@ -44,7 +45,18 @@ object ScreenParser {
         if (all.none { it.editable }) return none
         val list = all.filter { it.scrollable }.maxByOrNull { it.texts().size } ?: return none
         // A list that does not say it can scroll down counts as showing the newest message.
-        return Screen(lines(list, (BUBBLE_EDGE_DP * density).toInt()), atEnd = !list.moreBelow)
+        return Screen(lines(list, (BUBBLE_EDGE_DP * density).toInt()), atEnd = !list.moreBelow, channel = channel(root, list))
+    }
+
+    /**
+     * The open channel, by the button in the header: "ai-news channel", and "Claude" in the main one.
+     * The label Duet gives the whole screen is no use: it can still name the channel that was open before.
+     * ponytail: English only. In another language nothing is read off the screen; notifications still work.
+     */
+    private fun channel(root: ScreenNode, list: ScreenNode): String? {
+        fun outside(n: ScreenNode): List<ScreenNode> = if (n === list) emptyList() else listOf(n) + n.children.flatMap(::outside)
+        val header = outside(root).filter { it.button }.mapNotNull { it.description?.clean() }
+        return header.firstOrNull { it.endsWith(CHANNEL) }?.removeSuffix(CHANNEL) ?: MAIN.takeIf { "Claude" in header }
     }
 
     private fun lines(list: ScreenNode, edge: Int): List<ScreenLine> {

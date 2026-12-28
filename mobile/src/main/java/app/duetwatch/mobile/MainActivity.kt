@@ -86,6 +86,9 @@ private fun Checklist() {
     var watches by remember { mutableIntStateOf(-1) }
     var watchError by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
+    var channel by remember { mutableStateOf(settings.channel) }
+    val unnamed by DuetNotificationListener.unnamed.collectAsState()
+    var pickingChannel by remember { mutableStateOf(false) }
     var watchReplies by remember { mutableStateOf(settings.watchReplies) }
     var noteSent by remember { mutableIntStateOf(settings.instructionsSent) }
 
@@ -94,6 +97,7 @@ private fun Checklist() {
         batteryOk = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         keptWhenUnused = context.packageManager.isAutoRevokeWhitelisted
         chosen = settings.duetPackage
+        channel = settings.channel
         canLock = PhoneLock.ready(context)
         canInstall = Update.allowed(context)
         PhoneLock.publish(context)
@@ -133,10 +137,36 @@ private fun Checklist() {
                                 DuetNotificationListener.packageChanged(context)
                                 settings.instructionsSent = 0 // the new app has not had the note
                                 noteSent = 0
+                                channel = settings.channel
                             }
                             chosen = app.pkg
                             picking = false
                             StateRepository.scope.launchRefresh(repo, accessOn, true) { w, e -> watches = w; watchError = e }
+                        }.padding(12.dp),
+                    )
+                }
+            }
+        }
+
+        Item("Duet channel", if (unnamed) "Not named by Duet" else channel.title, !unnamed,
+            if (unnamed) "This version of Duet does not say which channel a message is from, so none is passed on. Update Claude Duet."
+            else "Messages from the watch go to this channel, and only its messages reach the watch. Another channel can be picked here after its first notification.",
+            if (pickingChannel) "Cancel" else "Choose") { pickingChannel = !pickingChannel }
+        if (pickingChannel) {
+            Column(Modifier.background(Panel, Shape).padding(8.dp)) {
+                (listOf(Channel("", MAIN)) + settings.channels).forEach { c ->
+                    Text(
+                        c.title,
+                        color = if (c == channel) Accent else Color.White,
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            if (c != channel) {
+                                settings.channel = c
+                                DuetNotificationListener.channelChanged(context)
+                                settings.instructionsSent = 0 // each channel is a conversation of its own
+                                noteSent = 0
+                            }
+                            channel = c
+                            pickingChannel = false
                         }.padding(12.dp),
                     )
                 }

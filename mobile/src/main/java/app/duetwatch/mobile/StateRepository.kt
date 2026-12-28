@@ -75,6 +75,10 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
     return copy(messages = out)
 }
 
+/** What Duet's screen shows, if that is the [watched] channel. */
+fun PhoneState.withScreen(screen: Screen, watched: Channel): PhoneState =
+    if (screen.channel == watched.name) withScreen(screen.lines, screen.atEnd) else this
+
 /**
  * A message sent from the watch. Duet may echo it before we get here, so drop an echo (same
  * text, from the user, read from Duet's notification) stamped within 2 minutes of the send,
