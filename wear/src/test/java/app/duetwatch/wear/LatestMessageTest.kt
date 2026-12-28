@@ -113,6 +113,9 @@ class LatestMessageTest {
         assertEquals(TileLine("Next: 2:00 PM Review", false, at("14:00"), schedule = today), tile("12:00"))
         assertEquals(TileLine("Mon, 2 events", false), tile("15:00")) // all ended
         assertEquals("Now: Review until 15:00", tileLine(thread(classes), false, at("14:30"), is24Hour = true).text)
+        // A long title gives way to the time it ends.
+        val long = thread("[[schedule 2026-12-28 -05:00: 09:30-10:45 ${"Standup ".repeat(9)}]]")
+        assertEquals("Now: ${"Standup ".repeat(9).take(36)}… until 10:45 AM", tileLine(long, false, at("10:00")).text)
     }
 
     @Test fun tileShowsTheEventStartedLastOfThoseOnAtOnce() {

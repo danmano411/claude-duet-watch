@@ -103,9 +103,8 @@ class LatestMessageTileService : TileService() {
                         overflow = TEXT_OVERFLOW_ELLIPSIZE,
                     )
                     val color = if (line.notice) GRAY else WHITE
-                    // The place keeps its line however long the text is.
-                    line.place?.let { Column.Builder().addContent(row(line.text, color, TEXT_LINES - 1)).addContent(row(it, GRAY, 1)).build() }
-                        ?: row(line.text, color, TEXT_LINES)
+                    val text = row(line.text, color, TEXT_LINES)
+                    line.place?.let { Column.Builder().addContent(text).addContent(row(it, GRAY, 1)).build() } ?: text
                 },
                 bottomSlot = { iconEdgeButton(onClick = toVoice, modifier = LayoutModifier.contentDescription("Ask Duet")) { icon(MIC_ID) } },
             )

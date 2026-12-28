@@ -23,6 +23,9 @@ import java.util.Locale
 /** Characters kept for the tile; the layout ellipsizes to 3 lines, this only keeps the proto small. */
 const val TILE_MAX_CHARS = 160
 
+/** Characters kept of the title of an event on now, so that the time it ends still fits behind it. */
+private const val TITLE_MAX_CHARS = 36
+
 /** Newest message from Duet to read out: not one that is only the reply chips to the one before it. */
 private fun PhoneState.newestToRead(): ChatMessage? {
     val newest = messages.lastOrNull { !it.fromUser } ?: return null
@@ -35,10 +38,10 @@ fun PhoneState.latestDuetText(now: Instant = Instant.now(), is24Hour: Boolean = 
     return if (text.isEmpty()) null else text.cut()
 }
 
-private fun String.cut(): String {
-    if (length <= TILE_MAX_CHARS) return this
+private fun String.cut(max: Int = TILE_MAX_CHARS): String {
+    if (length <= max) return this
     // Do not split a surrogate pair.
-    val end = if (Character.isHighSurrogate(this[TILE_MAX_CHARS - 1])) TILE_MAX_CHARS - 1 else TILE_MAX_CHARS
+    val end = if (Character.isHighSurrogate(this[max - 1])) max - 1 else max
     return substring(0, end) + "…"
 }
 
@@ -59,7 +62,7 @@ private fun PhoneState.scheduleLine(now: Instant, is24Hour: Boolean): TileLine? 
     }
     val (event, due, until) = upcoming(blocks.map { it.second }, now) ?: return null
     val text = when (due) {
-        Due.NOW -> "Now: ${event.title} until ${event.end.toLocalTime().clock(is24Hour)}"
+        Due.NOW -> "Now: ${event.title.cut(TITLE_MAX_CHARS)} until ${event.end.toLocalTime().clock(is24Hour)}"
         Due.NEXT -> "Next: ${event.start.toLocalTime().clock(is24Hour)} ${event.title}"
         Due.LATER -> "${event.start.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)}: ${event.title}"
     }
