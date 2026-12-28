@@ -111,7 +111,7 @@ fun tileLine(state: PhoneState?, readFailed: Boolean, now: Instant = Instant.now
         ?: TileLine("No messages yet", true)
 }
 
-// ponytail: a countdown weeks away has a new line every day. After this many the last one stays until the phone writes again.
+// Days ahead of the busiest schedule. The watch face asks again long before the last of them.
 private const val MAX_LINES_AHEAD = 32
 
 /** The line at [now] and those that take its place as time passes, each when the one before it is no longer true. */

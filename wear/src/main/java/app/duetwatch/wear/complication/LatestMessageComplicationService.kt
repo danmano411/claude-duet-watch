@@ -31,28 +31,30 @@ private val WHITESPACE = Regex("""\s+""")
  */
 class LatestMessageComplicationService : SuspendingTimelineComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
-        if (type == ComplicationType.LONG_TEXT) longText(TileLine("Next: 9:30 AM Stand-up", false), 0) else null
+        if (type == ComplicationType.LONG_TEXT) longText("Next: 9:30 AM Stand-up").build() else null
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline? {
         if (request.complicationType != ComplicationType.LONG_TEXT) return null
         // Unreadable: null keeps what the watch face has.
         val state = readState().getOrElse { return null }
-        val lines = linesAhead(state, Instant.now(), DateFormat.is24HourFormat(this))
+        // Only alone: a timeline may not go from a line to nothing.
+        val lines = linesAhead(state, Instant.now(), DateFormat.is24HourFormat(this)).let { all -> all.filterNot { it.notice }.ifEmpty { all.take(1) } }
         var from = Instant.EPOCH
         val entries = lines.dropLast(1).mapIndexed { nth, line ->
-            TimelineEntry(TimeInterval(from, line.until!!), longText(line, nth)).also { from = line.until }
+            TimelineEntry(TimeInterval(from, line.until!!), data(line, nth)).also { from = line.until }
         }
-        return ComplicationDataTimeline(longText(lines.last(), lines.lastIndex), entries)
+        return ComplicationDataTimeline(data(lines.last(), lines.lastIndex), entries)
     }
 
     /** Each line has a request code of its own: extras do not tell one intent from another. */
-    private fun longText(line: TileLine, nth: Int): ComplicationData {
+    private fun data(line: TileLine, nth: Int): ComplicationData {
         if (line.notice) return NoDataComplicationData()
         val tap = PendingIntent.getActivity(
             this, FIRST_REQUEST_CODE + nth, Intent(this, MainActivity::class.java).putExtra(EXTRA_ROUTE, line.route),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val text = PlainComplicationText.Builder(line.text.replace(WHITESPACE, " ")).build()
-        return LongTextComplicationData.Builder(text, text).setTapAction(tap).build()
+        return longText(line.text).setTapAction(tap).build()
     }
+
+    private fun longText(line: String) = PlainComplicationText.Builder(line.replace(WHITESPACE, " ")).build().let { LongTextComplicationData.Builder(it, it) }
 }

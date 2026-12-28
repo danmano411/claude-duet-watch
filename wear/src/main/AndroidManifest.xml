@@ -118,7 +118,7 @@
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
                 android:value="0" />
         </service>
-        <!-- What the tile shows, on one line. Asked again by PhoneStateListenerService; between those, its timeline. -->
+        <!-- What the tile shows, on one line. Asked again by PhoneStateListenerService, and every 6 hours for the lines further ahead; between those, its timeline. -->
         <service
             android:name=".complication.LatestMessageComplicationService"
             android:exported="true"
@@ -133,7 +133,7 @@
                 android:value="LONG_TEXT" />
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
-                android:value="0" />
+                android:value="21600" />
             <!-- The project's own face shows it from the start, without asking the user first. -->
             <meta-data
                 android:name="android.support.wearable.complications.SAFE_WATCH_FACES"
