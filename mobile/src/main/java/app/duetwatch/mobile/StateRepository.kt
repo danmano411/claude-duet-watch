@@ -254,7 +254,7 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
         val whole = stitched(newest.text, tail.text)
         if (whole != null && (newest.id.startsWith(SCREEN_ID) || newest.cut)) {
             result = result.appended(newest.copy(text = whole, cut = false, attachments = tail.attachments))
-        } else if (tail.attachments.isNotEmpty() && (whole != null || newest.text.letters().endsWith(tail.text.letters()))) {
+        } else if (tail.attachments.isNotEmpty() && (whole != null || (tail.text.letters().length >= MIN_OVERLAP && newest.text.letters().endsWith(tail.text.letters())))) {
             result = result.appended(newest.copy(attachments = tail.attachments))
         }
     }

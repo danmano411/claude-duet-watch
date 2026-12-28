@@ -60,12 +60,12 @@ object ScreenParser {
                 row.text != null -> open = null // bare text directly in the list is a date line
                 row.texts().isEmpty() && row.attachments().isNotEmpty() -> {
                     val sides = row.flatten().filter { it.button }
+                    open = null
                     if (sides.minOf { it.left } - list.left > list.right - sides.maxOf { it.right }) continue // at the user's side
                     val above = blocks.lastOrNull()?.first()?.takeUnless { it.isUsers() }
                     // At the top of what is shown, the message it came with is out of sight.
                     if (above != null) attached.merge(above, row.attachments()) { a, b -> a + b }
                     else if (blocks.isNotEmpty() || !list.moreAbove) blocks += mutableListOf(row)
-                    open = null
                 }
                 row.texts().isEmpty() && !(list.moreAbove && row.top <= list.top && isRich(row, list, edge)) -> Unit
                 isRich(row, list, edge) -> open?.add(row) ?: mutableListOf(row).also { blocks += it; open = it }
@@ -186,20 +186,23 @@ object ScreenParser {
         val nodes = flatten()
         if (isUsers() || nodes.any { it.description == CARD }) return emptyList()
         return nodes.mapNotNull { n ->
-            if (n.children.any { it.button && it.covers(n) }) {
-                val inside = n.flatten()
-                val texts = inside.mapNotNull { t -> t.text?.clean()?.ifEmpty { null } }
-                val file = inside.firstNotNullOfOrNull { it.description?.let(FILE::matchEntire) }?.groupValues?.get(1)
-                when {
-                    file != null -> attachment(file, texts.drop(1).joinToString(" \u00b7 "))
-                    texts.size == 2 && HOST.matches(texts[1]) -> attachment(texts[0], texts[1])
-                    else -> null // another button, such as "Show more", or the task that is being worked on
-                }
-            } else {
-                n.task()?.let { attachment(it.groupValues[2].replace('\u00A0', ' ').trimEnd('.', ','), it.groupValues[1]) }
-            }
+            n.fileOrLink() ?: n.task()?.let { attachment(it.groupValues[2].replace('\u00A0', ' ').trimEnd('.', ','), it.groupValues[1]) }
         }
     }
+
+    private fun ScreenNode.fileOrLink(): Attachment? {
+        val texts = coveredTexts() ?: return null
+        val file = flatten().firstNotNullOfOrNull { it.description?.let(FILE::matchEntire) }?.groupValues?.get(1)
+        return when {
+            file != null -> attachment(file, texts.drop(1).joinToString(" \u00b7 "))
+            texts.size == 2 && HOST.matches(texts[1]) -> attachment(texts[0], texts[1])
+            else -> null
+        }
+    }
+
+    /** The texts in this if a button is laid over all of it, or null. */
+    private fun ScreenNode.coveredTexts() =
+        if (children.none { it.button && it.covers(this) }) null else flatten().mapNotNull { t -> t.text?.clean()?.ifEmpty { null } }
 
     private fun attachment(name: String, detail: String) = Attachment(name.clean().take(MAX_NAME), detail.clean().take(MAX_NAME))
 
@@ -220,15 +223,16 @@ object ScreenParser {
     private fun ScreenNode.buttons(label: String) =
         flatten().filter { b -> b.button && b.flatten().any { (it.description ?: it.text) == label } }
 
-    /** Duet lays some buttons over their label, such as the name of the task a reply belongs to. */
     private fun ScreenNode.covers(n: ScreenNode) = left <= n.left && top <= n.top && right >= n.right && bottom >= n.bottom
 
-    /** The nodes with message text: not a button's label, unless it is a choice on a card, nor the header of a code block or table. */
+    /**
+     * The nodes with message text: not a button's label, a file, a link, the task a reply belongs to (its
+     * name, a dot and its state), nor the header of a code block or table. What else has a button over it, such as a choice, is text.
+     */
     private fun ScreenNode.texts(): List<ScreenNode> {
         val copy = buttons(COPY_CODE) + buttons(COPY_TABLE)
-        val card = flatten().any { it.description == CARD }
         fun walk(n: ScreenNode): List<ScreenNode> {
-            if (n.button || (!card && n.children.any { it.button && it.covers(n) })) return emptyList()
+            if (n.button || n.fileOrLink() != null || n.coveredTexts()?.contains("\u00b7") == true) return emptyList()
             val own = n.takeIf { !it.editable && !it.text.isNullOrBlank() }
             return listOfNotNull(own) + n.children.flatMap(::walk)
         }

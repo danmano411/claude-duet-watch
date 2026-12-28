@@ -357,10 +357,10 @@ class ScreenParserTest {
         assertEquals(emptyList<ScreenLine>(), linesOf(fileRow, moreAbove = true))
     }
 
-    @Test fun anotherButtonIsNoFile() {
-        for (texts in listOf(arrayOf("Show more"), arrayOf("Two paragraphs.", "Of one message."))) {
-            assertEquals(listOf(ScreenLine("Here is the plan.", false)), linesOf(saidRow, under(null, *texts), moreAbove = false))
-        }
+    // Should Duet lay a button over a whole message one day, the message is still read.
+    @Test fun wordsUnderAnyOtherButtonAreStillWords() {
+        val line = linesOf(saidRow, under(null, "Two paragraphs.", "Of one message."), moreAbove = false).last()
+        assertEquals("Two paragraphs.\nOf one message." to emptyList<Attachment>(), line.text to line.attachments)
     }
 
     @Test fun aFileUnderACardBelongsToTheCard() {
@@ -373,8 +373,8 @@ class ScreenParserTest {
             val known = PhoneState(messages = listOf(ChatMessage(id, text, false, 100L, Status.RECEIVED)))
             assertEquals(listOf(known.messages[0].copy(attachments = listOf(plan))), known.withScreen(listOf(tail), now = 200L).messages)
         }
-        val other = PhoneState(messages = listOf(ChatMessage("n1", "Something else.", false, 100L, Status.RECEIVED)))
-        assertEquals(other, other.withScreen(listOf(tail), now = 200L))
+        val other = PhoneState(messages = listOf(ChatMessage("n1", "The table is booked, all done.", false, 100L, Status.RECEIVED)))
+        for (text in listOf(tail.text, "done.", "\uD83D\uDC4D")) assertEquals(other, other.withScreen(listOf(tail.copy(text = text)), now = 200L))
     }
 
     // As measured: the icon in front of the task's name is a node under the text, and its description is in the text.
