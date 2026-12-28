@@ -361,6 +361,10 @@ class ScreenParserTest {
     @Test fun wordsUnderAnyOtherButtonAreStillWords() {
         val line = linesOf(saidRow, under(null, "Two paragraphs.", "Of one message."), moreAbove = false).last()
         assertEquals("Two paragraphs.\nOf one message." to emptyList<Attachment>(), line.text to line.attachments)
+        // In a card or a message of yours nothing is a file, however much it looks like one.
+        val inCard = node(top = 1862, kids = arrayOf(under(null, "Tickets", "example.com"), node(top = 1862, description = "Made by Claude")))
+        assertEquals("Tickets\nexample.com", linesOf(saidRow, inCard, moreAbove = false).last().text)
+        assertEquals(ScreenLine("See you there", true), linesOf(saidRow, under("You: \u2068See you there\u2069", "See you there"), moreAbove = false).last())
     }
 
     @Test fun aFileUnderACardBelongsToTheCard() {
