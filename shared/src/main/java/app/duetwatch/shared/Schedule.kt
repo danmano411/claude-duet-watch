@@ -1,5 +1,6 @@
 package app.duetwatch.shared
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -42,6 +43,28 @@ private fun List<Event>.sorted() = sortedBy { it.start.toLocalDateTime() }
 /** One [Day] per date, in order: a long day comes as several blocks, and a repeated one counts once. */
 fun mergeDays(days: List<Day>): List<Day> = days.groupBy { it.date }.toSortedMap()
     .map { (date, same) -> Day(date, same.flatMap { it.events }.distinct().sorted()) }
+
+enum class Due { NOW, NEXT, LATER }
+
+/** The one event to show: on [due] now, next today, or first of a later day. [until]: when that stops being so. */
+data class Upcoming(val event: Event, val due: Due, val until: Instant)
+
+/** Null once every event has ended. Today is told in each event's own offset. */
+fun upcoming(days: List<Day>, now: Instant): Upcoming? {
+    val events = mergeDays(days).flatMap { it.events }
+    fun today(e: Event) = now.atOffset(e.start.offset).toLocalDate()
+    val ahead = events.filter { it.start.toInstant() > now }
+    val running = events.filter { it.start.toInstant() <= now && now < it.end.toInstant() }.maxByOrNull { it.start.toInstant() }
+    if (running != null) {
+        // One that begins before this one ends takes its place.
+        val end = running.end.toInstant()
+        return Upcoming(running, Due.NOW, ahead.minOfOrNull { it.start.toInstant() }?.let { minOf(it, end) } ?: end)
+    }
+    val next = ahead.filter { it.start.toLocalDate() == today(it) }.minByOrNull { it.start.toInstant() }
+    if (next != null) return Upcoming(next, Due.NEXT, next.start.toInstant())
+    return ahead.firstOrNull { it.start.toLocalDate() > today(it) }
+        ?.let { Upcoming(it, Due.LATER, today(it).plusDays(1).atStartOfDay().toInstant(it.start.offset)) }
+}
 
 /** [event] is drawn in column [lane] of [lanes]. */
 data class Lane(val event: Event, val lane: Int, val lanes: Int)
