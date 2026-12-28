@@ -1,5 +1,6 @@
 package app.duetwatch.mobile
 
+import app.duetwatch.shared.Attachment
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.Status
@@ -317,5 +318,66 @@ class ScreenParserTest {
         val s = read.withIncoming(listOf(ChatMessage("n2", "Title: Gate C3, Seat 14C.", false, 100L, Status.RECEIVED)))
         assertEquals(2, s.messages.size)
     }
-}
 
+    // Each choice as measured: a label, and a button laid over it.
+    @Test fun theChoicesOfACardArePartOfItsText() {
+        fun choice(label: String, top: Int) = node(
+            left = 104, right = 1112, top = top, bottom = top + 156,
+            kids = arrayOf(node(left = 104, right = 1112, top = top, bottom = top + 156, kids = arrayOf(text(label, 560, top + 48))), node(left = 104, right = 1112, top = top, bottom = top + 156, button = true)),
+        )
+        val row = cardRow(text("Which color?", 104, 120), choice("Red", 200), choice("Green", 376), choice("Blue", 552))
+        assertEquals(listOf(ScreenLine("Which color?\nRed\nGreen\nBlue", false)), linesOf(row, moreAbove = false))
+    }
+
+    // A file and a link as measured: two texts with a button laid over them; only the file has a description.
+    private fun under(button: String?, vararg texts: String, top: Int = 1862) = node(
+        top = top,
+        kids = arrayOf(node(
+            left = 52, right = 1164, top = top + 13, bottom = top + 247,
+            kids = arrayOf(
+                *listOfNotNull(button).map { node(left = 52, right = 1164, top = top + 13, bottom = top + 247, description = it) }.toTypedArray(),
+                *texts.mapIndexed { i, t -> text(t, 390, top + 72 + 66 * i, right = 785) }.toTypedArray(),
+                node(left = 52, right = 1164, top = top + 13, bottom = top + 247, button = true),
+            ),
+        )),
+    )
+    private val fileRow = under("Open \u2068Plan.pdf\u2069", "Plan", "Document \u00b7 PDF \u00b7 1.4 kB")
+    private val plan = Attachment("Plan.pdf", "Document \u00b7 PDF \u00b7 1.4 kB")
+    private val saidRow = bubble(52, 1122, text("Here is the plan.", 98, 1698, right = 1076), top = 1597)
+
+    @Test fun aFileOrALinkBelongsToTheMessageAboveIt() {
+        assertEquals(listOf(ScreenLine("Here is the plan.", false, attachments = listOf(plan))), linesOf(saidRow, fileRow, moreAbove = false))
+        val link = under(null, "Cleanup report", "example.com", top = 2109)
+        assertEquals(listOf(plan, Attachment("Cleanup report", "example.com")), linesOf(saidRow, fileRow, link, moreAbove = false).single().attachments)
+    }
+
+    @Test fun aFileWithoutAMessageIsAMessageUnlessTheOneAboveIsOutOfSight() {
+        val asked = bubble(500, 1184, node(description = "You: \u2068The plan?\u2069", left = 540, right = 1119, kids = arrayOf(text("The plan?", 540, 300))))
+        assertEquals(listOf(ScreenLine("The plan?", true), ScreenLine("Plan.pdf", false, attachments = listOf(plan))), linesOf(asked, fileRow))
+        assertEquals(emptyList<ScreenLine>(), linesOf(fileRow, moreAbove = true))
+    }
+
+    @Test fun aButtonWithOneTextIsNoFile() {
+        assertEquals(listOf(ScreenLine("Here is the plan.", false)), linesOf(saidRow, under(null, "Show more"), moreAbove = false))
+    }
+
+    // As measured: the icon in front of the task's name is a node under the text, and its description is in the text.
+    @Test fun aTaskNamedInAMessageIsReadWithItsState() {
+        fun said(text: String, vararg icon: ScreenNode) = linesOf(bubble(52, 1082, node(text, left = 98, right = 1036, top = 1958, kids = icon), top = 1857), moreAbove = false).single()
+        val icon = node(left = 98, right = 157, top = 1961, bottom = 2007)
+        val text = "Ready for review,\u00A0\u2060Water\u00A0the\u00A0plants is on your Tasks page."
+        val read = said(text, icon)
+        assertEquals("Water the plants is on your Tasks page.", read.text.replace('\u00A0', ' '))
+        assertEquals(listOf(Attachment("Water the plants", "Ready for review")), read.attachments)
+        // The same words without an icon are only words.
+        assertEquals(emptyList<Attachment>(), said(text).attachments)
+    }
+
+    @Test fun whatTheScreenShowsWithAMessageStaysWithIt() {
+        val note = listOf(ChatMessage("n1", "Here is the plan.", false, 100L, Status.RECEIVED))
+        val read = PhoneState().withIncoming(note).withScreen(linesOf(saidRow, fileRow, moreAbove = false), now = 200L)
+        assertEquals(listOf(note[0].copy(attachments = listOf(plan))), read.messages)
+        assertEquals(read, read.withIncoming(note))
+        assertEquals(read, read.withScreen(linesOf(saidRow, moreAbove = false), now = 300L))
+    }
+}

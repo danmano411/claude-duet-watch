@@ -1,5 +1,6 @@
 package app.duetwatch.mobile
 
+import app.duetwatch.shared.Attachment
 import app.duetwatch.shared.Card
 import app.duetwatch.shared.NO_CELL
 import app.duetwatch.shared.Part
@@ -24,6 +25,12 @@ object ScreenParser {
     private const val INVISIBLE = "\u2060\u2068\u2069" // word joiner, and the isolates around names
     // A short name, then the message between isolate marks: the marks do not depend on the language.
     private val QUOTED = Regex("[^\u2068]{1,20}: \u2068(.+)\u2069", RegexOption.DOT_MATCHES_ALL)
+    // "Open", then the file's name between the marks.
+    private val FILE = Regex("[^\u2068]{1,20} \u2068([^\u2069]+)\u2069")
+    // The description of a task's icon, then the task's name, held together by no-break spaces.
+    private val TASK = Regex("([^,\n]{1,30}),\u00A0\u2060([^ \n]+)")
+    private const val MAX_ATTACHMENTS = 5
+    private const val MAX_NAME = 80
     private val MARKER = Regex("\u2022|\\d{1,3}\\.?")
     // Claude's plain bubble starts 16 dp from the edge; the rows of a rich reply start at 20 dp or more.
     private const val BUBBLE_EDGE_DP = 18
@@ -45,10 +52,18 @@ object ScreenParser {
         // and what follows is then not the start. One block is one message: a row, or all the rows of
         // one rich reply.
         val blocks = ArrayList<MutableList<ScreenNode>>()
+        val attached = HashMap<ScreenNode, List<Attachment>>() // what a row without words of its own adds to the block that starts with this one
         var open: MutableList<ScreenNode>? = null // the rich reply the next row may belong to
         for (row in list.children.sortedBy { it.top }) {
             when {
                 row.text != null -> open = null // bare text directly in the list is a date line
+                row.texts().isEmpty() && row.attachments().isNotEmpty() -> {
+                    val above = blocks.lastOrNull()?.first()?.takeUnless { it.isUsers() }
+                    // At the top of what is shown, the message it came with is out of sight.
+                    if (above != null) attached.merge(above, row.attachments()) { a, b -> a + b }
+                    else if (blocks.isNotEmpty() || !list.moreAbove) blocks += mutableListOf(row)
+                    open = null
+                }
                 row.texts().isEmpty() && !(list.moreAbove && row.top <= list.top && isRich(row, list, edge)) -> Unit
                 isRich(row, list, edge) -> open?.add(row) ?: mutableListOf(row).also { blocks += it; open = it }
                 else -> { blocks += mutableListOf(row); open = null }
@@ -60,20 +75,22 @@ object ScreenParser {
             // is an answer taller than the screen: passed on marked, to continue a line already read.
             val cut = list.moreAbove && rows.first().top <= list.top
             if (cut && i < blocks.lastIndex) return@mapIndexedNotNull null
+            val attachments = (rows.flatMap { it.attachments() } + attached[rows.first()].orEmpty()).distinct().take(MAX_ATTACHMENTS)
             if (isRich(rows.first(), list, edge)) {
                 val texts = rows.map { richText(it, list) }.filter { it.isNotEmpty() }.ifEmpty { return@mapIndexedNotNull null }
-                ScreenLine(texts.joinToString("\n"), fromUser = false, cutTop = cut, rows = texts)
+                ScreenLine(texts.joinToString("\n"), fromUser = false, cutTop = cut, rows = texts, attachments = attachments)
             } else {
                 val row = rows.single()
                 card(row)?.let { return@mapIndexedNotNull ScreenLine(it, fromUser = false, cutTop = cut) }
                 val texts = row.texts()
+                if (texts.isEmpty()) return@mapIndexedNotNull ScreenLine(attachments.joinToString("\n") { it.name }, fromUser = false, attachments = attachments)
                 val leftGap = texts.minOf { it.left } - list.left
                 val rightGap = list.right - texts.maxOf { it.right }
                 val fromUser = row.isUsers() || leftGap > rightGap
                 // A lone character next to other text is a marker on the bubble, not part of the message.
                 val words = texts.filter { it.text!!.trim().length > 1 }.ifEmpty { texts }
                 val text = row.quoted().takeIf { fromUser } ?: words.joinToString("\n") { said(it, row) }
-                ScreenLine(if (fromUser) WatchInstructions.unmarked(text) else text, fromUser, cutTop = cut)
+                ScreenLine(if (fromUser) WatchInstructions.unmarked(text) else text, fromUser, cutTop = cut, attachments = attachments)
             }
         }
     }
@@ -156,9 +173,38 @@ object ScreenParser {
         return block.takeIf { (parts(it).singleOrNull() as? Part.Drawn)?.value == read }
     }
 
-    /** One text node as the message words it. Code is marked: Duet's notification leaves it out. */
+    /**
+     * The files, links and tasks in a row of Claude's. A file or a link is a button laid over its name
+     * and what it is. A task is named inside the text, behind an icon that says how far it is.
+     * ponytail: a task is only found at the start of a text; further on, nothing shows where the
+     * icon's description begins, and it stays in the text.
+     */
+    private fun ScreenNode.attachments(): List<Attachment> {
+        val nodes = flatten()
+        if (isUsers() || nodes.any { it.description == CARD }) return emptyList()
+        return nodes.mapNotNull { n ->
+            if (n.children.any { it.button && it.covers(n) }) {
+                val inside = n.flatten()
+                val texts = inside.mapNotNull { t -> t.text?.clean()?.ifEmpty { null } }
+                val name = inside.firstNotNullOfOrNull { it.description?.let(FILE::matchEntire) }?.groupValues?.get(1) ?: texts.firstOrNull()
+                // One text alone is a button such as "Show more"; a dot between two is the task being worked on.
+                if (name == null || texts.size < 2 || "\u00b7" in texts) null else attachment(name, texts.drop(1).joinToString(" \u00b7 "))
+            } else {
+                n.task()?.let { attachment(it.groupValues[2].replace('\u00A0', ' ').trimEnd('.', ','), it.groupValues[1]) }
+            }
+        }
+    }
+
+    private fun attachment(name: String, detail: String) = Attachment(name.clean().take(MAX_NAME), detail.clean().take(MAX_NAME))
+
+    /** An icon inside a text is a node of its own under it, which words alone cannot make. */
+    private fun ScreenNode.task() = text?.takeIf { children.isNotEmpty() }?.let { TASK.matchAt(it, 0) }
+
+    private fun String.clean() = filterNot { it in INVISIBLE }.trim()
+
+    /** One text node as the message words it, without the state of a task. Code is marked: Duet's notification leaves it out. */
     private fun said(node: ScreenNode, row: ScreenNode): String {
-        val text = node.text!!.filterNot { it in INVISIBLE }.trim()
+        val text = (node.task()?.let { node.text!!.removePrefix("${it.groupValues[1]},\u00A0") } ?: node.text!!).clean()
         if (row.buttons(COPY_CODE).isEmpty()) return text
         return "${CODE_MARK}Code:\n" + text.lines().joinToString("\n") { CODE_MARK + it }
     }
@@ -171,11 +217,12 @@ object ScreenParser {
     /** Duet lays some buttons over their label, such as the name of the task a reply belongs to. */
     private fun ScreenNode.covers(n: ScreenNode) = left <= n.left && top <= n.top && right >= n.right && bottom >= n.bottom
 
-    /** The nodes with message text: not a button's label, nor the header of a code block or table. */
+    /** The nodes with message text: not a button's label, unless it is a choice on a card, nor the header of a code block or table. */
     private fun ScreenNode.texts(): List<ScreenNode> {
         val copy = buttons(COPY_CODE) + buttons(COPY_TABLE)
+        val card = flatten().any { it.description == CARD }
         fun walk(n: ScreenNode): List<ScreenNode> {
-            if (n.button || n.children.any { it.button && it.covers(n) }) return emptyList()
+            if (n.button || (!card && n.children.any { it.button && it.covers(n) })) return emptyList()
             val own = n.takeIf { !it.editable && !it.text.isNullOrBlank() }
             return listOfNotNull(own) + n.children.flatMap(::walk)
         }

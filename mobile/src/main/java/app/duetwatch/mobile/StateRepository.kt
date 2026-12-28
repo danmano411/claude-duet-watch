@@ -147,7 +147,7 @@ private fun ScreenLine.split(thread: List<ChatMessage>, cutBelow: Boolean): List
             start = k
         }
     }
-    return if (start == 0) listOf(this) else out + piece(start, rows.size)
+    return if (start == 0) listOf(this) else out + piece(start, rows.size).copy(attachments = attachments)
 }
 
 /**
@@ -220,7 +220,7 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
     fun added(line: ScreenLine, time: Long): ChatMessage {
         var id = SCREEN_ID + NotificationParser.id(line.fromUser, line.text)
         while (!ids.add(id)) id = SCREEN_ID + NotificationParser.id(id) // the same text twice still needs two ids
-        return ChatMessage(id, line.text, line.fromUser, time, Status.RECEIVED)
+        return ChatMessage(id, line.text, line.fromUser, time, Status.RECEIVED, attachments = line.attachments)
     }
     val out = ArrayList<ChatMessage>()
     val waiting = ArrayList<ScreenLine>()
@@ -234,7 +234,7 @@ fun PhoneState.withScreen(screen: List<ScreenLine>, atEnd: Boolean = true, now: 
         while (next < at) out += messages[next++]
         waiting.forEach { out += added(it, messages[at].timeMillis) }
         waiting.clear()
-        val known = messages[next++]
+        val known = messages[next++].let { if (line.attachments.isEmpty()) it else it.copy(attachments = line.attachments) }
         // The screen's text wins when it says more: Claude's notification may hold only the start of a
         // reply, and has no bullets or code. A line that was itself read off the screen also follows it
         // as the answer grows.

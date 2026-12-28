@@ -60,6 +60,7 @@ class ProtocolTest {
             messages = listOf(
                 ChatMessage("1", "hello", false, 100L, Status.RECEIVED),
                 ChatMessage("2", "hi there", true, 200L, Status.NEEDS_PHONE),
+                ChatMessage("3", "both", false, 300L, Status.RECEIVED, attachments = listOf(Attachment("Plan.pdf", "PDF"), Attachment("Notes", ""))),
             ),
             listenerEnabled = true,
             duetPackageSet = true,

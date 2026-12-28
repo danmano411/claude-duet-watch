@@ -189,6 +189,8 @@ private fun MessageItem(
         }
         if (m.cut) PhoneLabel("Rest is on the phone", onOpenPhone)
         if (links.isNotEmpty()) ChipRow(links.map { it.label }, R.drawable.ic_phone, TextOverflow.StartEllipsis) { onOpenLink(links[it].url) }
+        // A file, link or task: the chip opens the phone and sends nothing.
+        if (m.attachments.isNotEmpty()) ChipRow(m.attachments.map { "${it.name}\n${it.detail}" }, R.drawable.ic_phone, lines = 2) { onOpenPhone() }
         DrawingChips(drawings, onOpenBlock)
         if (chips != null) ReplyChips(chips, chipsLive, onReply, onOpenPhone)
         if (m.fromUser && m.status == Status.NEEDS_PHONE) {
