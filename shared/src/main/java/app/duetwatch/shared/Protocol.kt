@@ -31,6 +31,8 @@ private const val FROM_USER = "fromUser"
 private const val TIME = "time"
 private const val STATUS = "status"
 private const val CUT = "cut"
+private const val ATTACHED = "attached"              // names, and at the same places what stands beside them
+private const val ATTACHED_DETAILS = "attachedDetails"
 
 fun PhoneState.toDataMap(): DataMap = DataMap().apply {
     putDataMapArrayList(MESSAGES, ArrayList(messages.map { m ->
@@ -41,6 +43,10 @@ fun PhoneState.toDataMap(): DataMap = DataMap().apply {
             putLong(TIME, m.timeMillis)
             putString(STATUS, m.status.name)
             putBoolean(CUT, m.cut)
+            if (m.attachments.isNotEmpty()) {
+                putStringArray(ATTACHED, m.attachments.map { it.name }.toTypedArray())
+                putStringArray(ATTACHED_DETAILS, m.attachments.map { it.detail }.toTypedArray())
+            }
         }
     }))
     putBoolean(LISTENER, listenerEnabled)
@@ -58,6 +64,7 @@ fun DataMap.toPhoneState(): PhoneState = PhoneState(
             timeMillis = m.getLong(TIME),
             status = Status.entries.firstOrNull { it.name == m.getString(STATUS) } ?: Status.RECEIVED,
             cut = m.getBoolean(CUT), // absent from an older phone app: false
+            attachments = m.getStringArray(ATTACHED).orEmpty().zip(m.getStringArray(ATTACHED_DETAILS).orEmpty(), ::Attachment),
         )
     },
     listenerEnabled = getBoolean(LISTENER),
@@ -84,16 +91,17 @@ fun ByteArray.toSendRequest(): SendRequest? = try {
 /**
  * Dedup by id (existing entry is replaced in place), truncate text to MAX_TEXT_BYTES of UTF-8
  * (ending in an ellipsis, and marked cut), keep the newest MAX_MESSAGES, fewer when their text
- * would pass MAX_THREAD_BYTES.
+ * would pass MAX_THREAD_BYTES. What the screen showed with a message stays when the new one does not say.
  */
 fun List<ChatMessage>.appended(msg: ChatMessage): List<ChatMessage> {
     val text = msg.text.truncatedUtf8(Protocol.MAX_TEXT_BYTES)
-    val m = msg.copy(text = text, cut = msg.cut || text != msg.text)
-    val i = indexOfFirst { it.id == m.id }
+    val i = indexOfFirst { it.id == msg.id }
+    val attached = msg.attachments.ifEmpty { getOrNull(i)?.attachments.orEmpty() }
+    val m = msg.copy(text = text, cut = msg.cut || text != msg.text, attachments = attached)
     val out = if (i >= 0) toMutableList().also { it[i] = m } else this + m
     var bytes = 0
     return out.takeLast(Protocol.MAX_MESSAGES).takeLastWhile {
-        bytes += it.text.toByteArray().size + Protocol.MESSAGE_BYTES
+        bytes += it.text.toByteArray().size + it.attachments.sumOf { a -> (a.name + a.detail).toByteArray().size } + Protocol.MESSAGE_BYTES
         bytes <= Protocol.MAX_THREAD_BYTES
     }
 }

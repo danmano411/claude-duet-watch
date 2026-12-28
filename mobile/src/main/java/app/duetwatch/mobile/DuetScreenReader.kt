@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import app.duetwatch.shared.Attachment
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -17,7 +18,10 @@ import kotlinx.coroutines.launch
  * screen, so [text] is only the end of the message. [rows]: the list rows that make up [text];
  * Duet draws two rich messages in a row as one bubble, so a line can hold more than one.
  */
-data class ScreenLine(val text: String, val fromUser: Boolean, val cutTop: Boolean = false, val rows: List<String> = listOf(text))
+data class ScreenLine(
+    val text: String, val fromUser: Boolean, val cutTop: Boolean = false, val rows: List<String> = listOf(text),
+    val attachments: List<Attachment> = emptyList(),
+)
 
 /** The messages Duet's conversation shows, top to bottom. [atEnd]: the list is scrolled to its newest message. */
 data class Screen(val lines: List<ScreenLine>, val atEnd: Boolean)

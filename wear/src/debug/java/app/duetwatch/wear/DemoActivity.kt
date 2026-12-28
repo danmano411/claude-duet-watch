@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.wear.compose.material3.AppScaffold
+import app.duetwatch.shared.Attachment
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.Day
 import app.duetwatch.shared.Drawing
@@ -50,6 +51,7 @@ class DemoActivity : ComponentActivity() {
                         "tall" -> ConversationScreen(sampleMessages().dropLast(2) + tallNewest(), {}, {}, {}, {}, onLockPhone = null)
                         "cut" -> ConversationScreen(sampleMessages().dropLast(2) + cutNewest(), {}, {}, {}, {}, onLockPhone = null)
                         "links" -> ConversationScreen(linkMessages(), {}, {}, {}, {}, onLockPhone = null)
+                        "attached" -> ConversationScreen(attachedMessages(), {}, {}, {}, {}, onLockPhone = null)
                         "chips" -> ConversationScreen(chipMessages(), {}, {}, {}, {}, onLockPhone = null)
                         "oldchips" -> ConversationScreen(chipMessages() + laterMessage(), {}, {}, {}, {}, onLockPhone = null)
                         "card" -> BlockScreen("card", sampleCard())
@@ -119,6 +121,7 @@ private fun sampleState(demo: String): UiState = when (demo) {
     "long" -> answer(LONG_ANSWER)
     "multi" -> answer(MULTI_ANSWER) // several messages, as the view model joins them
     "scheduleanswer" -> UiState.Answer(scheduleMessages().drop(1))
+    "attachedanswer" -> UiState.Answer(attachedMessages().drop(1).take(1))
     "phone" -> UiState.PhoneNotConnected
     "setup" -> UiState.SetupNeeded
     "failed" -> UiState.SendFailed
@@ -158,6 +161,12 @@ private fun cutNewest() = listOf(
     ChatMessage("7b", NO_PREVIEW, false, System.currentTimeMillis() - 90_000L, Status.RECEIVED, cut = true),
     ChatMessage("8", "What did the review say?", true, System.currentTimeMillis() - 60_000L, Status.SENT),
     ChatMessage("9", "Three things to fix before Friday. First, the onboarding flow still", false, System.currentTimeMillis(), Status.RECEIVED, cut = true),
+)
+
+private fun attachedMessages() = listOf(
+    ChatMessage("1", "Send me the plan as a PDF and add the plants to my tasks", true, System.currentTimeMillis() - 60_000L, Status.SENT),
+    ChatMessage("2", "Here is the plan.", false, System.currentTimeMillis(), Status.RECEIVED, attachments = listOf(Attachment("Plan for the garden.pdf", "Document \u00b7 PDF \u00b7 1.4 kB"))),
+    ChatMessage("3", "Water the plants is on your Tasks page.", false, System.currentTimeMillis(), Status.RECEIVED, attachments = listOf(Attachment("Water the plants", "Ready for review"))),
 )
 
 private fun linkMessages() = listOf(
