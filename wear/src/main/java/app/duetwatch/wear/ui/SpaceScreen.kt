@@ -35,6 +35,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import app.duetwatch.shared.Hue
@@ -206,11 +207,14 @@ private fun TurningScene(scene: Scene, extent: Extent, labels: Labels, arrived: 
         if (layer != null) return@DrawingCanvas
         labels.begin(this, arrived = isUntouched, scene.missing != null || isUntouched && layers != null)
         // What is behind something is named after the rest, and in gray.
-        labels.all.forEachIndexed { i, (n, _) -> labels.behind[i] = painter.isBehind(n, n.anchor) }
+        val sides = labels.all.map { (n, _) -> if (n.shape == Shape.BOX && n.isSolid) painter.openSide(n) else null }
+        labels.all.forEachIndexed { i, (n, _) -> labels.behind[i] = sides[i] == null && painter.isBehind(n, n.anchor) }
         for (behind in listOf(false, true)) labels.all.forEachIndexed { i, (n, _) ->
             if (labels.behind[i] != behind) return@forEachIndexed
-            val at = n.anchor
-            val drop = if (n.shape == Shape.LINE) 0f else n.halfHeight(eye) * scale
+            // On the box itself if it is wide enough: just under it may be the next box.
+            val side = sides[i]?.takeIf { it.room >= labels.width(this, i) }
+            val at = side?.at ?: n.anchor
+            val drop = if (side != null || n.shape == Shape.LINE) 0f else n.halfHeight(eye) * scale
             labels.draw(this, i, Offset(painter.screenX(at), painter.screenY(at)), drop, if (behind) DuetColors.TextSecondary else DuetColors.Text, hasPlate = true)
         }
     }
@@ -266,11 +270,15 @@ private class Labels(val all: List<Pair<Node, TextLayoutResult>>) {
         if ((at - center).getDistance() > size.minDimension / 2) return@with // what it belongs to is off the screen
         val text = all[i].second
         val away = if (drop == 0f) 0f else drop + text.size.height / 2 + LABEL_PADDING.toPx() / 2
-        if (!place(text, at.x, at.y + away, color, hasPlate) && away != 0f) place(text, at.x, at.y - away, color, hasPlate)
+        if (!place(i, at.x, at.y + away, color, hasPlate) && away != 0f) place(i, at.x, at.y - away, color, hasPlate)
     }
 
-    private fun DrawScope.place(text: TextLayoutResult, x: Float, y: Float, color: Color, hasPlate: Boolean): Boolean {
-        val halfWidth = (0 until text.lineCount).maxOf { text.getLineRight(it) - text.getLineLeft(it) } / 2 + LABEL_PADDING.toPx()
+    /** How wide label [i] is, with the plate under it. */
+    fun width(density: Density, i: Int) = with(density) { all[i].second.let { text -> (0 until text.lineCount).maxOf { text.getLineRight(it) - text.getLineLeft(it) } } + 2 * LABEL_PADDING.toPx() }
+
+    private fun DrawScope.place(i: Int, x: Float, y: Float, color: Color, hasPlate: Boolean): Boolean {
+        val text = all[i].second
+        val halfWidth = width(this, i) / 2
         val halfHeight = text.size.height / 2f
         // The corner farthest out comes back to the edge.
         var dx = x - center.x

@@ -168,6 +168,26 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
         return nearness[y * width + x] > near(at) + front + 2 * thinnest
     }
 
+    /** The side of a box to write its name on: its middle, and how long a line there can be. */
+    class Side(val at: Point, val size: Float, val room: Float)
+
+    /** The largest side of a solid box with nothing in front of its middle, or null if there is none. */
+    fun openSide(box: Node): Side? {
+        val middle = (box.points[0] + box.points[1]) * 0.5f
+        val long = (box.points[1] - box.points[0]).let { floatArrayOf(it.x, it.y, it.z) }
+        return AXES.indices.mapNotNull { axis ->
+            val at = middle + AXES[axis] * (eye.side(axis) * long[axis] / 2)
+            val x = x(at).toInt()
+            val y = y(at).toInt()
+            if (x !in 0 until width || y !in 0 until height) return@mapNotNull null
+            val slope = (abs(right[axis]) + abs(down[axis])) / abs(near[axis]) // how much nearer the side itself may be, a pixel on
+            if (nearness[y * width + x] > near(at) + slope + 1) return@mapNotNull null
+            val (a, b) = AXES.indices - axis
+            val size = abs(right[a] * down[b] - right[b] * down[a]) * long[a] * long[b]
+            if (size == 0f) null else Side(at, size, size / maxOf(abs(down[a]) * long[a], abs(down[b]) * long[b]) / grain)
+        }.maxByOrNull { it.size }
+    }
+
     private fun x(p: Point) = originX + p.x * right[0] + p.y * right[1] + p.z * right[2]
     private fun y(p: Point) = originY + p.x * down[0] + p.y * down[1] + p.z * down[2]
     private fun near(p: Point) = p.x * near[0] + p.y * near[1] + p.z * near[2]
