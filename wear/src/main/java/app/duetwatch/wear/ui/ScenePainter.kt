@@ -34,6 +34,7 @@ private val GRAINS = floatArrayOf(2f, 1f, 0.5f, 0.25f) // pixels painted for eac
 private const val WORK_MOVING = 6e6f // what one frame may cost, a pixel of a flat side being 1
 private const val WORK_STILL = 30e6f
 private const val BALL_WORK = 8f // of a pixel of a ball
+private const val LINE_WORK = 3f // of a line: it is round, and the ends of its stretches lie over it
 
 private const val SAME = 0.05f // pixels: of two things as near to you as this, the later one is seen
 private const val MIN_THIN = 1f // pixels: a line that is less falls between them
@@ -123,7 +124,7 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
         return when {
             shape == Shape.BALL -> (radius + if (hollow) wide / 2 else 0f).let { listOf(Area((PI * it * it).toFloat(), points[0], it, if (hollow) 1f else BALL_WORK)) }
             isSolid -> (points[1] - points[0]).let { side -> listOf(side.x * side.y, side.y * side.z, side.x * side.z).map { Area(it, points[0] + side * 0.5f, side.length / 2) } }
-            else -> legs.getValue(this).map { (a, b) -> (b - a).length.let { Area(wide * (it + wide), (a + b) * 0.5f, (it + wide) / 2) } }
+            else -> legs.getValue(this).map { (a, b) -> (b - a).length.let { Area(wide * (it + wide), (a + b) * 0.5f, (it + wide) / 2, if (shape == Shape.LINE) LINE_WORK else 1f) } }
         }
     }
 
@@ -162,7 +163,7 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
         val front = when (node.shape) { // how much nearer its own surface is
             Shape.BOX -> (node.points[1] - node.points[0]).let { minOf(it.x / abs(eye.near.x), it.y / abs(eye.near.y), it.z / abs(eye.near.z)) } / 2 * scale
             Shape.BALL -> maxOf(node.radius * scale, thinnest)
-            else -> 0f
+            else -> lineWidth(node) / 2
         }
         return nearness[y * width + x] > near(at) + front + 2 * thinnest
     }
@@ -240,7 +241,7 @@ internal class ScenePainter(private val scene: Scene, private val extent: Extent
             val at = i.toFloat() / steps
             paintLine(x + dx * at, y + dy * at, d + dd * at, dx / steps, dy / steps, dd / steps, width, color lit brightness(d + dd * (at + 0.5f / steps)))
         }
-        val isRound = node.shape == Shape.LINE // the bends of a ring are too slight, and too many
+        val isRound = node.shape == Shape.LINE || grain >= 1 // the many of a ring are only worth it at full size
         paintDisc(x, y, d + inFront(width), width / 2, 0f, color lit brightness(d), isRound)
         if (isEnd) paintDisc(x + dx, y + dy, d + dd + inFront(width), width / 2, 0f, color lit brightness(d + dd), isRound)
     }
