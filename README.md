@@ -1,6 +1,6 @@
 <h1 align="center">Duet Watch</h1>
 
-<p align="center"><img src="assets/icon.png" alt="Duet Watch icon: two overlapping orange rings" width="96"></p>
+<p align="center"><img src="assets/icon.png" alt="Duet Watch icon: two overlapping rings in a chat bubble" width="96"></p>
 
 <p align="center">Talk to Claude Duet from your wrist.<br>Press a button on the watch, ask out loud, and read or hear the answer.</p>
 
