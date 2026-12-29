@@ -161,7 +161,7 @@ class DuetViewModel(
 
     /** Stops capturing. The recognizer still delivers what it heard; one that does not is not waited for. */
     private fun end() {
-        if (_state.value !is UiState.Listening) return
+        if (_state.value !is UiState.Listening || ended) return
         ended = true
         stopVoice()
         launchJob {

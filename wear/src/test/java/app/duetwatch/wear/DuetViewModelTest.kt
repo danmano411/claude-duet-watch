@@ -779,6 +779,18 @@ class DuetViewModelTest {
         assertEquals(UiState.NoSpeech, vm.state.value)
     }
 
+    @Test fun tappingOnDoesNotKeepAStuckRecognizerListening() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("hello")
+        repeat(3) {
+            vm.onEdgeButton()
+            advanceTimeBy(RESULT_TIMEOUT_MS / 2)
+        }
+        runCurrent()
+        assertEquals(listOf("hello"), sent.map { it.text })
+    }
+
     @Test fun leavingTheVoiceScreenEndsListeningWithoutSending() = runTest {
         val vm = vm()
         vm.listen()

@@ -57,6 +57,7 @@ private const val ROUTE_BLOCK = "block/{messageId}/{kind}/{nth}"
 private val BLOCK_ROUTE = Regex("""block/[^/?#]+/[a-z]+/\d+""")
 private const val INPUT_KEY = "text"
 private const val SAME_HOLD_MS = 1_500L
+private const val PAUSE_ENDS = "pauseEnds"
 private const val TAG = "DuetWatch"
 
 /** Each launch, even of the same route, is a new value so the nav host reacts to it. */
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val link = PhoneLink(this)
+        val prefs = getSharedPreferences("dictation", MODE_PRIVATE)
         speaker = Speaker(this)
         voice = VoiceInput(
             this,
@@ -99,7 +101,8 @@ class MainActivity : ComponentActivity() {
             phoneReachable = { link.phoneNodeId() != null },
             sendToPhone = link::send,
             finishOnPhone = link::finishOnPhone,
-            startVoice = { goOn -> voice.start(goOn, phrases = vm.phone.value?.pauseEnds != true) },
+            // When the key opens the app, listening starts before the phone's state is read: the last choice counts then.
+            startVoice = { goOn -> voice.start(goOn, phrases = !(vm.phone.value?.pauseEnds ?: prefs.getBoolean(PAUSE_ENDS, false))) },
             stopVoice = voice::stop,
             openKeyboard = ::openKeyboard,
             speak = speaker::speak,
@@ -113,6 +116,9 @@ class MainActivity : ComponentActivity() {
                 if (it !is UiState.Listening) voice.release() // also one that never answered: the mic is off from here on
                 if (it.keepsScreenOn) window.addFlags(flag) else window.clearFlags(flag)
             }
+        }
+        lifecycleScope.launch {
+            vm.phone.collect { if (it != null) prefs.edit().putBoolean(PAUSE_ENDS, it.pauseEnds).apply() }
         }
         if (savedInstanceState == null) onLaunch(intent)
         setContent {
