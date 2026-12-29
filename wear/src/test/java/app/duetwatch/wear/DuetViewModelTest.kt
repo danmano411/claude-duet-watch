@@ -605,6 +605,46 @@ class DuetViewModelTest {
         assertEquals(listOf("remind me to call Sam at five"), sent.map { it.text })
     }
 
+    /** As the Galaxy Watch7 reports it: a segment for each phrase, new partials after each, and nothing in the end. */
+    @Test fun phrasesOfALongDictationAreJoined() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("remind me")
+        vm.onSegment("remind me to call")
+        vm.onPartial("")
+        assertEquals(UiState.Listening("remind me to call"), vm.state.value)
+        vm.onPartial("about")
+        assertEquals(UiState.Listening("remind me to call about"), vm.state.value)
+        vm.onSegment("about Friday")
+        vm.onEdgeButton()
+        vm.onSegment("and milk") // still said before the tap
+        assertTrue(sent.isEmpty())
+        vm.onSpeech("")
+        runCurrent()
+        assertEquals(listOf("remind me to call about Friday and milk"), sent.map { it.text })
+        assertEquals(0, calls.count { it == "goOn" })
+    }
+
+    @Test fun aLongDictationThatEndsByItselfGoesOn() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onSegment("remind me")
+        vm.onSpeech("")
+        assertEquals(UiState.Listening("remind me"), vm.state.value)
+        assertEquals("goOn", calls.last())
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun aPhraseEndsDictationWhenAPauseIsToEndIt() = runTest {
+        val vm = vm()
+        vm.listen()
+        phone.update { it.copy(pauseEnds = true) } // read only after listening had started
+        runCurrent()
+        vm.onSegment("what is next")
+        runCurrent()
+        assertEquals(listOf("what is next"), sent.map { it.text })
+    }
+
     @Test fun endedInAPauseSendsWhatWasSaid() = runTest {
         val vm = vm()
         vm.listen()

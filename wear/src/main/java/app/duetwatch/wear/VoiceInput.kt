@@ -22,6 +22,7 @@ class VoiceInput(
     private val context: Context,
     private val onPartial: (String) -> Unit,
     private val onLevel: (Float) -> Unit,
+    private val onSegment: (String) -> Unit,
     private val onResult: (String) -> Unit,
     private val onError: (noSpeech: Boolean) -> Unit,
 ) {
@@ -30,8 +31,11 @@ class VoiceInput(
     /**
      * False when the mic permission is missing or the watch has no recognizer. To [goOn] after a pause the same
      * recognizer is used: a new one would be cut off along with the old one, whose connection it shares.
+     *
+     * With [phrases] the recognizer is asked to listen through pauses and report each phrase. One that cannot
+     * ends at the first pause as usual.
      */
-    fun start(goOn: Boolean): Boolean {
+    fun start(goOn: Boolean, phrases: Boolean): Boolean {
         val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!granted || !SpeechRecognizer.isRecognitionAvailable(context)) {
             Log.i(TAG, "voice unavailable (permission=$granted)")
@@ -46,7 +50,13 @@ class VoiceInput(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName),
+                .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                .apply {
+                    if (phrases) {
+                        putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
+                        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, QUIET_LIMIT_MS.toInt())
+                    }
+                },
         )
         return true
     }
@@ -67,6 +77,14 @@ class VoiceInput(
 
         override fun onPartialResults(results: Bundle) {
             if (current) results.firstText()?.let(onPartial)
+        }
+
+        override fun onSegmentResults(results: Bundle) {
+            if (current) onSegment(results.firstText().orEmpty())
+        }
+
+        override fun onEndOfSegmentedSession() {
+            if (current) onResult("")
         }
 
         override fun onResults(results: Bundle) {

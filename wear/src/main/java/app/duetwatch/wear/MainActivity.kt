@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
             this,
             onPartial = { vm.onPartial(it) },
             onLevel = { vm.onLevel(it) },
+            onSegment = { vm.onSegment(it) },
             onResult = { vm.onSpeech(it) },
             onError = { vm.onVoiceError(it) },
         )
@@ -98,7 +99,7 @@ class MainActivity : ComponentActivity() {
             phoneReachable = { link.phoneNodeId() != null },
             sendToPhone = link::send,
             finishOnPhone = link::finishOnPhone,
-            startVoice = voice::start,
+            startVoice = { goOn -> voice.start(goOn, phrases = vm.phone.value?.pauseEnds != true) },
             stopVoice = voice::stop,
             openKeyboard = ::openKeyboard,
             speak = speaker::speak,

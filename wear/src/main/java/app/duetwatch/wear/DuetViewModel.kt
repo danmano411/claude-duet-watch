@@ -193,9 +193,17 @@ class DuetViewModel(
 
     fun onLevel(level: Float) = updateListening { it.copy(level = level) }
 
+    /** A phrase is complete, and the recognizer listens on. */
+    fun onSegment(text: String) {
+        val listening = _state.value as? UiState.Listening ?: return
+        heard = if (text.isBlank()) listening.partial else withHeard(text)
+        if (pauseEnds) finish(heard) else _state.value = UiState.Listening(heard)
+    }
+
+    /** The recognizer is done. An empty [text] erases nothing: after phrases, and after a pause, it is empty. */
     fun onSpeech(text: String) {
         val listening = _state.value as? UiState.Listening ?: return
-        heard = if (text.isBlank() && !pauseEnds) listening.partial else withHeard(text) // an empty result erases nothing
+        heard = if (text.isBlank() && !pauseEnds) listening.partial else withHeard(text)
         if (!goOn()) finish(heard)
     }
 
