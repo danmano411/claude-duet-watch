@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             vm.state.collect {
                 val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                if (it !is UiState.Listening) voice.release() // also one that never answered: the mic is off from here on
                 if (it.keepsScreenOn) window.addFlags(flag) else window.clearFlags(flag)
             }
         }
@@ -136,9 +137,9 @@ class MainActivity : ComponentActivity() {
         }
         // One hold of the key can arrive twice. The second must not count as the key again, which ends dictation.
         val now = SystemClock.elapsedRealtime()
-        val same = now - askedAt < SAME_HOLD_MS
+        if (now - askedAt < SAME_HOLD_MS) return
         askedAt = now
-        if (!same) pendingListen = !vm.endDictation()
+        pendingListen = !vm.endDictation()
     }
 
     override fun onResume() {

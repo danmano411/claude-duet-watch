@@ -615,15 +615,61 @@ class DuetViewModelTest {
         assertEquals(listOf("what is next"), sent.map { it.text })
     }
 
-    @Test fun whatWasSaidSurvivesARecognizerThatFails() = runTest {
+    @Test fun aRecognizerThatFailsIsStartedAgainAndSendsNothing() = runTest {
         val vm = vm()
         vm.listen()
-        vm.onSpeech("what is")
-        vm.onPartial("next")
+        vm.onSpeech("delete everything")
+        vm.onPartial("but not")
         vm.onVoiceError(noSpeech = false)
+        assertEquals(UiState.Listening("delete everything but not"), vm.state.value)
+        assertEquals(1, calls.count { it == "goOn" })
+        advanceTimeBy(RESTART_MS + 1)
+        assertEquals(2, calls.count { it == "goOn" })
+        assertTrue(sent.isEmpty())
+        vm.onPartial("the photos")
+        vm.onEdgeButton()
+        vm.onSpeech("the photos")
         runCurrent()
-        assertEquals(listOf("what is next"), sent.map { it.text })
+        assertEquals(listOf("delete everything but not the photos"), sent.map { it.text })
         assertEquals(0, keyboardOpened)
+    }
+
+    @Test fun aRecognizerThatKeepsFailingEndsWithTheLimit() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("hello")
+        repeat((QUIET_LIMIT_MS / RESTART_MS).toInt() + 20) {
+            if (vm.state.value is UiState.Listening) vm.onVoiceError(noSpeech = false)
+            advanceTimeBy(RESTART_MS + 1)
+        }
+        runCurrent()
+        assertEquals(listOf("hello"), sent.map { it.text })
+    }
+
+    @Test fun aRestartIsDroppedWithItsDictation() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("hello")
+        vm.onVoiceError(noSpeech = false)
+        vm.cancelListening()
+        vm.listen()
+        advanceTimeBy(RESTART_MS + 1)
+        assertEquals(0, calls.count { it == "goOn" })
+        assertEquals(UiState.Listening(), vm.state.value)
+    }
+
+    @Test fun anEmptyResultDoesNotEraseWhatWasHeard() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onSpeech("delete everything")
+        vm.onPartial("but not the photos")
+        vm.onPartial("")
+        assertEquals(UiState.Listening("delete everything but not the photos"), vm.state.value)
+        vm.onSpeech("")
+        vm.onEdgeButton()
+        vm.onSpeech("")
+        runCurrent()
+        assertEquals(listOf("delete everything but not the photos"), sent.map { it.text })
     }
 
     @Test fun aPauseEndsDictationWhenThatIsChosen() = runTest {

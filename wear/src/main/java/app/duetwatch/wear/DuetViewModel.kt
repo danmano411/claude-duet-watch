@@ -48,6 +48,9 @@ const val TALK_LIMIT_MS = 5 * 60_000L
 /** How long the recognizer may take over its last words once dictation has ended. */
 const val RESULT_TIMEOUT_MS = 5_000L
 
+/** A recognizer that failed is started again after this long: the service needs a moment to let go of the old one. */
+const val RESTART_MS = 500L
+
 private const val REJECTED = "" // never a message id
 
 sealed interface UiState {
@@ -184,13 +187,15 @@ class DuetViewModel(
 
     private fun withHeard(text: String) = "$heard $text".trim()
 
-    fun onPartial(text: String) = updateListening { it.copy(partial = withHeard(text)) }
+    fun onPartial(text: String) {
+        if (text.isNotBlank()) updateListening { it.copy(partial = withHeard(text)) }
+    }
 
     fun onLevel(level: Float) = updateListening { it.copy(level = level) }
 
     fun onSpeech(text: String) {
-        if (_state.value !is UiState.Listening) return
-        heard = withHeard(text)
+        val listening = _state.value as? UiState.Listening ?: return
+        heard = if (text.isBlank() && !pauseEnds) listening.partial else withHeard(text) // an empty result erases nothing
         if (!goOn()) finish(heard)
     }
 
@@ -198,12 +203,15 @@ class DuetViewModel(
     fun onVoiceError(noSpeech: Boolean) {
         val listening = _state.value as? UiState.Listening ?: return
         if (!pauseEnds) heard = listening.partial
-        if (noSpeech && goOn()) return
-        if (noSpeech || heard.isNotBlank()) {
-            finish(heard)
-        } else {
-            _state.value = UiState.Idle
-            keyboard()
+        when {
+            noSpeech -> if (!goOn()) finish(heard)
+            heard.isBlank() -> {
+                _state.value = UiState.Idle
+                keyboard()
+            }
+            ended || pauseEnds -> finish(heard)
+            // Half a message is not sent: the recognizer is started again, for as long as [limit] allows.
+            else -> job?.let { scope.launch(it) { delay(RESTART_MS); if (!goOn()) finish(heard) } }
         }
     }
 
@@ -224,7 +232,9 @@ class DuetViewModel(
 
     /** The recognizer was released (activity stopped, or the voice screen left): drop what was heard. */
     fun cancelListening() {
-        if (_state.value is UiState.Listening) _state.value = UiState.Idle
+        if (_state.value !is UiState.Listening) return
+        job?.cancel()
+        _state.value = UiState.Idle
     }
 
     private fun keyboard() {

@@ -80,7 +80,9 @@ class VoiceInput(
         override fun onError(error: Int) {
             if (!current) return
             Log.i(TAG, "recognizer error $error")
-            onError(error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+            val noSpeech = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+            if (!noSpeech) release() // of no more use: the next start gets a new one
+            onError(noSpeech)
         }
 
         override fun onReadyForSpeech(params: Bundle?) = Unit

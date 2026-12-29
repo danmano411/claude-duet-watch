@@ -202,7 +202,7 @@ private fun Checklist() {
         // ponytail: kept only in the state the watch gets. If that is ever lost, dictation is back to "you end it".
         Item("Dictation", if (state.pauseEnds) "A pause ends it" else "You end it", true,
             if (state.pauseEnds) "The watch sends your message when you stop talking."
-            else "Pause as long as you like. Tap the mic on the watch, or hold its key again, to send. It also ends after a minute of silence.",
+            else "Pause as long as you like. Tap the mic on the watch, or hold its key again, to send. It also ends after a minute of silence, or after five minutes.",
             if (state.pauseEnds) "Let me end it" else "End at a pause") {
             StateRepository.scope.launch { repo.update { it.copy(pauseEnds = !it.pauseEnds) } }
         }
