@@ -199,6 +199,14 @@ private fun Checklist() {
             if (watchReplies) sendNote()
         }
 
+        // ponytail: kept only in the state the watch gets. If that is ever lost, dictation is back to "you end it".
+        Item("Dictation", if (state.pauseEnds) "A pause ends it" else "You end it", true,
+            if (state.pauseEnds) "The watch sends your message when you stop talking."
+            else "Pause as long as you like. Tap the mic on the watch, or hold its key again, to send. It also ends after a minute of silence, or after five minutes.",
+            if (state.pauseEnds) "Let me end it" else "End at a pause") {
+            StateRepository.scope.launch { repo.update { it.copy(pauseEnds = !it.pauseEnds) } }
+        }
+
         // Optional, so "Off" is not shown as a problem.
         Item("Duet screen sync", if (readingScreen) "On" else "Off", true,
             "Optional. Duet sends no notification while it is open, so answers you read there never reach the watch. With this on, the messages on Duet's own screen are added to the watch. It reads only the chosen Duet app and never types or taps. In Accessibility, find Duet Watch screen sync under installed or downloaded apps.",

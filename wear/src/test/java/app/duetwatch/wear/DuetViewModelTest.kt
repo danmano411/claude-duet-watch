@@ -51,7 +51,7 @@ class DuetViewModelTest {
             delivered
         },
         finishOnPhone = { id -> finished += id; finishOk },
-        startVoice = { calls += "startVoice"; voiceAvailable },
+        startVoice = { goOn -> calls += if (goOn) "goOn" else "startVoice"; voiceAvailable },
         stopVoice = { calls += "stopVoice" },
         openKeyboard = { keyboardOpened++; keyboardAvailable },
         speak = { text, queue -> spoken += text; queued += queue },
@@ -73,8 +73,10 @@ class DuetViewModelTest {
 
     private fun answer(vm: DuetViewModel) = (vm.state.value as? UiState.Answer)?.text
 
+    /** Says [text] and ends it with a tap on the mic. */
     private fun TestScope.say(vm: DuetViewModel, text: String) {
         vm.listen()
+        vm.onEdgeButton()
         vm.onSpeech(text)
         runCurrent()
     }
@@ -119,6 +121,7 @@ class DuetViewModelTest {
     @Test fun recognizerErrorFallsBackToKeyboardButNoMatchShowsNoSpeech() = runTest {
         val vm = vm()
         vm.listen()
+        vm.onEdgeButton()
         vm.onVoiceError(noSpeech = true)
         assertEquals(UiState.NoSpeech, vm.state.value)
         vm.listen()
@@ -583,6 +586,209 @@ class DuetViewModelTest {
         vm.listen()
         vm.onEdgeButton()
         assertEquals("stopVoice", calls.last())
+    }
+
+    @Test fun aPauseDoesNotEndDictation() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("remind me")
+        vm.onSpeech("remind me to")
+        vm.onVoiceError(noSpeech = true) // still thinking
+        assertEquals(UiState.Listening("remind me to"), vm.state.value)
+        vm.onPartial("call Sam")
+        assertEquals(UiState.Listening("remind me to call Sam"), vm.state.value)
+        assertEquals(listOf("startVoice", "goOn", "goOn"), calls - "stopSpeaking") // one recognizer for all of it
+        assertTrue(sent.isEmpty())
+        vm.onEdgeButton()
+        vm.onSpeech("call Sam at five")
+        runCurrent()
+        assertEquals(listOf("remind me to call Sam at five"), sent.map { it.text })
+    }
+
+    /** As the Galaxy Watch7 reports it: a segment for each phrase, new partials after each, and nothing in the end. */
+    @Test fun phrasesOfALongDictationAreJoined() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("remind me")
+        vm.onSegment("remind me to call")
+        vm.onPartial("")
+        assertEquals(UiState.Listening("remind me to call"), vm.state.value)
+        vm.onPartial("about")
+        assertEquals(UiState.Listening("remind me to call about"), vm.state.value)
+        vm.onSegment("about Friday")
+        vm.onEdgeButton()
+        vm.onSegment("and milk") // still said before the tap
+        assertTrue(sent.isEmpty())
+        vm.onSpeech("")
+        runCurrent()
+        assertEquals(listOf("remind me to call about Friday and milk"), sent.map { it.text })
+        assertEquals(0, calls.count { it == "goOn" })
+    }
+
+    @Test fun aLongDictationThatEndsByItselfGoesOn() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onSegment("remind me")
+        vm.onSpeech("")
+        assertEquals(UiState.Listening("remind me"), vm.state.value)
+        assertEquals("goOn", calls.last())
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun aPhraseEndsDictationWhenAPauseIsToEndIt() = runTest {
+        val vm = vm()
+        vm.listen()
+        phone.update { it.copy(pauseEnds = true) } // read only after listening had started
+        runCurrent()
+        vm.onSegment("what is next")
+        runCurrent()
+        assertEquals(listOf("what is next"), sent.map { it.text })
+    }
+
+    @Test fun endedInAPauseSendsWhatWasSaid() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onSpeech("what is next")
+        vm.onEdgeButton()
+        vm.onVoiceError(noSpeech = true) // nothing more was said
+        runCurrent()
+        assertEquals(listOf("what is next"), sent.map { it.text })
+    }
+
+    @Test fun aRecognizerThatFailsIsStartedAgainAndSendsNothing() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onSpeech("delete everything")
+        vm.onPartial("but not")
+        vm.onVoiceError(noSpeech = false)
+        assertEquals(UiState.Listening("delete everything but not"), vm.state.value)
+        assertEquals(1, calls.count { it == "goOn" })
+        advanceTimeBy(RESTART_MS + 1)
+        assertEquals(2, calls.count { it == "goOn" })
+        assertTrue(sent.isEmpty())
+        vm.onPartial("the photos")
+        vm.onEdgeButton()
+        vm.onSpeech("the photos")
+        runCurrent()
+        assertEquals(listOf("delete everything but not the photos"), sent.map { it.text })
+        assertEquals(0, keyboardOpened)
+    }
+
+    @Test fun aRecognizerThatKeepsFailingEndsWithTheLimit() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("hello")
+        repeat((QUIET_LIMIT_MS / RESTART_MS).toInt() + 20) {
+            if (vm.state.value is UiState.Listening) vm.onVoiceError(noSpeech = false)
+            advanceTimeBy(RESTART_MS + 1)
+        }
+        runCurrent()
+        assertEquals(listOf("hello"), sent.map { it.text })
+    }
+
+    @Test fun aRestartIsDroppedWithItsDictation() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("hello")
+        vm.onVoiceError(noSpeech = false)
+        vm.cancelListening()
+        vm.listen()
+        advanceTimeBy(RESTART_MS + 1)
+        assertEquals(0, calls.count { it == "goOn" })
+        assertEquals(UiState.Listening(), vm.state.value)
+    }
+
+    @Test fun anEmptyResultDoesNotEraseWhatWasHeard() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onSpeech("delete everything")
+        vm.onPartial("but not the photos")
+        vm.onPartial("")
+        assertEquals(UiState.Listening("delete everything but not the photos"), vm.state.value)
+        vm.onSpeech("")
+        vm.onEdgeButton()
+        vm.onSpeech("")
+        runCurrent()
+        assertEquals(listOf("delete everything but not the photos"), sent.map { it.text })
+    }
+
+    @Test fun aPauseEndsDictationWhenThatIsChosen() = runTest {
+        phone.update { it.copy(pauseEnds = true) }
+        val vm = vm()
+        vm.listen()
+        vm.onSpeech("what is next")
+        runCurrent()
+        assertEquals(listOf("what is next"), sent.map { it.text })
+        phone.update { it.copy(messages = emptyList()) }
+        vm.listen()
+        vm.onPartial("um")
+        vm.onVoiceError(noSpeech = true)
+        assertEquals(UiState.NoSpeech, vm.state.value)
+    }
+
+    @Test fun theKeyAgainEndsDictationOnlyWhenTheUserEndsIt() = runTest {
+        val vm = vm()
+        assertFalse(vm.endDictation()) // not listening: the key starts it
+        vm.listen()
+        assertTrue(vm.endDictation())
+        assertEquals("stopVoice", calls.last())
+        phone.update { it.copy(pauseEnds = true) }
+        runCurrent()
+        assertFalse(vm.endDictation())
+    }
+
+    @Test fun aForgottenMicStops() = runTest {
+        val vm = vm()
+        vm.listen()
+        advanceTimeBy(QUIET_LIMIT_MS - 1)
+        vm.onPartial("hello") // a new word starts the wait again
+        advanceTimeBy(QUIET_LIMIT_MS - 1)
+        vm.onVoiceError(noSpeech = true) // the recognizer starting over does not
+        assertFalse("stopVoice" in calls)
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals("stopVoice", calls.last())
+        vm.onVoiceError(noSpeech = true)
+        runCurrent()
+        assertEquals(listOf("hello"), sent.map { it.text })
+    }
+
+    @Test fun endlessTalkStops() = runTest {
+        val vm = vm()
+        vm.listen()
+        repeat(100) {
+            vm.onPartial("word $it")
+            advanceTimeBy(TALK_LIMIT_MS / 90)
+        }
+        assertTrue("stopVoice" in calls)
+    }
+
+    @Test fun aRecognizerThatNeverAnswersDoesNotKeepListening() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("hello")
+        vm.onEdgeButton()
+        advanceTimeBy(RESULT_TIMEOUT_MS + 1)
+        runCurrent()
+        assertEquals(listOf("hello"), sent.map { it.text })
+        phone.update { it.copy(messages = emptyList()) }
+        vm.listen()
+        vm.onEdgeButton()
+        advanceTimeBy(RESULT_TIMEOUT_MS + 1)
+        runCurrent()
+        assertEquals(UiState.NoSpeech, vm.state.value)
+    }
+
+    @Test fun tappingOnDoesNotKeepAStuckRecognizerListening() = runTest {
+        val vm = vm()
+        vm.listen()
+        vm.onPartial("hello")
+        repeat(3) {
+            vm.onEdgeButton()
+            advanceTimeBy(RESULT_TIMEOUT_MS / 2)
+        }
+        runCurrent()
+        assertEquals(listOf("hello"), sent.map { it.text })
     }
 
     @Test fun leavingTheVoiceScreenEndsListeningWithoutSending() = runTest {
