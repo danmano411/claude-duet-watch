@@ -10,7 +10,7 @@
 
 ## What it does
 
-- Send messages by voice, typing or a tap on a suggested reply. Pause while you talk: a message goes out when you end it.
+- Send messages by voice, typing or a tap on a suggested reply. You can pause while you talk without being cut off.
 - See schedules, boarding passes, countdowns, tables, flights, places, flow charts and 2D or 3D drawings made for the small screen.
 - Open links, files and maps on the phone, or lock the phone, from the watch.
 - Glance at the latest message, or the event on now or next, on a tile.
