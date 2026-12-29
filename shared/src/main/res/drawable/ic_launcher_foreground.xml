@@ -4,13 +4,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- two overlapping rings: a duet -->
-    <path
-        android:pathData="M42,54m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0"
-        android:strokeColor="#D97757"
-        android:strokeWidth="5" />
-    <path
-        android:pathData="M66,54m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0"
-        android:strokeColor="#D97757"
-        android:strokeWidth="5" />
+    <!-- two overlapping rings, a duet, in a chat bubble -->
+    <group
+        android:scaleX="1.15"
+        android:scaleY="1.15"
+        android:translateX="29.85"
+        android:translateY="30.43">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M9,4H33a7,7 0,0 1,7 7V26a7,7 0,0 1,-7 7H20.5L12.4,40a1.45,1.45 0,0 1,-2.4 -1.1V33H9a7,7 0,0 1,-7 -7V11a7,7 0,0 1,7 -7z" />
+        <path
+            android:pathData="M10.6,18.5a6.3,6.3 0,1 1,12.6 0a6.3,6.3 0,1 1,-12.6 0M18.8,18.5a6.3,6.3 0,1 1,12.6 0a6.3,6.3 0,1 1,-12.6 0"
+            android:strokeColor="@color/ic_launcher_background"
+            android:strokeWidth="2.7" />
+    </group>
 </vector>

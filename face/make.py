@@ -41,8 +41,8 @@ LEFT = ("sky", {
 })
 RIGHT = ("gold", {"defaultSystemProvider": "WATCH_BATTERY", "defaultSystemProviderType": "RANGED_VALUE"})
 
-# The size of a value by its number of characters, so that a long one stays clear of the time and the ticks.
-SIZES = {2: 42, 3: 38, 4: 30, 5: 27, 6: 22, 7: 21}
+# The size of a value by its number of characters. The widest one, such as 40000, must fit its 76 or it is cut off.
+SIZES = {2: 42, 3: 38, 4: 30, 5: 24, 6: 20, 7: 19}
 
 # ---- The drawing. ----
 
@@ -186,8 +186,8 @@ def face():
             <Variant mode="AMBIENT" target="alpha" value="0" />
             {sheet(GROUND)}
         </Group>
-{side(1, "left", 213, 353, 82, 8, LEFT[1])}\
-{side(2, "right", 147, 7, 398, -8, RIGHT[1])}\
+{side(1, "left", 196, 336, 82, 8, LEFT[1])}\
+{side(2, "right", 164, 24, 398, -8, RIGHT[1])}\
 {clock("hour", "minute", INK, INK, ambient=False)}
         <!-- Always on: only the time, thin and dim. -->\
 {clock("hour", "hour", "#FF7C8691", "#FFB4BDC7", ambient=True)}
