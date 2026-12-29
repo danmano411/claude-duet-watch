@@ -10,7 +10,7 @@
 
 ## What it does
 
-- Send messages by voice, typing or a tap on a suggested reply.
+- Send messages by voice, typing or a tap on a suggested reply. You can pause while you talk without being cut off.
 - See schedules, boarding passes, countdowns, tables, flights, places, flow charts and 2D or 3D drawings made for the small screen.
 - Open links, files and maps on the phone, or lock the phone, from the watch.
 - Glance at the latest message, or the event on now or next, on a tile.
@@ -37,7 +37,7 @@ You need a Wear OS 3+ watch, an Android 12+ phone with Claude Duet and, for the 
    ```
 
 4. Open Duet Watch on the phone and follow its checklist.
-5. On a Galaxy Watch, open Settings > Advanced features > Customize keys > Double press, and pick Duet Watch.
+5. On a Galaxy Watch, open Settings > Advanced features > Customize keys > Double press, and pick Duet Watch. Or [hold the key instead](docs/setup.md#button-tile-and-watch-face).
 
 After that, both apps update themselves from this page's releases.
 
