@@ -42,22 +42,21 @@ private fun echoes(sent: String, echo: String) = echo == sent || echo == WatchIn
  */
 fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
     var out = messages
-    for (m in incoming) {
+    for ((n, m) in incoming.withIndex()) {
         if (m.fromUser && out.any { it.fromUser && it.status == Status.SENT && echoes(it.text, m.text) && abs(m.timeMillis - it.timeMillis) <= ECHO_WINDOW_MILLIS }) continue
         if (out.none { it.id == m.id }) {
-            val key = m.text.letters()
             val list = out
-            // The newest line may be an answer the screen reader caught half written.
-            val i = list.indices.lastOrNull { j ->
-                val line = list[j].text.letters()
-                list[j].id.startsWith(SCREEN_ID) && list[j].fromUser == m.fromUser && (
-                    sameText(line, key, m.fromUser) || sameText(key, line, m.fromUser) || // either can be the shorter wording
-                        (j == list.lastIndex && !m.fromUser && line.isNotEmpty() && key.startsWith(line))
-                    )
+            val lines = list.indices.filter { list.isLineOf(it, m) }
+            // The newest line, unless this notification has the same words again further on: of two equal
+            // answers on the screen, each message takes its own. Not a line read before the message came:
+            // that is an earlier answer, whose own message this notification no longer has.
+            val newest = lines.lastOrNull()
+            val newer = if (newest == null) 0 else incoming.drop(n + 1).count { later ->
+                later.text.letters() == m.text.letters() && later.timeMillis <= list[newest].timeMillis &&
+                    list.none { it.id == later.id } && list.isLineOf(newest, later)
             }
-            // A message behind that line which is older than this one rules the line out: this one is new.
-            // A line off the screen has no time of its own, so only the user's counts, for an answer in the same words.
-            if (i != null && list.drop(i + 1).none { (!it.id.startsWith(SCREEN_ID) || (it.fromUser && !m.fromUser)) && it.timeMillis < m.timeMillis }) {
+            val own = lines.getOrNull((lines.lastIndex - newer).coerceAtLeast(0))?.takeIf { m.timeMillis <= list[it].timeMillis }
+            (own ?: newest)?.let { i ->
                 out = list.toMutableList().also { it[i] = it[i].copy(id = m.id) }
             }
         }
@@ -74,6 +73,19 @@ fun PhoneState.withIncoming(incoming: List<ChatMessage>): PhoneState {
         out = out.appended(if (fuller) m.copy(text = old!!.text, cut = old.cut && (m.cut || had != got)) else m)
     }
     return copy(messages = out)
+}
+
+/** Whether the message at [j] was read off Duet's screen and can be [m], which has just come by notification. */
+private fun List<ChatMessage>.isLineOf(j: Int, m: ChatMessage): Boolean {
+    if (!this[j].id.startsWith(SCREEN_ID) || this[j].fromUser != m.fromUser) return false
+    val line = this[j].text.letters()
+    val key = m.text.letters()
+    return (sameText(line, key, m.fromUser) || sameText(key, line, m.fromUser) || // either can be the shorter wording
+        // The newest line may be an answer the screen reader caught half written.
+        (j == lastIndex && !m.fromUser && line.isNotEmpty() && key.startsWith(line))) &&
+        // A message behind that line which is older than this one rules the line out: this one is new.
+        // A line off the screen has no time of its own, so only the user's counts, for an answer in the same words.
+        drop(j + 1).none { (!it.id.startsWith(SCREEN_ID) || (it.fromUser && !m.fromUser)) && it.timeMillis < m.timeMillis }
 }
 
 /** What Duet's screen shows, if that is the [watched] channel. */

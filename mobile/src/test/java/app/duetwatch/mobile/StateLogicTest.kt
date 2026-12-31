@@ -511,4 +511,50 @@ class StateLogicTest {
         // The notification of the first answer, read late, adds nothing.
         assertEquals(read.texts(), read.withIncoming(listOf(msg("n1", "Done.", false, time = 150L))).texts())
     }
+
+    @Test fun twoAnswersInTheSameWordsReadOffTheScreenAreNotAddedAgainByTheNotificationWithBoth() {
+        val first = msg("n1", "Done.", false, time = 150L)
+        val second = msg("n2", "Done.", false, time = 250L)
+        val asked = PhoneState(messages = listOf(msg("w1", "start it", true, time = 100L, status = Status.SENT)))
+            .withScreen(screen(">start it", "Done."), now = 160L)
+            .withSent(msg("w2", "and the other one", true, time = 200L, status = Status.SENT))
+            .withScreen(screen(">start it", "Done.", ">and the other one", "Done."), now = 260L)
+        val s = asked.withIncoming(listOf(first, second))
+        assertEquals(listOf("w1", "n1", "w2", "n2"), s.messages.map { it.id })
+        assertEquals(s, s.withIncoming(listOf(first, second)))
+        // With nothing said in between.
+        val row = PhoneState().withScreen(screen(">start both", "Done.", "Done."), now = 260L).withIncoming(listOf(first, second))
+        assertEquals(listOf("start both", "Done.", "Done."), row.texts())
+        assertEquals(listOf("n1", "n2"), row.messages.drop(1).map { it.id })
+        assertEquals(row, row.withIncoming(listOf(first, second)))
+    }
+
+    @Test fun ofTwoNewAnswersThatFitTheOneLineOnScreenTheOlderTakesIt() {
+        val read = PhoneState().withScreen(screen(">start both", "Done."), now = 160L)
+        val s = read.withIncoming(listOf(msg("n1", "Done.", false, time = 150L), msg("n2", "Done.", false, time = 250L)))
+        assertEquals(listOf("n1", "n2"), s.messages.drop(1).map { it.id })
+    }
+
+    @Test fun answersThatCameAfterTheScreenWasReadAreNotTakenForTheOnesOnIt() {
+        // Four in the same words: two read off the screen, and a notification that holds only the last two.
+        val read = PhoneState().withScreen(screen("Done.", "Done."), now = 160L)
+        val s = read.withIncoming(listOf(msg("n3", "Done.", false, time = 250L), msg("n4", "Done.", false, time = 350L)))
+        assertEquals(listOf(read.messages[0].id, "n3", "n4"), s.messages.map { it.id }) // one short, never two
+    }
+
+    // The two halves of the time rule, one each: the test above fails only when both are gone.
+    @Test fun anAnswerFromAfterTheScreenWasReadLeavesTheNewestLineToTheOneBeforeIt() {
+        // The newer message came after both lines were read, so it is on neither and the older one keeps the newest.
+        val read = PhoneState().withScreen(screen("Done.", "Done."), now = 160L)
+        val s = read.withIncoming(listOf(msg("n2", "Done.", false, time = 150L), msg("n3", "Done.", false, time = 250L)))
+        assertEquals(listOf(read.messages[0].id, "n2", "n3"), s.messages.map { it.id })
+    }
+
+    @Test fun aLineReadBeforeAnAnswerCameIsNotThatAnswer() {
+        // The first "Done." was read before either message came. Both could be the second line, read after them.
+        val early = PhoneState().withScreen(screen("Done.", "Anything else?"), now = 100L)
+        val read = early.withScreen(screen("Done.", "Anything else?", "Done."), now = 300L)
+        val s = read.withIncoming(listOf(msg("n1", "Done.", false, time = 200L), msg("n2", "Done.", false, time = 250L)))
+        assertEquals(listOf(early.messages[0].id, early.messages[1].id, "n1", "n2"), s.messages.map { it.id })
+    }
 }
