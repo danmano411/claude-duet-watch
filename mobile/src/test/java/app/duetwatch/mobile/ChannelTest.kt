@@ -13,10 +13,7 @@ import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.PhoneState
 import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
-import app.duetwatch.shared.toBytes
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -161,42 +158,40 @@ class ChannelTest {
         assertEquals(listOf("held" to Status.NEEDS_PHONE, "open" to Status.NEEDS_PHONE), DuetNotificationListener.unsent(thread).map { it.id to it.status })
     }
 
-    /** What the watch does when it sends [id] or retries it; the Duet channels it reached. */
-    private fun watchSends(id: String): List<String?> {
-        val app = shadowOf(RuntimeEnvironment.getApplication())
-        val before = app.broadcastIntents.size
-        runBlocking { PhoneMessageService.handleSend(context, SendRequest(id, "buy milk $id").toBytes()) }
-        return app.broadcastIntents.drop(before).map { it.action }
+    // The thread and what reached Duet, kept the way handleSend keeps them. Not through handleSend and the
+    // stored state: those wait for the Data Layer, and a test that waited for it in CI never finished.
+    private var thread = PhoneState()
+    private val toDuet = mutableListOf<String>()
+
+    /** What the phone does when the watch sends [id] or retries it. Null for a repeat, as sendOnce says. */
+    private fun watchSends(id: String): Status? = runBlocking {
+        PhoneMessageService.sendOnce(SendRequest(id, "buy milk $id"), { thread }, { toDuet += it; Status.SENT }, { settings.sentBefore[it] }) { thread = thread.withSent(it) }
     }
 
-    private fun inThread(id: String): ChatMessage? = runBlocking { StateRepository.get(context).current() }.messages.firstOrNull { it.id == id }
-
-    private fun pickNews(dropped: String) {
-        settings.channel = news
-        DuetNotificationListener.channelChanged(context)
-        runBlocking { withTimeout(10_000) { StateRepository.get(context).state.first { s -> s.messages.none { it.id == dropped } } } }
-        post(news())
-    }
+    private fun pickNews() { thread = DuetNotificationListener.cleared(thread, settings, pkgSet = true, DuetNotificationListener::unsent) }
 
     // The thread was the only record of what went out, and a change of channel clears it.
     @Test fun aRetryAfterAChangeOfChannelDoesNotReachDuetAgain() {
-        post(main())
-        assertEquals(listOf("to main"), watchSends("r1"))
-        val first = inThread("r1")!!
-        pickNews(dropped = "r1")
-        assertEquals(emptyList<String>(), watchSends("r1"))
-        assertEquals(first, inThread("r1")) // the watch waits for it to be there, as sent
-        assertEquals(listOf("to news"), watchSends("r2")) // only the repeat is held back
+        assertEquals(Status.SENT, watchSends("r1"))
+        thread = thread.copy(messages = thread.messages.map { it.copy(timeMillis = it.timeMillis - 60_000) }) // a minute ago, so its first time is never the time of the retry
+        val first = thread.messages.single()
+        pickNews()
+        assertEquals(emptyList<ChatMessage>(), thread.messages)
+        assertNull(watchSends("r1"))
+        assertEquals(listOf("buy milk r1"), toDuet)
+        assertEquals(listOf(first), thread.messages) // the watch waits for it to be there, as sent
+        assertEquals(Status.SENT, watchSends("r2")) // only the repeat is held back
+        assertEquals(listOf("buy milk r1", "buy milk r2"), toDuet)
     }
 
     // Duet never took it, and the watch retries it under the same id once the thread is gone.
     @Test fun aRetryOfAMessageDuetRefusedStillGoesOutAfterAChangeOfChannel() {
-        post(main())
         watchSends("f1")
-        runBlocking { StateRepository.get(context).update { s -> s.withSendFailed(noticeTime = s.messages.first { it.id == "f1" }.timeMillis) } }
-        assertEquals(Status.FAILED, inThread("f1")?.status)
-        pickNews(dropped = "f1")
-        assertEquals(listOf("to news"), watchSends("f1"))
+        thread = thread.withSendFailed(noticeTime = thread.messages.single().timeMillis)
+        assertEquals(Status.FAILED, thread.messages.single().status)
+        pickNews()
+        assertEquals(Status.SENT, watchSends("f1"))
+        assertEquals(listOf("buy milk f1", "buy milk f1"), toDuet)
     }
 
     @Test fun onlyWhatWentOutIsRememberedAsSent() {

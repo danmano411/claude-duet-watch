@@ -161,6 +161,12 @@ class DuetNotificationListener : NotificationListenerService() {
         internal fun unsent(old: List<ChatMessage>): List<ChatMessage> =
             old.filter { it.fromUser && (it.status == Status.HELD || it.status == Status.NEEDS_PHONE) }.map { it.copy(status = Status.NEEDS_PHONE) }
 
+        /** The state after a change of channel or Duet app, with only [kept] of the [old] thread. What went out is put in [settings] first, so a retry finds it in one or the other. */
+        internal fun cleared(old: PhoneState, settings: Settings, pkgSet: Boolean, kept: (List<ChatMessage>) -> List<ChatMessage>): PhoneState {
+            settings.rememberSent(old.messages)
+            return PhoneState(kept(old.messages), listenerEnabled = old.listenerEnabled, duetPackageSet = pkgSet, canLock = old.canLock, pauseEnds = old.pauseEnds)
+        }
+
         private fun sourceChanged(context: Context, kept: (List<ChatMessage>) -> List<ChatMessage>) {
             DuetScreenReader.sourceChanged()
             ReplyCache.clear()
@@ -168,10 +174,7 @@ class DuetNotificationListener : NotificationListenerService() {
             val settings = Settings(context)
             val pkgSet = settings.duetPackage != null
             StateRepository.scope.launch {
-                repo.update {
-                    settings.rememberSent(it.messages) // before they leave the thread, so a retry finds them in one or the other
-                    PhoneState(kept(it.messages), listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet, canLock = it.canLock, pauseEnds = it.pauseEnds)
-                }
+                repo.update { cleared(it, settings, pkgSet, kept) }
                 instance?.catchUp()
             }
             try {
