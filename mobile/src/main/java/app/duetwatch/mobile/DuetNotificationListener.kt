@@ -165,9 +165,13 @@ class DuetNotificationListener : NotificationListenerService() {
             DuetScreenReader.sourceChanged()
             ReplyCache.clear()
             val repo = StateRepository.get(context)
-            val pkgSet = Settings(context).duetPackage != null
+            val settings = Settings(context)
+            val pkgSet = settings.duetPackage != null
             StateRepository.scope.launch {
-                repo.update { PhoneState(kept(it.messages), listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet, canLock = it.canLock, pauseEnds = it.pauseEnds) }
+                repo.update {
+                    settings.rememberSent(it.messages) // before they leave the thread, so a retry finds them in one or the other
+                    PhoneState(kept(it.messages), listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet, canLock = it.canLock, pauseEnds = it.pauseEnds)
+                }
                 instance?.catchUp()
             }
             try {
