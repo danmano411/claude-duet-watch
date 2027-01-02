@@ -54,7 +54,7 @@ class PhoneMessageService : WearableListenerService() {
             // This also covers an unlock that was never announced to this app.
             flushHeldLocked(context)
             val repo = StateRepository.get(context)
-            val status = sendOnce(req, repo::current, DuetSender(context)::send) { sent ->
+            val status = sendOnce(req, repo::current, DuetSender(context)::send, { Settings(context).sentBefore[it] }) { sent ->
                 repo.update { it.withSent(sent).copy(canReply = ReplyCache.has(Settings(context).duetPackage)) }
             }
             // A repeat means the watch never saw the record; write it again in case that write failed.
@@ -85,16 +85,23 @@ class PhoneMessageService : WearableListenerService() {
         /**
          * Passes [req] to Duet and records it, unless the stored state already has its id: the
          * watch retries with the same id, and Duet must never get one request twice. Null for a
-         * repeat. Race-free: handleSend runs one request at a time, and [record] has updated the
+         * repeat. One that went out but has left the stored state since, [sentBefore] says when, is
+         * recorded again as sent: that is what the watch waits for.
+         * Race-free: handleSend runs one request at a time, and [record] has updated the
          * stored state before the next one starts.
          */
         internal suspend fun sendOnce(
             req: SendRequest,
             stored: suspend () -> PhoneState,
             send: suspend (String) -> Status,
+            sentBefore: (String) -> Long? = { null },
             record: suspend (ChatMessage) -> Unit,
         ): Status? {
             if (stored().messages.any { it.id == req.id }) return null
+            sentBefore(req.id)?.let { time ->
+                record(ChatMessage(req.id, req.text, fromUser = true, timeMillis = time, status = Status.SENT))
+                return null
+            }
             val started = System.currentTimeMillis()
             val status = send(req.text)
             record(ChatMessage(req.id, req.text, fromUser = true, timeMillis = started, status = status))

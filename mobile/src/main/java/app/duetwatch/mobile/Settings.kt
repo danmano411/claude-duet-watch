@@ -1,6 +1,9 @@
 package app.duetwatch.mobile
 
 import android.content.Context
+import app.duetwatch.shared.ChatMessage
+import app.duetwatch.shared.Protocol
+import app.duetwatch.shared.Status
 
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -45,6 +48,17 @@ class Settings(context: Context) {
     /** Another Duet app has other channels. */
     fun forgetChannels() = prefs.edit().remove(KEY_CHANNEL_ID).remove(KEY_CHANNEL_NAME).remove(KEY_CHANNELS).apply()
 
+    /** When each message that went out and has since left the thread was sent, by its id. Ids and times only, no text. */
+    val sentBefore: Map<String, Long>
+        get() = prefs.getStringSet(KEY_SENT, null).orEmpty().associate { it.substringAfter(' ') to it.substringBefore(' ').toLong() }
+
+    /** Keeps which of the [dropped] messages went out, so a retry of one is not sent again. One that Duet refused may be. */
+    fun rememberSent(dropped: List<ChatMessage>) {
+        val sent = dropped.filter { it.status == Status.SENT }.associate { it.id to it.timeMillis }
+        val all = (sentBefore - dropped.mapTo(HashSet()) { it.id } + sent).entries.sortedBy { it.value }.takeLast(Protocol.MAX_MESSAGES)
+        prefs.edit().putStringSet(KEY_SENT, all.mapTo(HashSet()) { "${it.value} ${it.key}" }).apply()
+    }
+
     var lastUpdateCheck: Long
         get() = prefs.getLong(KEY_UPDATE_CHECK, 0)
         set(value) = prefs.edit().putLong(KEY_UPDATE_CHECK, value).apply()
@@ -54,6 +68,7 @@ class Settings(context: Context) {
         const val KEY_CHANNEL_ID = "channelId"
         const val KEY_CHANNEL_NAME = "channelName"
         const val KEY_CHANNELS = "channels"
+        const val KEY_SENT = "sentBefore"
         const val KEY_UPDATE_CHECK = "lastUpdateCheck"
         const val KEY_WATCH_REPLIES = "watchReplies"
         const val KEY_INSTRUCTIONS_SENT = "instructionsSent"

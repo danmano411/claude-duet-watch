@@ -11,6 +11,7 @@ import android.os.Process
 import android.service.notification.StatusBarNotification
 import app.duetwatch.shared.ChatMessage
 import app.duetwatch.shared.PhoneState
+import app.duetwatch.shared.SendRequest
 import app.duetwatch.shared.Status
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -155,6 +156,60 @@ class ChannelTest {
         fun message(id: String, status: Status, fromUser: Boolean = true) = ChatMessage(id, id, fromUser, 1L, status)
         val thread = listOf(message("held", Status.HELD), message("sent", Status.SENT), message("answer", Status.RECEIVED, false), message("open", Status.NEEDS_PHONE))
         assertEquals(listOf("held" to Status.NEEDS_PHONE, "open" to Status.NEEDS_PHONE), DuetNotificationListener.unsent(thread).map { it.id to it.status })
+    }
+
+    // The thread and what reached Duet, kept the way handleSend keeps them. Not through handleSend and the
+    // stored state: those wait for the Data Layer, and a test that waited for it in CI never finished.
+    private var thread = PhoneState()
+    private val toDuet = mutableListOf<String>()
+
+    /** What the phone does when the watch sends [id] or retries it. Null for a repeat, as sendOnce says. */
+    private fun watchSends(id: String): Status? = runBlocking {
+        PhoneMessageService.sendOnce(SendRequest(id, "buy milk $id"), { thread }, { toDuet += it; Status.SENT }, { settings.sentBefore[it] }) { thread = thread.withSent(it) }
+    }
+
+    private fun pickNews() { thread = DuetNotificationListener.cleared(thread, settings, pkgSet = true, DuetNotificationListener::unsent) }
+
+    // The thread was the only record of what went out, and a change of channel clears it.
+    @Test fun aRetryAfterAChangeOfChannelDoesNotReachDuetAgain() {
+        assertEquals(Status.SENT, watchSends("r1"))
+        thread = thread.copy(messages = thread.messages.map { it.copy(timeMillis = it.timeMillis - 60_000) }) // a minute ago, so its first time is never the time of the retry
+        val first = thread.messages.single()
+        pickNews()
+        assertEquals(emptyList<ChatMessage>(), thread.messages)
+        assertNull(watchSends("r1"))
+        assertEquals(listOf("buy milk r1"), toDuet)
+        assertEquals(listOf(first), thread.messages) // the watch waits for it to be there, as sent
+        assertEquals(Status.SENT, watchSends("r2")) // only the repeat is held back
+        assertEquals(listOf("buy milk r1", "buy milk r2"), toDuet)
+    }
+
+    // Duet never took it, and the watch retries it under the same id once the thread is gone.
+    @Test fun aRetryOfAMessageDuetRefusedStillGoesOutAfterAChangeOfChannel() {
+        watchSends("f1")
+        thread = thread.withSendFailed(noticeTime = thread.messages.single().timeMillis)
+        assertEquals(Status.FAILED, thread.messages.single().status)
+        pickNews()
+        assertEquals(Status.SENT, watchSends("f1"))
+        assertEquals(listOf("buy milk f1", "buy milk f1"), toDuet)
+    }
+
+    @Test fun onlyWhatWentOutIsRememberedAsSent() {
+        settings.rememberSent(Status.entries.map { ChatMessage(it.name, "x", true, 5L, it) })
+        assertEquals(mapOf("SENT" to 5L), settings.sentBefore)
+        // Sent, dropped, back in the thread by a retry, and only then refused: it may go out again.
+        settings.rememberSent(listOf(ChatMessage("SENT", "x", true, 5L, Status.FAILED)))
+        assertEquals(emptyMap<String, Long>(), settings.sentBefore)
+    }
+
+    @Test fun theNewestSentMessagesAreRememberedAcrossARestart() {
+        settings.rememberSent((1..50).map { ChatMessage("old $it", "x", true, it.toLong(), Status.SENT) })
+        settings.rememberSent((51..70).map { ChatMessage("new $it", "x", true, it.toLong(), Status.SENT) })
+        val kept = Settings(context).sentBefore
+        assertEquals((11L..70L).toList(), kept.values.sorted())
+        assertEquals(70L, kept["new 70"])
+        settings.forgetChannels() // another Duet app: a retry must not go to that one either
+        assertEquals(kept, Settings(context).sentBefore)
     }
 
     @Test fun duetOpensInTheWatchsChannelBeforeAShare() {
